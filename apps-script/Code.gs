@@ -178,148 +178,159 @@ function findNextWritableRow_(sheet, startCol, minDataRow) {
 }
 
 function doGet(e) {
-  var params = (e && e.parameter) ? e.parameter : {};
-  if (!isAuthorized_(params.token)) {
-    return jsonOutput_({ status: 'error', code: 'UNAUTHORIZED', message: 'Token invalido.' });
-  }
+  try {
+    var params = (e && e.parameter) ? e.parameter : {};
+    if (!isAuthorized_(params.token)) {
+      return jsonOutput_({ status: 'error', code: 'UNAUTHORIZED', message: 'Token invalido.' });
+    }
 
-  if (params.action === 'sync') {
-    var ss = SpreadsheetApp.openById(getSpreadsheetId_());
-    var sh = ss.getSheetByName('Treinos');
-    var startRow = SCHEMA_PL40.tables.hipertrofia.minDataRow;
-    var lastRowTreinos = sh.getLastRow();
-    var vals = lastRowTreinos >= startRow
-      ? sh.getRange(startRow, 2, lastRowTreinos - startRow + 1, 23).getDisplayValues()
-      : [];
+    if (params.action === 'sync') {
+      var ss = SpreadsheetApp.openById(getSpreadsheetId_());
+      var sh = ss.getSheetByName('Treinos');
+      if (!sh) {
+        return jsonOutput_({ status: 'error', code: 'SHEET_NOT_FOUND', message: 'Aba Treinos nao encontrada.' });
+      }
+      var startRow = SCHEMA_PL40.tables.hipertrofia.minDataRow;
+      var lastRowTreinos = sh.getLastRow();
+      var vals = lastRowTreinos >= startRow
+        ? sh.getRange(startRow, 2, lastRowTreinos - startRow + 1, 23).getDisplayValues()
+        : [];
 
-    var byDateISO = {};
-    var allHiit = [];
-    var allZ2 = [];
+      var byDateISO = {};
+      var allHiit = [];
+      var allZ2 = [];
 
-    for (var i = 0; i < vals.length; i++) {
-      // 1. Hipertrofia (B:H -> idx 0..6)
-      var dHip = parseDateToParts_(vals[i][0]);
-      var machine = String(vals[i][2] || '').trim();
-      var weight = parseLocaleNumber_(vals[i][3]);
-      var reps = parseLocaleInt_(vals[i][4]);
-      if (dHip && machine && !isNaN(weight) && !isNaN(reps) && reps > 0) {
-        var isoH = partsToISO_(dHip);
-        if (!byDateISO[isoH]) {
-          byDateISO[isoH] = { dateISO: isoH, dateBR: partsToBR_(dHip), sets: [] };
+      for (var i = 0; i < vals.length; i++) {
+        // 1. Hipertrofia (B:H -> idx 0..6)
+        var dHip = parseDateToParts_(vals[i][0]);
+        var machine = String(vals[i][2] || '').trim();
+        var weight = parseLocaleNumber_(vals[i][3]);
+        var reps = parseLocaleInt_(vals[i][4]);
+        if (dHip && machine && !isNaN(weight) && !isNaN(reps) && reps > 0) {
+          var isoH = partsToISO_(dHip);
+          if (!byDateISO[isoH]) {
+            byDateISO[isoH] = { dateISO: isoH, dateBR: partsToBR_(dHip), sets: [] };
+          }
+          byDateISO[isoH].sets.push({
+            order: String(vals[i][1] || '').trim(),
+            machine: machine,
+            weight: weight,
+            reps: reps
+          });
         }
-        byDateISO[isoH].sets.push({
-          order: String(vals[i][1] || '').trim(),
-          machine: machine,
-          weight: weight,
-          reps: reps
-        });
+
+        // 2. Protocolo 4x4 (J:P -> idx 8..14)
+        var dHiit = parseDateToParts_(vals[i][8]);
+        var spTiro = parseLocaleNumber_(vals[i][9]);
+        if (dHiit && !isNaN(spTiro) && spTiro > 0) {
+          var spDesc = parseLocaleNumber_(vals[i][10]);
+          var fcMed = parseLocaleInt_(vals[i][11]);
+          var fcFin = parseLocaleInt_(vals[i][12]);
+          var hrr = parseLocaleInt_(vals[i][13]);
+          var drop = (!isNaN(fcFin) && !isNaN(hrr)) ? (hrr < 60 ? hrr : Math.max(0, fcFin - hrr)) : null;
+          allHiit.push({
+            dateISO: partsToISO_(dHiit),
+            speedTiro: spTiro,
+            speedDesc: isNaN(spDesc) ? null : spDesc,
+            fcMedia: isNaN(fcMed) ? null : fcMed,
+            fcFinal: isNaN(fcFin) ? null : fcFin,
+            hrr60: isNaN(hrr) ? null : hrr,
+            dropBpm: drop,
+            notes: String(vals[i][14] || '').trim()
+          });
+        }
+
+        // 3. Corrida Zona 2 (R:X -> idx 16..22, 7 colunas reais)
+        var dZ2 = parseDateToParts_(vals[i][16]);
+        var distZ = parseLocaleNumber_(vals[i][17]);
+        if (dZ2 && !isNaN(distZ) && distZ > 0) {
+          var timeMin = parseLocaleNumber_(vals[i][18]);
+          var paceStr = String(vals[i][19] || '').trim();
+          var fcMedZ = parseLocaleInt_(vals[i][20]);
+          var fcMaxZ = parseLocaleInt_(vals[i][21]);
+          var speedZ = (!isNaN(timeMin) && timeMin > 0)
+            ? Math.round((distZ / (timeMin / 60)) * 10) / 10
+            : null;
+          allZ2.push({
+            dateISO: partsToISO_(dZ2),
+            dist: distZ,
+            timeMin: isNaN(timeMin) ? null : timeMin,
+            pace: paceStr,
+            speed: speedZ,
+            fc: isNaN(fcMedZ) ? null : fcMedZ,
+            fcMax: isNaN(fcMaxZ) ? null : fcMaxZ,
+            notes: String(vals[i][22] || '').trim()
+          });
+        }
       }
 
-      // 2. Protocolo 4x4 (J:P -> idx 8..14)
-      var dHiit = parseDateToParts_(vals[i][8]);
-      var spTiro = parseLocaleNumber_(vals[i][9]);
-      if (dHiit && !isNaN(spTiro) && spTiro > 0) {
-        var spDesc = parseLocaleNumber_(vals[i][10]);
-        var fcMed = parseLocaleInt_(vals[i][11]);
-        var fcFin = parseLocaleInt_(vals[i][12]);
-        var hrr = parseLocaleInt_(vals[i][13]);
-        var drop = (!isNaN(fcFin) && !isNaN(hrr)) ? (hrr < 60 ? hrr : Math.max(0, fcFin - hrr)) : null;
-        allHiit.push({
-          dateISO: partsToISO_(dHiit),
-          speedTiro: spTiro,
-          speedDesc: isNaN(spDesc) ? null : spDesc,
-          fcMedia: isNaN(fcMed) ? null : fcMed,
-          fcFinal: isNaN(fcFin) ? null : fcFin,
-          hrr60: isNaN(hrr) ? null : hrr,
-          dropBpm: drop,
-          notes: String(vals[i][14] || '').trim()
-        });
+      // 4. Bioimpedancia (Pagina1!A2:H)
+      var shBio = ss.getSheetByName(SCHEMA_PL40.tables.impedancia.sheet) || ss.getSheets()[0];
+      var bioStartRow = SCHEMA_PL40.tables.impedancia.minDataRow;
+      var lastRowBio = shBio.getLastRow();
+      var bioVals = lastRowBio >= bioStartRow
+        ? shBio.getRange(bioStartRow, 1, lastRowBio - bioStartRow + 1, 8).getDisplayValues()
+        : [];
+      var allBio = [];
+      for (var j = 0; j < bioVals.length; j++) {
+        var dBio = parseDateToParts_(bioVals[j][0]);
+        var bw = parseLocaleNumber_(bioVals[j][1]);
+        if (dBio && !isNaN(bw) && bw > 0) {
+          var bmi = parseLocaleNumber_(bioVals[j][2]);
+          var fat = parseLocaleNumber_(bioVals[j][3]);
+          var mus = parseLocaleNumber_(bioVals[j][4]);
+          var rm = parseLocaleInt_(bioVals[j][5]);
+          var age = parseLocaleInt_(bioVals[j][6]);
+          var visc = parseLocaleInt_(bioVals[j][7]);
+          allBio.push({
+            date: partsToISO_(dBio),
+            weight: bw,
+            bmi: isNaN(bmi) ? null : bmi,
+            fat: isNaN(fat) ? null : fat,
+            muscle: isNaN(mus) ? null : mus,
+            rm: isNaN(rm) ? null : rm,
+            age: isNaN(age) ? null : age,
+            visceral: isNaN(visc) ? null : visc
+          });
+        }
       }
 
-      // 3. Corrida Zona 2 (R:X -> idx 16..22, 7 colunas reais)
-      var dZ2 = parseDateToParts_(vals[i][16]);
-      var distZ = parseLocaleNumber_(vals[i][17]);
-      if (dZ2 && !isNaN(distZ) && distZ > 0) {
-        var timeMin = parseLocaleNumber_(vals[i][18]);
-        var paceStr = String(vals[i][19] || '').trim();
-        var fcMedZ = parseLocaleInt_(vals[i][20]);
-        var fcMaxZ = parseLocaleInt_(vals[i][21]);
-        var speedZ = (!isNaN(timeMin) && timeMin > 0)
-          ? Math.round((distZ / (timeMin / 60)) * 10) / 10
-          : null;
-        allZ2.push({
-          dateISO: partsToISO_(dZ2),
-          dist: distZ,
-          timeMin: isNaN(timeMin) ? null : timeMin,
-          pace: paceStr,
-          speed: speedZ,
-          fc: isNaN(fcMedZ) ? null : fcMedZ,
-          fcMax: isNaN(fcMaxZ) ? null : fcMaxZ,
-          notes: String(vals[i][22] || '').trim()
-        });
-      }
+      var sortedIsoKeys = Object.keys(byDateISO).sort();
+      var allHyp = sortedIsoKeys.map(function(isoKey) {
+        return {
+          dateISO: isoKey,
+          date: byDateISO[isoKey].dateBR,
+          sets: byDateISO[isoKey].sets
+        };
+      });
+      var latestEntry = sortedIsoKeys.length > 0 ? byDateISO[sortedIsoKeys[sortedIsoKeys.length - 1]] : null;
+
+      return jsonOutput_({
+        status: 'ok',
+        schemaVersion: SCHEMA_PL40.version,
+        lastDate: latestEntry ? latestEntry.dateBR : '',
+        lastDateISO: latestEntry ? latestEntry.dateISO : '',
+        lastSets: latestEntry ? latestEntry.sets : [],
+        allHypertrophy: allHyp,
+        allHiit: allHiit,
+        allZ2: allZ2,
+        allBio: allBio,
+        syncedAt: new Date().toISOString()
+      });
     }
-
-    // 4. Bioimpedancia (Pagina1!A2:H)
-    var shBio = ss.getSheetByName(SCHEMA_PL40.tables.impedancia.sheet) || ss.getSheets()[0];
-    var bioStartRow = SCHEMA_PL40.tables.impedancia.minDataRow;
-    var lastRowBio = shBio.getLastRow();
-    var bioVals = lastRowBio >= bioStartRow
-      ? shBio.getRange(bioStartRow, 1, lastRowBio - bioStartRow + 1, 8).getDisplayValues()
-      : [];
-    var allBio = [];
-    for (var j = 0; j < bioVals.length; j++) {
-      var dBio = parseDateToParts_(bioVals[j][0]);
-      var bw = parseLocaleNumber_(bioVals[j][1]);
-      if (dBio && !isNaN(bw) && bw > 0) {
-        var bmi = parseLocaleNumber_(bioVals[j][2]);
-        var fat = parseLocaleNumber_(bioVals[j][3]);
-        var mus = parseLocaleNumber_(bioVals[j][4]);
-        var rm = parseLocaleInt_(bioVals[j][5]);
-        var age = parseLocaleInt_(bioVals[j][6]);
-        var visc = parseLocaleInt_(bioVals[j][7]);
-        allBio.push({
-          date: partsToISO_(dBio),
-          weight: bw,
-          bmi: isNaN(bmi) ? null : bmi,
-          fat: isNaN(fat) ? null : fat,
-          muscle: isNaN(mus) ? null : mus,
-          rm: isNaN(rm) ? null : rm,
-          age: isNaN(age) ? null : age,
-          visceral: isNaN(visc) ? null : visc
-        });
-      }
-    }
-
-    var sortedIsoKeys = Object.keys(byDateISO).sort();
-    var allHyp = sortedIsoKeys.map(function(isoKey) {
-      return {
-        dateISO: isoKey,
-        date: byDateISO[isoKey].dateBR,
-        sets: byDateISO[isoKey].sets
-      };
-    });
-    var latestEntry = sortedIsoKeys.length > 0 ? byDateISO[sortedIsoKeys[sortedIsoKeys.length - 1]] : null;
 
     return jsonOutput_({
       status: 'ok',
-      schemaVersion: SCHEMA_PL40.version,
-      lastDate: latestEntry ? latestEntry.dateBR : '',
-      lastDateISO: latestEntry ? latestEntry.dateISO : '',
-      lastSets: latestEntry ? latestEntry.sets : [],
-      allHypertrophy: allHyp,
-      allHiit: allHiit,
-      allZ2: allZ2,
-      allBio: allBio,
-      syncedAt: new Date().toISOString()
+      service: 'PulseLift 40 Webhook Ativo',
+      schemaVersion: SCHEMA_PL40.version
+    });
+  } catch (err) {
+    return jsonOutput_({
+      status: 'error',
+      code: 'INTERNAL_ERROR',
+      message: err && err.message ? String(err.message) : String(err)
     });
   }
-
-  return jsonOutput_({
-    status: 'ok',
-    service: 'PulseLift 40 Webhook Ativo',
-    schemaVersion: SCHEMA_PL40.version
-  });
 }
 
 function doPost(e) {

@@ -27,6 +27,8 @@ jobs:
           node-version: "20"
 
       - name: Build and run automated tests
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
         run: npm run verify
 
       - name: Upload GitHub Pages artifact

@@ -97,11 +97,18 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (el) el.value = todayISO;
     });
 
-    const savedWebhook = safeGetStorage(SHEETS_WEBHOOK_STORAGE_KEY) || DEFAULT_WEBHOOK_URL;
-    appState.sheetsWebhookUrl = savedWebhook;
-    if (savedWebhook) safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, savedWebhook);
+    const savedWebhook = safeGetStorage(SHEETS_WEBHOOK_STORAGE_KEY) || '';
+    const lastCiWebhook = safeGetStorage(SHEETS_LAST_CI_WEBHOOK_KEY) || '';
+    const resolvedWebhook = resolveInitialWebhookUrl(DEFAULT_WEBHOOK_URL, savedWebhook, lastCiWebhook);
+    appState.sheetsWebhookUrl = resolvedWebhook.url;
+    if (resolvedWebhook.url) {
+      safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, resolvedWebhook.url);
+    }
+    if (resolvedWebhook.shouldPersistCiMarker && DEFAULT_WEBHOOK_URL) {
+      safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
+    }
     const webhookInput = document.getElementById('sheetsWebhookInput');
-    if (webhookInput) webhookInput.value = savedWebhook;
+    if (webhookInput) webhookInput.value = appState.sheetsWebhookUrl;
 
     const savedToken = safeGetStorage(SHEETS_TOKEN_STORAGE_KEY) || '';
     appState.sheetsApiToken = savedToken;

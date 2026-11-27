@@ -680,6 +680,109 @@ test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy gua
   assert.ok(!/^\*\*\/\*$/m.test(claspIgnore), '.claspignore must not use **/* (hides apps-script/ in clasp v3)');
   assert.ok(claspIgnore.includes('!Code.gs') && claspIgnore.includes('!appsscript.json'), '.claspignore must allow rootDir files');
   assert.ok(claspIgnore.includes('!apps-script/Code.gs') && claspIgnore.includes('!apps-script/appsscript.json'), '.claspignore must allow apps-script/ paths');
+  assert.ok(wf.includes('CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}'), 'CI build step must receive CLASP_DEPLOYMENT_ID for auto webhook injection');
+});
+
+// 14. Auto-injected webhook resolution, sync error visibility, and doGet try/catch safety
+test('Auto webhook URL resolution, sync error reporting, and doGet error handling', () => {
+  const buildSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'build.mjs'), 'utf8');
+  assert.ok(buildSrc.includes('resolveBuildWebhookUrl'), 'build.mjs must support CI webhook URL injection');
+  assert.ok(buildSrc.includes('https://script.google.com/macros/s/${deployId}/exec'), 'build.mjs must compose /exec URL from CLASP_DEPLOYMENT_ID');
+
+  const gasSrc = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8');
+  const doGetIdx = gasSrc.indexOf('function doGet(e)');
+  const doPostIdx = gasSrc.indexOf('function doPost(e)');
+  assert.ok(doGetIdx >= 0 && doPostIdx > doGetIdx, 'doGet and doPost must exist in Code.gs');
+  const doGetBody = gasSrc.slice(doGetIdx, doPostIdx);
+  assert.ok(doGetBody.includes('try {') && doGetBody.includes("code: 'INTERNAL_ERROR'"), 'doGet must wrap execution in try/catch returning JSON errors');
+
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const syncSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'sync.js'), 'utf8')
+    .replace('__INJECT_APPS_SCRIPT_JSON__', '""');
+
+  const toasts = [];
+  const elements = {
+    dashSyncStatusText: { textContent: '' },
+    dashSyncPulseDot: { className: '' },
+    sheetsStatusDot: { className: '' },
+    syncFromSheetsIcon: { classList: { add() {}, remove() {} } }
+  };
+
+  const sandbox = {
+    window: {},
+    document: { getElementById: (id) => elements[id] || null },
+    navigator: { onLine: true },
+    localStorage: { _m: {}, getItem(k) { return this._m[k] || null; }, setItem(k, v) { this._m[k] = String(v); } },
+    showToast: (msg) => toasts.push(msg),
+    renderDashboard: () => {},
+    renderBisets: () => {},
+    renderCatalogList: () => {},
+    updatePresetHeaderCards: () => {},
+    updateSummaryMetrics: () => {},
+    updateHiitAnalysis: () => {},
+    updateBioAnalysis: () => {},
+    hasOngoingWorkoutProgress: () => false,
+    applySessionPresetData: () => {},
+    Date,
+    Math,
+    JSON,
+    Number,
+    String,
+    Array,
+    Object,
+    Set,
+    RegExp,
+    Error,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    setTimeout,
+    clearTimeout
+  };
+  vm.runInNewContext([schemaSrc, utilsSrc, persistSrc, syncSrc].join('\n'), sandbox);
+
+  // Case 1: Brand new device picks up CI URL automatically
+  const r1 = cloneRealm(sandbox.resolveInitialWebhookUrl('https://script.google.com/macros/s/AKfycb12345678901234567890/exec', '', ''));
+  assert.equal(r1.url, 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec');
+  assert.equal(r1.source, 'auto');
+  assert.equal(r1.shouldPersistCiMarker, true);
+
+  // Case 2: Existing device with old broken URL auto-upgrades when CI deploys new URL
+  const r2 = cloneRealm(sandbox.resolveInitialWebhookUrl(
+    'https://script.google.com/macros/s/AKfycbNEWDEPLOYMENT12345678/exec',
+    'https://script.google.com/macros/s/OLD_BROKEN_URL/exec',
+    ''
+  ));
+  assert.equal(r2.url, 'https://script.google.com/macros/s/AKfycbNEWDEPLOYMENT12345678/exec');
+  assert.equal(r2.shouldPersistCiMarker, true);
+
+  // Case 3: Custom manual URL is preserved while CI URL stays the same
+  const r3 = cloneRealm(sandbox.resolveInitialWebhookUrl(
+    'https://script.google.com/macros/s/AKfycbNEWDEPLOYMENT12345678/exec',
+    'https://script.google.com/macros/s/CUSTOM_MANUAL_URL_12345678/exec',
+    'https://script.google.com/macros/s/AKfycbNEWDEPLOYMENT12345678/exec'
+  ));
+  assert.equal(r3.url, 'https://script.google.com/macros/s/CUSTOM_MANUAL_URL_12345678/exec');
+  assert.equal(r3.source, 'custom');
+
+  // Case 4: UNAUTHORIZED error surfaces visible status and is NOT overwritten by "Cache Local"
+  sandbox.fetch = () => Promise.resolve({
+    ok: true,
+    status: 200,
+    text: () => Promise.resolve(JSON.stringify({ status: 'error', code: 'UNAUTHORIZED', message: 'Token invalido.' }))
+  });
+  vm.runInNewContext(`
+    appState.sheetsWebhookUrl = 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec';
+    appState.sheetsApiToken = '';
+    updateRecurringSyncStatusUI('Cache Local', 'Informe seu API_TOKEN no icone da nuvem.');
+  `, sandbox);
+  assert.ok(elements.dashSyncStatusText.textContent.includes('API_TOKEN'), 'Dashboard sync bar must show explicit sync error');
+  assert.ok(elements.dashSyncPulseDot.className.includes('bg-iosAmber'), 'Dashboard sync dot must turn amber on sync error');
+  assert.ok(syncSrc.includes('if (syncErrorMessage)'), 'syncFromGoogleSheets must surface syncErrorMessage to user');
+  assert.ok(syncSrc.includes("syncErrorCode === 'UNAUTHORIZED'"), 'syncFromGoogleSheets must detect UNAUTHORIZED specifically');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

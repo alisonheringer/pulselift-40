@@ -39,11 +39,24 @@ function readChecked(relPath) {
   return { relPath, content, lineCount };
 }
 
+function resolveBuildWebhookUrl() {
+  const explicitUrl = String(process.env.PL40_WEBHOOK_URL || '').trim();
+  if (explicitUrl.startsWith('https://')) {
+    return explicitUrl;
+  }
+  const deployId = String(process.env.CLASP_DEPLOYMENT_ID || '').trim();
+  if (deployId && /^[A-Za-z0-9_-]{20,}$/.test(deployId)) {
+    return `https://script.google.com/macros/s/${deployId}/exec`;
+  }
+  return '';
+}
+
 function build() {
   const shell = readChecked('src/ui/shell.html');
   const css = readChecked('src/styles/theme.css');
   const jsParts = JS_MODULES.map(readChecked);
   const appsScriptSource = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8').replace(/\r\n/g, '\n');
+  const buildWebhookUrl = resolveBuildWebhookUrl();
 
   if (!shell.content.includes('/* __INJECT_CSS__ */')) {
     throw new Error('src/ui/shell.html is missing /* __INJECT_CSS__ */ placeholder');
@@ -60,10 +73,16 @@ function build() {
 
   const bundledJs = jsParts
     .map(part => {
-      const resolvedContent = part.content.replace(
+      let resolvedContent = part.content.replace(
         '__INJECT_APPS_SCRIPT_JSON__',
         () => JSON.stringify(appsScriptSource)
       );
+      if (part.relPath === 'src/data/schema.js' && buildWebhookUrl) {
+        resolvedContent = resolvedContent.replace(
+          "const DEFAULT_WEBHOOK_URL = '';",
+          () => `const DEFAULT_WEBHOOK_URL = ${JSON.stringify(buildWebhookUrl)};`
+        );
+      }
       const indented = resolvedContent
         .trimEnd()
         .split('\n')

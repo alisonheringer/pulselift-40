@@ -70,6 +70,7 @@ let LAST_WORKOUT_SETS = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
 const SPREADSHEET_ID = '';
 const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
+const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';
 const SHEETS_TOKEN_STORAGE_KEY = 'pulselift40_sheets_token';
 const SNAPSHOT_STORAGE_KEY = 'pulselift40_snapshot_v5';
 const CLOUD_HISTORY_CACHE_KEY = 'pulselift40_cloud_history_v3';

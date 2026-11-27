@@ -138,10 +138,40 @@ async function fetchGvizTableSafe(sheetName, rangeStr) {
   throw new Error('Empty gviz rows');
 }
 
-function updateRecurringSyncStatusUI(sourceName) {
+let lastSyncErrorCode = '';
+
+function resolveInitialWebhookUrl(defaultUrl, savedUrl, lastCiUrl) {
+  const cleanDefault = String(defaultUrl || '').trim();
+  const cleanSaved = String(savedUrl || '').trim();
+  const cleanLastCi = String(lastCiUrl || '').trim();
+
+  if (cleanDefault && cleanDefault.startsWith('https://')) {
+    if (!cleanSaved || cleanDefault !== cleanLastCi) {
+      return { url: cleanDefault, source: 'auto', shouldPersistCiMarker: true };
+    }
+    return {
+      url: cleanSaved,
+      source: cleanSaved === cleanDefault ? 'auto' : 'custom',
+      shouldPersistCiMarker: false
+    };
+  }
+  return { url: cleanSaved, source: cleanSaved ? 'custom' : 'none', shouldPersistCiMarker: false };
+}
+
+function updateRecurringSyncStatusUI(sourceName, errorMsg = '') {
   const txtEl = document.getElementById('dashSyncStatusText');
+  const dotEl = document.getElementById('dashSyncPulseDot');
   if (txtEl) {
-    txtEl.textContent = `Sincronizado às ${formatTimeHHMMSS(Date.now())} (${sourceName}) • Atualiza ao abrir, concluir treino ou impedância`;
+    if (errorMsg) {
+      txtEl.textContent = `${errorMsg} • usando ${sourceName}`;
+    } else {
+      txtEl.textContent = `Sincronizado às ${formatTimeHHMMSS(Date.now())} (${sourceName}) • Atualiza ao abrir, concluir treino ou impedância`;
+    }
+  }
+  if (dotEl) {
+    dotEl.className = errorMsg
+      ? 'w-1.5 h-1.5 rounded-full bg-iosAmber shrink-0'
+      : 'w-1.5 h-1.5 rounded-full bg-iosEmerald shrink-0';
   }
 }
 
@@ -281,14 +311,18 @@ async function syncFromGoogleSheets(manualNotify = false) {
 
   let updatedFromCloud = false;
   let syncSource = 'Cache Local';
+  let syncErrorCode = '';
+  let syncErrorMessage = '';
 
   // 1. Canal primário: Webhook Apps Script (doGet?action=sync) — funciona com planilha privada no Safari iOS
-  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://')) {
+  const activeWebhookUrl = (appState.sheetsWebhookUrl || '').trim();
+  if (activeWebhookUrl && activeWebhookUrl.startsWith('https://')) {
     try {
       const tokenParam = appState.sheetsApiToken
         ? `&token=${encodeURIComponent(appState.sheetsApiToken)}`
         : '';
-      const res = await fetch(`${appState.sheetsWebhookUrl}?action=sync${tokenParam}&_=${Date.now()}`, {
+      const sep = activeWebhookUrl.includes('?') ? '&' : '?';
+      const res = await fetch(`${activeWebhookUrl}${sep}action=sync${tokenParam}&_=${Date.now()}`, {
         method: 'GET',
         redirect: 'follow'
       });
@@ -297,7 +331,10 @@ async function syncFromGoogleSheets(manualNotify = false) {
         if (text && text.trim().startsWith('{')) {
           const data = JSON.parse(text);
           if (data.status === 'error') {
-            if (manualNotify) showToast(data.message || 'Erro de autorização no Apps Script.');
+            syncErrorCode = data.code || 'APP_ERROR';
+            syncErrorMessage = syncErrorCode === 'UNAUTHORIZED'
+              ? (appState.sheetsApiToken ? 'API_TOKEN inválido no Apps Script.' : 'Informe seu API_TOKEN no ícone da nuvem.')
+              : (data.message || 'Erro no Apps Script.');
           } else {
             if (Array.isArray(data.allHypertrophy)) {
               dashboardData.hypertrophySessions = [];
@@ -322,9 +359,18 @@ async function syncFromGoogleSheets(manualNotify = false) {
             updatedFromCloud = true;
             syncSource = 'Apps Script';
           }
+        } else {
+          syncErrorCode = 'NON_JSON_RESPONSE';
+          syncErrorMessage = 'Apps Script retornou HTML em vez de JSON (verifique URL /exec e acesso Qualquer pessoa).';
         }
+      } else {
+        syncErrorCode = `HTTP_${res.status}`;
+        syncErrorMessage = `Erro HTTP ${res.status} ao consultar Apps Script.`;
       }
-    } catch (webhookErr) {}
+    } catch (webhookErr) {
+      syncErrorCode = 'NETWORK_ERROR';
+      syncErrorMessage = 'Falha de rede/CORS ao conectar no Apps Script.';
+    }
   }
 
   // 2. Fallback opcional via gviz (somente se webhook não respondeu e SPREADSHEET_ID estiver definido)
@@ -477,11 +523,13 @@ async function syncFromGoogleSheets(manualNotify = false) {
     } catch (e) {}
   }
 
+  lastSyncErrorCode = updatedFromCloud ? '' : syncErrorCode;
   applyBioAutoFill(false);
   applyHiitAutoSuggestion(false);
   saveCloudHistoryCache();
   renderDashboard();
-  updateRecurringSyncStatusUI(syncSource);
+  updateRecurringSyncStatusUI(syncSource, updatedFromCloud ? '' : syncErrorMessage);
+  updateSheetsConnectorIndicator();
 
   if (iconEl) iconEl.classList.remove('animate-spin');
   isSyncInProgress = false;
@@ -489,11 +537,15 @@ async function syncFromGoogleSheets(manualNotify = false) {
   if (manualNotify) {
     if (updatedFromCloud) {
       showToast(`Sincronizado (${syncSource}): ${dashboardData.hypertrophySessions.length} dia(s) de treino e ${dashboardData.bioHistory.length} leituras!`);
+    } else if (syncErrorMessage) {
+      showToast(syncErrorMessage);
     } else if (!appState.sheetsWebhookUrl) {
       showToast('Configure a URL do Apps Script no ícone de nuvem para sincronizar.');
     } else {
       showToast(`Sincronização concluída (${syncSource}).`);
     }
+  } else if (!updatedFromCloud && syncErrorCode === 'UNAUTHORIZED') {
+    showToast(syncErrorMessage || 'Informe seu API_TOKEN no ícone da nuvem.');
   }
 }
 
@@ -883,6 +935,16 @@ function buildPayloadForTarget(target) {
 }
 
 function openSheetsConfigModal() {
+  const webhookInput = document.getElementById('sheetsWebhookInput');
+  const tokenInput = document.getElementById('sheetsTokenInput');
+  const autoBadge = document.getElementById('sheetsAutoUrlBadge');
+  const effectiveUrl = appState.sheetsWebhookUrl || DEFAULT_WEBHOOK_URL || '';
+  if (webhookInput) webhookInput.value = effectiveUrl;
+  if (tokenInput) tokenInput.value = appState.sheetsApiToken || '';
+  if (autoBadge) {
+    const isAuto = Boolean(DEFAULT_WEBHOOK_URL && effectiveUrl === DEFAULT_WEBHOOK_URL);
+    autoBadge.classList.toggle('hidden', !isAuto);
+  }
   updateSheetsConnectorIndicator();
   const modal = document.getElementById('sheetsConfigModal');
   if (modal) modal.classList.remove('hidden');
@@ -896,17 +958,28 @@ function closeSheetsConfigModal() {
 function saveSheetsWebhookUrl() {
   const input = document.getElementById('sheetsWebhookInput');
   const tokenInput = document.getElementById('sheetsTokenInput');
-  const url = (input?.value || '').trim();
+  let url = (input?.value || '').trim();
   const token = (tokenInput?.value || '').trim();
+  if (!url && DEFAULT_WEBHOOK_URL) {
+    url = DEFAULT_WEBHOOK_URL;
+  }
   appState.sheetsWebhookUrl = url;
   appState.sheetsApiToken = token;
+  lastSyncErrorCode = '';
   safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, url);
   safeSetStorage(SHEETS_TOKEN_STORAGE_KEY, token);
+  if (DEFAULT_WEBHOOK_URL) {
+    safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
+  }
   updateSheetsConnectorIndicator();
   closeSheetsConfigModal();
   showToast(url ? 'Conexão direta com Google Sheets salva!' : 'URL removida.');
   if (url && navigator.onLine) {
-    syncFromGoogleSheets(true);
+    if (isSyncInProgress) {
+      setTimeout(() => syncFromGoogleSheets(true), 400);
+    } else {
+      syncFromGoogleSheets(true);
+    }
   }
 }
 
@@ -935,7 +1008,7 @@ function updateSheetsConnectorIndicator() {
   }
 
   if (!dot) return;
-  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://')) {
+  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://') && !lastSyncErrorCode) {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse';
   } else {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-iosAmber';

@@ -764,7 +764,10 @@
       </div>
 
       <div class="space-y-1.5">
-        <label for="sheetsWebhookInput" class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">URL do Web App (Google Apps Script)</label>
+        <div class="flex items-center justify-between gap-2">
+          <label for="sheetsWebhookInput" class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">URL do Web App (Google Apps Script)</label>
+          <span id="sheetsAutoUrlBadge" class="hidden text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 shrink-0">Automática via deploy</span>
+        </div>
         <input type="url" id="sheetsWebhookInput" value="" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
       </div>
 

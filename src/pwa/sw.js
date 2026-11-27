@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulselift40-shell-v3';
+const CACHE_NAME = 'pulselift40-shell-v4';
 const SHELL_ASSETS = [
   './',
   './index.html',

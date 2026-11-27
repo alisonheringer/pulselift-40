@@ -665,5 +665,16 @@ test('Backup & restore JSON: sanitizes inputs, rejects invalid payloads, and exc
   assert.equal(after.baseW, 90);
 });
 
+// 13. CI/CD workflow verification for GitHub Pages and automatic Apps Script deploy
+test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy guards', () => {
+  const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci-deploy.yml'), 'utf8');
+  assert.ok(wf.includes('actions/deploy-pages@v4'), 'Missing GitHub Pages deploy step');
+  assert.ok(wf.includes('@google/clasp@3.4.1'), 'clasp version must be pinned in CI');
+  assert.ok(wf.includes('chmod 600 ~/.clasprc.json'), 'CI must protect .clasprc.json permissions');
+  assert.ok(wf.includes('clasp status'), 'CI must verify clasp status before pushing');
+  assert.ok(wf.includes('clasp push --force'), 'CI must push Apps Script sources');
+  assert.ok(wf.includes('clasp deploy -i "$CLASP_DEPLOYMENT_ID"'), 'CI must redeploy Web App in place');
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);

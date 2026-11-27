@@ -58,18 +58,42 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install clasp
-        run: npm install -g @google/clasp
+      - name: Install pinned clasp
+        run: npm install -g @google/clasp@3.4.1
 
       - name: Configure clasp credentials
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
           CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
         run: |
-          echo "$CLASPRC_JSON" > ~/.clasprc.json
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$CLASP_SCRIPT_ID" ]; then
+            echo "Erro: configure CLASPRC_JSON e CLASP_SCRIPT_ID nos Secrets do GitHub."
+            exit 1
+          fi
+          printf '%s\n' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
           printf '{"scriptId":"%s","rootDir":"apps-script"}\n' "$CLASP_SCRIPT_ID" > .clasp.json
 
-      - name: Push Apps Script sources
+      - name: Guard clasp file boundary and push
         run: |
-          clasp status
+          STATUS_OUT=$(clasp status)
+          echo "$STATUS_OUT"
+          if ! echo "$STATUS_OUT" | grep -q "Code.gs"; then
+            echo "Erro: Code.gs ausente no clasp status."
+            exit 1
+          fi
+          if ! echo "$STATUS_OUT" | grep -q "appsscript.json"; then
+            echo "Erro: appsscript.json ausente no clasp status."
+            exit 1
+          fi
           clasp push --force
+
+      - name: Redeploy live Web App in place (preserves /exec URL)
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: |
+          if [ -n "$CLASP_DEPLOYMENT_ID" ]; then
+            clasp deploy -i "$CLASP_DEPLOYMENT_ID" -d "CI ${GITHUB_SHA::7}"
+          else
+            echo "CLASP_DEPLOYMENT_ID nao configurado: codigo enviado ao editor (HEAD), mas Web App /exec nao foi reimplantado."
+          fi

@@ -1,0 +1,19 @@
+# Generated build output (rebuilt by scripts/build.mjs and CI)
+dist/
+
+# Local legacy exports (kept locally, excluded from public GitHub Pages repo)
+docs/legacy/
+
+# Local secrets & clasp credentials
+.clasprc.json
+.clasp.json
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+node_modules/

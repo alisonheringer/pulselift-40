@@ -1,0 +1,518 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+let passed = 0;
+let failed = 0;
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`[PASS] ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`[FAIL] ${name}`);
+    console.error(`       ${err.message}`);
+    failed++;
+  }
+}
+
+function walkFiles(dirPath) {
+  const out = [];
+  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...walkFiles(full));
+    } else {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+function extractMainScript(htmlText) {
+  const lines = htmlText.replace(/\r\n/g, '\n').split('\n');
+  const startIdx = lines.findIndex((l, i) => i > 100 && /<script>/.test(l));
+  const endIdx = lines.lastIndexOf('  </script>');
+  assert.ok(startIdx > 0 && endIdx > startIdx, 'Main <script> block not found');
+  return {
+    lines,
+    startIdx,
+    endIdx,
+    js: lines.slice(startIdx + 1, endIdx).join('\n')
+  };
+}
+
+function extractFunctionMap(jsText) {
+  const map = {};
+  const lines = jsText.split('\n');
+  lines.forEach((line, idx) => {
+    const m = line.match(/^\s*(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/);
+    if (m) {
+      if (!map[m[1]]) map[m[1]] = [];
+      map[m[1]].push(idx + 1);
+    }
+  });
+  return map;
+}
+
+function loadSchemaFromFile(relPath) {
+  const code = fs.readFileSync(path.join(ROOT, relPath), 'utf8');
+  const sandbox = {};
+  vm.runInNewContext(`${code}\nthis.__EXPORT_SCHEMA__ = JSON.stringify(SCHEMA_PL40);`, sandbox);
+  return JSON.parse(sandbox.__EXPORT_SCHEMA__);
+}
+
+function cloneRealm(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+// 1. Governance: scripts/test.mjs must be pure ASCII
+test('Governance: scripts/test.mjs is pure ASCII', () => {
+  const buf = fs.readFileSync(__filename);
+  for (let i = 0; i < buf.length; i++) {
+    if (buf[i] > 0x7f) {
+      throw new Error(`Non-ASCII byte 0x${buf[i].toString(16)} at offset ${i}`);
+    }
+  }
+});
+
+// 2. Governance: src/ file ceiling (<= 1300 lines per file)
+test('Governance: every file in src/ is <= 1300 lines', () => {
+  const srcFiles = walkFiles(path.join(ROOT, 'src'));
+  assert.ok(srcFiles.length >= 10, `Expected modular src/ files, found ${srcFiles.length}`);
+  for (const file of srcFiles) {
+    const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n').length;
+    const rel = path.relative(ROOT, file);
+    assert.ok(lines <= 1300, `${rel} has ${lines} lines (max 1300)`);
+  }
+});
+
+// 3. Governance: SCHEMA_PL40 synchronized between src/data/schema.js and apps-script/Code.gs
+test('Governance: SCHEMA_PL40 is synchronized across front-end and Apps Script', () => {
+  const frontSchema = loadSchemaFromFile('src/data/schema.js');
+  const gasSchema = loadSchemaFromFile('apps-script/Code.gs');
+  assert.deepEqual(frontSchema, gasSchema);
+  assert.equal(frontSchema.version, '2.0.0');
+  assert.equal(frontSchema.spreadsheetId, undefined, 'Public SCHEMA_PL40 must not leak spreadsheetId');
+  assert.equal(frontSchema.tables.hipertrofia.startCol, 2);
+  assert.equal(frontSchema.tables.hipertrofia.minDataRow, 10);
+  assert.equal(frontSchema.tables.hiit4x4.startCol, 10);
+  assert.equal(frontSchema.tables.hiit4x4.columns.length, 7);
+  assert.equal(frontSchema.tables.zona2.startCol, 18);
+  assert.equal(frontSchema.tables.zona2.columns.length, 7);
+  assert.equal(frontSchema.tables.impedancia.startCol, 1);
+  assert.equal(frontSchema.tables.impedancia.minDataRow, 2);
+  assert.equal(frontSchema.tables.impedancia.columns.length, 8);
+});
+
+// 4. Governance: dist/index.html exists, valid JS syntax, zero duplicates, zero no-cors, zero UTC split bug
+test('Build artifact: dist/index.html is valid, free of duplicates, no-cors, and UTC date bugs', () => {
+  const distPath = path.join(ROOT, 'dist', 'index.html');
+  assert.ok(fs.existsSync(distPath), 'dist/index.html missing (run npm run build)');
+  const html = fs.readFileSync(distPath, 'utf8');
+  assert.ok(html.includes('GENERATED FILE: dist/index.html'), 'Missing generated file banner');
+  assert.ok(html.startsWith('<!DOCTYPE html>'), 'Must start with <!DOCTYPE html>');
+  assert.ok(html.trimEnd().endsWith('</html>'), 'Must end with </html>');
+  assert.ok(!html.includes('/* __INJECT_CSS__ */'), 'Unreplaced CSS placeholder');
+  assert.ok(!html.includes('/* __INJECT_JS__ */'), 'Unreplaced JS placeholder');
+  assert.ok(!html.includes('__INJECT_APPS_SCRIPT_JSON__'), 'Unreplaced Apps Script placeholder');
+  assert.ok(!/mode:\s*['"]no-cors['"]/.test(html), 'Forbidden mode: no-cors found');
+
+  // Check zero toISOString().split('T')[0] in src/
+  for (const f of walkFiles(path.join(ROOT, 'src'))) {
+    const content = fs.readFileSync(f, 'utf8');
+    assert.ok(!content.includes("toISOString().split('T')[0]"), `UTC date bug found in ${path.relative(ROOT, f)}`);
+  }
+
+  // Privacy hygiene for public GitHub Pages (outside the copied Apps Script fallback)
+  const frontOnlySrc = walkFiles(path.join(ROOT, 'src'))
+    .map(f => fs.readFileSync(f, 'utf8'))
+    .join('\n');
+  assert.ok(!/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]{20,}/.test(frontOnlySrc), 'Personal webhook URL must not be hardcoded in src/');
+  assert.ok(!/spreadsheets\/d\/[A-Za-z0-9_-]{20,}/.test(frontOnlySrc), 'Personal spreadsheetId must not be hardcoded in src/');
+
+  const { js } = extractMainScript(html);
+  new Function(js);
+
+  const fnMap = extractFunctionMap(js);
+  const dups = Object.entries(fnMap).filter(([, arr]) => arr.length > 1);
+  assert.equal(dups.length, 0, `Duplicate functions found: ${JSON.stringify(dups)}`);
+
+  const handlerRe = /\bon(?:click|change|input|submit|keydown|keyup)="([^"]+)"/g;
+  const missing = [];
+  let m;
+  while ((m = handlerRe.exec(html)) !== null) {
+    const call = m[1].match(/^([A-Za-z0-9_$]+)\s*\(/);
+    if (call && call[1] !== 'if' && !fnMap[call[1]]) {
+      missing.push(call[1]);
+    }
+  }
+  assert.deepEqual(missing, [], `Missing inline handlers: ${missing.join(', ')}`);
+});
+
+// 5. Governance: 7 inviolable negative constraints
+test('Product rules: all 7 strict negative constraints hold in dist/index.html', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
+  assert.ok(!/AudioContext|webkitAudioContext|new Audio|playSound/i.test(html), 'Forbidden Audio API found');
+  assert.ok(!/restTimer|startTimer|janela de almo/i.test(html), 'Forbidden rest timer / lunch window found');
+  assert.ok(!/2[.,]5\s*kg|adjustWeight\([^,]+,\s*-?2\.5/i.test(html), 'Forbidden 2.5 kg increment found');
+  assert.ok(!/Bi-set\s*[^\w\s]\s*\d/i.test(html), 'Forbidden Bi-set counter badge found');
+  assert.ok(!/setInterval\s*\([^)]*60000|60\s*\*\s*1000/i.test(html), 'Forbidden 60s polling loop found');
+  assert.ok(!/<header[^>]*\b(sticky|fixed)\b/i.test(html), 'Header must be static (relative), never sticky/fixed');
+  assert.ok(/overflow-x:\s*clip/.test(html), 'Missing overflow-x: clip');
+  assert.ok(!/overflow-x:\s*hidden/.test(html), 'Forbidden overflow-x: hidden found');
+});
+
+// 6. Parity check against legacy monolith if present
+test('Refactor parity: all 96 functions from legacy monolith exist in dist/index.html', () => {
+  const legacyPath = path.join(ROOT, 'docs', 'legacy', 'apple_fitness_performance_tracker.html');
+  if (!fs.existsSync(legacyPath)) return;
+  const legacyHtml = fs.readFileSync(legacyPath, 'utf8');
+  const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
+  const legacyFns = Object.keys(extractFunctionMap(extractMainScript(legacyHtml).js));
+  const distFns = new Set(Object.keys(extractFunctionMap(extractMainScript(distHtml).js)));
+  const missing = legacyFns.filter(fn => !distFns.has(fn));
+  assert.deepEqual(missing, [], `Functions lost during modularization: ${missing.join(', ')}`);
+});
+
+// 7. Pure domain unit tests (progression, BRT local date, Zone 2 metrics, payloads)
+test('Unit tests: progression, BRT local date, Zone 2 metrics, and 4 payload contracts', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const syncSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'sync.js'), 'utf8')
+    .replace('__INJECT_APPS_SCRIPT_JSON__', '""');
+
+  const fakeInputs = {
+    workoutDate: { value: '2026-11-27' },
+    hiitDate: { value: '2026-11-27' },
+    hiitSpeedTiro: { value: '11.8' },
+    hiitSpeedDesc: { value: '8.5' },
+    hiitFcMedia: { value: '162' },
+    hiitFcFinal: { value: '165' },
+    hiitHrr60: { value: '135' },
+    hiitNotes: { value: 'Esteira 1%' },
+    z2Date: { value: '2026-11-27' },
+    z2Dist: { value: '5.0' },
+    z2Speed: { value: '10.4' },
+    z2Fc: { value: '138' },
+    z2FcMax: { value: '144' },
+    z2Notes: { value: 'Karvonen limpa' },
+    bioDate: { value: '2026-11-27' },
+    bioWeight: { value: '76.4' },
+    bioBmi: { value: '24.4' },
+    bioFat: { value: '33.5' },
+    bioMuscle: { value: '29.1' },
+    bioRm: { value: '1554' },
+    bioAge: { value: '36' },
+    bioVisceral: { value: '5' }
+  };
+
+  const sandbox = {
+    window: {},
+    document: { getElementById: (id) => fakeInputs[id] || null },
+    console
+  };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}\n${syncSrc}`, sandbox);
+
+  // Progression rules (5 kg jumps only)
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 12)), { weight: 45, reps: 10, badge: '+5 kg' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 8)), { weight: 30, reps: 10, badge: '+2 reps' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 10)), { weight: 30, reps: 12, badge: '+2 reps' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 11)), { weight: 30, reps: 12, badge: '+1 rep' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 7)), { weight: 30, reps: 8, badge: '+1 rep' });
+
+  // Local BRT date (23:30 local must stay on same calendar day)
+  const lateNight = new Date(2026, 10, 27, 23, 30, 0);
+  assert.equal(sandbox.getLocalISODate(lateNight), '2026-11-27');
+
+  // Date normalization
+  assert.equal(sandbox.normalizeToISODate('Date(2026, 10, 11)'), '2026-11-11');
+  assert.equal(sandbox.normalizeToISODate('2026-11-11'), '2026-11-11');
+  assert.equal(sandbox.normalizeToISODate('11/11/2026'), '2026-11-11');
+  assert.equal(sandbox.normalizeToISODate('11/11', '2026'), '2026-11-11');
+  assert.equal(sandbox.normalizeToISODate('46337'), '2026-11-11');
+
+  // Zone 2 metrics
+  const z2m = cloneRealm(sandbox.computeZone2Metrics(5.0, 10.4));
+  assert.equal(z2m.timeMin, 28.85);
+  assert.equal(z2m.paceStr, '5:46 min/km');
+  assert.equal(z2m.timeLabel, '28m 51s');
+
+  // Payload 1: Hipertrofia (7 cols, startCol 2)
+  vm.runInNewContext(`appState.sets = [
+    { biset: 1, machine: 'Arm curl', weight: 30, reps: 10, completed: true },
+    { biset: 2, machine: 'Leg press', weight: 80, reps: 12, completed: false }
+  ];`, sandbox);
+  const pHip = cloneRealm(sandbox.buildPayloadForTarget('hipertrofia'));
+  assert.equal(pHip.sheet, 'Treinos');
+  assert.equal(pHip.startCol, 2);
+  assert.equal(pHip.rows.length, 1);
+  assert.equal(pHip.rows[0].length, 7);
+  assert.equal(pHip.rows[0][0], '27/11/2026');
+  assert.ok(pHip.requestId.startsWith('pl40_hipertrofia_'));
+
+  // Payload 2: 4x4 (7 cols in km/h, zero min/km strings, startCol 10)
+  const p4x4 = cloneRealm(sandbox.buildPayloadForTarget('4x4'));
+  assert.equal(p4x4.sheet, 'Treinos');
+  assert.equal(p4x4.startCol, 10);
+  assert.equal(p4x4.rows[0].length, 7);
+  assert.equal(p4x4.rows[0][1], 11.8);
+  assert.equal(p4x4.rows[0][2], 8.5);
+  assert.ok(!JSON.stringify(p4x4.rows[0]).includes('min/km'), '4x4 must never export min/km strings');
+
+  // Payload 3: Zona 2 (7 real cols R:X, startCol 18)
+  const pZ2 = cloneRealm(sandbox.buildPayloadForTarget('z2'));
+  assert.equal(pZ2.sheet, 'Treinos');
+  assert.equal(pZ2.startCol, 18);
+  assert.equal(pZ2.rows[0].length, 7);
+  assert.deepEqual(pZ2.rows[0], ['27/11/2026', 5.0, 28.85, '5:46 min/km', 138, 144, 'Karvonen limpa']);
+
+  // Payload 4: Impedancia (8 cols A:H, startCol 1)
+  const pBio = cloneRealm(sandbox.buildPayloadForTarget('impedancia'));
+  assert.equal(pBio.sheet, 'P\u00e1gina1');
+  assert.equal(pBio.startCol, 1);
+  assert.equal(pBio.rows[0].length, 8);
+  assert.deepEqual(pBio.rows[0], ['27/11/2026', 76.4, 24.4, 33.5, 29.1, 1554, 36, 5]);
+});
+
+// 8. Apps Script end-to-end simulation (LockService, CacheService, validation, coercion, doGet)
+test('Apps Script: Code.gs doPost/doGet lock, idempotency, validation, 7-col Zona 2, and sync', () => {
+  const gsCode = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps-script', 'appsscript.json'), 'utf8'));
+  assert.equal(manifest.timeZone, 'America/Sao_Paulo');
+  assert.equal(manifest.runtimeVersion, 'V8');
+
+  const cacheStore = {};
+  const scriptProps = { API_TOKEN: 'secret-test-token' };
+  let lockAcquiredCount = 0;
+  let lockReleasedCount = 0;
+
+  // In-memory sheet grid helper
+  function createMockSheet(initialRows) {
+    const grid = initialRows.map(r => r.slice());
+    const formats = {};
+    return {
+      grid,
+      formats,
+      getLastRow: () => grid.length,
+      getRange: (row, col, numRows, numCols) => ({
+        getValues: () => {
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const src = grid[row - 1 + r] || [];
+            const line = [];
+            for (let c = 0; c < numCols; c++) {
+              line.push(src[col - 1 + c] !== undefined ? src[col - 1 + c] : '');
+            }
+            out.push(line);
+          }
+          return out;
+        },
+        getDisplayValues: () => {
+          const out = [];
+          for (let r = 0; r < numRows; r++) {
+            const src = grid[row - 1 + r] || [];
+            const line = [];
+            for (let c = 0; c < numCols; c++) {
+              const v = src[col - 1 + c];
+              if (v instanceof Date) {
+                const dd = String(v.getDate()).padStart(2, '0');
+                const mm = String(v.getMonth() + 1).padStart(2, '0');
+                line.push(`${dd}/${mm}/${v.getFullYear()}`);
+              } else {
+                line.push(v !== undefined && v !== null ? String(v) : '');
+              }
+            }
+            out.push(line);
+          }
+          return out;
+        },
+        setValues: (vals) => {
+          for (let r = 0; r < vals.length; r++) {
+            const idx = row - 1 + r;
+            if (!grid[idx]) grid[idx] = [];
+            for (let c = 0; c < vals[r].length; c++) {
+              grid[idx][col - 1 + c] = vals[r][c];
+            }
+          }
+        },
+        setNumberFormat: (fmt) => {
+          formats[`R${row}C${col}`] = fmt;
+        }
+      })
+    };
+  }
+
+  // Row 10 of Treinos: Hipertrofia 11/11 + 4x4 10/11 + Zona 2 "Referencia" (must be skipped!)
+  // Row 11 of Treinos: Hipertrofia 09/11 (out of order to test chronological lastDate!) + Zona 2 real 12/11
+  const treinosRows = new Array(11).fill(null).map(() => new Array(24).fill(''));
+  treinosRows[9][1] = '11/11/2026'; treinosRows[9][2] = 'Serie 1'; treinosRows[9][3] = 'Leg press'; treinosRows[9][4] = 80; treinosRows[9][5] = 12;
+  treinosRows[9][9] = '10/11/2026'; treinosRows[9][10] = '11,5'; treinosRows[9][11] = '6'; treinosRows[9][12] = 149; treinosRows[9][13] = 172; treinosRows[9][14] = 142;
+  treinosRows[9][17] = 'Referencia'; treinosRows[9][18] = 5.0; treinosRows[9][19] = 28.75; treinosRows[9][20] = '5:45 min/km'; treinosRows[9][21] = 135; treinosRows[9][22] = 143;
+
+  treinosRows[10][1] = '09/11/2026'; treinosRows[10][2] = 'Serie 1'; treinosRows[10][3] = 'Arm curl'; treinosRows[10][4] = 30; treinosRows[10][5] = 8;
+  treinosRows[10][17] = '12/11/2026'; treinosRows[10][18] = 5.0; treinosRows[10][19] = 28.85; treinosRows[10][20] = '5:46 min/km'; treinosRows[10][21] = 138; treinosRows[10][22] = 144;
+
+  const bioRows = [
+    ['Data', 'Peso (kg)', 'BMI (IMC)', 'Body Fat (%)', 'Muscle (%)', 'RM (kcal)', 'Body Age', 'Visceral Fat'],
+    ['12/11/2026', '76,4', '24,4', '33,5', '29,1', '1554', '36', '5']
+  ];
+
+  const mockTreinos = createMockSheet(treinosRows);
+  const mockBio = createMockSheet(bioRows);
+
+  const gasSandbox = {
+    console,
+    Date,
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (n) => (n === 'Treinos' ? mockTreinos : (n === 'P\u00e1gina1' ? mockBio : null)),
+        getSheets: () => [mockBio, mockTreinos]
+      })
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({ getProperty: (k) => scriptProps[k] || null })
+    },
+    LockService: {
+      getScriptLock: () => ({
+        waitLock: () => { lockAcquiredCount++; },
+        releaseLock: () => { lockReleasedCount++; }
+      })
+    },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => cacheStore[k] || null,
+        put: (k, v) => { cacheStore[k] = v; }
+      })
+    },
+    ContentService: {
+      MimeType: { JSON: 'application/json' },
+      createTextOutput: (txt) => ({
+        _txt: txt,
+        setMimeType() { return this; }
+      })
+    }
+  };
+  vm.runInNewContext(gsCode, gasSandbox);
+
+  // A. Unauthorized rejected
+  const unauthRes = JSON.parse(gasSandbox.doPost({
+    postData: { contents: JSON.stringify({ target: 'zona2', rows: [['27/11/2026', 5, 28.85, '5:46 min/km', 138, 144, 'ok']] }) }
+  })._txt);
+  assert.equal(unauthRes.status, 'error');
+  assert.equal(unauthRes.code, 'UNAUTHORIZED');
+
+  // B. Wrong column count rejected (5 cols instead of 7 for Zona 2)
+  const badColsRes = JSON.parse(gasSandbox.doPost({
+    postData: { contents: JSON.stringify({ token: 'secret-test-token', target: 'zona2', rows: [['27/11/2026', 5, 10.4, 138, 'old5col']] }) }
+  })._txt);
+  assert.equal(badColsRes.status, 'error');
+  assert.equal(badColsRes.code, 'INVALID_COLUMNS');
+
+  // C. Valid 7-col Zona 2 write at row 12 (next empty row in col R after R11)
+  const okPostPayload = {
+    token: 'secret-test-token',
+    target: 'zona2',
+    requestId: 'req_z2_1',
+    rows: [['27/11/2026', '5,0', '28,85', '5:46 min/km', '138', '144', 'ok']]
+  };
+  const okRes = JSON.parse(gasSandbox.doPost({ postData: { contents: JSON.stringify(okPostPayload) } })._txt);
+  assert.equal(okRes.status, 'ok');
+  assert.equal(okRes.duplicate, false);
+  assert.equal(okRes.row, 12);
+  assert.equal(lockAcquiredCount, 1);
+  assert.equal(lockReleasedCount, 1);
+  assert.ok(mockTreinos.grid[11][17] instanceof Date, 'Date cell must be coerced to real Date');
+  assert.equal(mockTreinos.grid[11][18], 5);
+  assert.equal(mockTreinos.grid[11][19], 28.85);
+  assert.equal(mockTreinos.grid[11][21], 138);
+  assert.equal(mockTreinos.formats.R12C18, 'dd/mm/yyyy');
+
+  // D. Duplicate requestId blocked without double-writing
+  const dupRes = JSON.parse(gasSandbox.doPost({ postData: { contents: JSON.stringify(okPostPayload) } })._txt);
+  assert.equal(dupRes.status, 'ok');
+  assert.equal(dupRes.duplicate, true);
+  assert.equal(dupRes.row, 12);
+  assert.equal(mockTreinos.grid.length, 12);
+
+  // E. doGet?action=sync reads chronologically, skips Referencia, derives Z2 speed
+  const syncRes = JSON.parse(gasSandbox.doGet({ parameter: { action: 'sync', token: 'secret-test-token' } })._txt);
+  assert.equal(syncRes.status, 'ok');
+  assert.equal(syncRes.lastDate, '11/11/2026', 'lastDate must be chronologically latest (11/11, not physical last row 09/11)');
+  assert.equal(syncRes.allHiit.length, 1);
+  assert.equal(syncRes.allHiit[0].speedTiro, 11.5);
+  assert.equal(syncRes.allZ2.length, 2, 'Referencia row must be skipped; 12/11 + 27/11 returned');
+  assert.equal(syncRes.allZ2[0].speed, 10.4);
+  assert.equal(syncRes.allBio.length, 1);
+  assert.equal(syncRes.allBio[0].weight, 76.4);
+
+  // F. fixSheetFormulasOnce updates Dashboard + Treinos KPI ranges to open intervals
+  const dashFormulas = {};
+  const treinosFormulas = {};
+  const formulaMockSS = {
+    getSheetByName: (name) => {
+      if (name === 'Dashboard') {
+        return { getRange: (a1) => ({ setFormula: (f) => { dashFormulas[a1] = f; } }) };
+      }
+      if (name === 'Treinos') {
+        return { getRange: (a1) => ({ setFormula: (f) => { treinosFormulas[a1] = f; } }) };
+      }
+      return null;
+    }
+  };
+  gasSandbox.SpreadsheetApp.openById = () => formulaMockSS;
+  const fixRes = cloneRealm(gasSandbox.fixSheetFormulasOnce());
+  assert.equal(fixRes.status, 'ok');
+  assert.equal(dashFormulas.B6, "=INDEX('P\u00e1gina1'!B2:B, COUNTA('P\u00e1gina1'!B2:B))");
+  assert.equal(dashFormulas.J6, '=IFERROR(MAX(Treinos!H10:H), 0)');
+  assert.equal(dashFormulas.C11, '=COUNTIF(Treinos!$D$10:$D, B11)');
+  assert.equal(treinosFormulas.B6, '=IFERROR(SUM(G10:G), 0)');
+  assert.equal(treinosFormulas.T6, '=IFERROR(SUM(T10:T), 0)');
+  assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(V10:V), "-")');
+});
+
+// 9. PWA, iOS Safe Area, modern UTF-8 hash codec, and WCAG accessibility checks
+test('PWA, iOS Safari, modern UTF-8 codec, and WCAG accessibility checks', () => {
+  const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
+  assert.ok(distHtml.includes('.pb-safe'), 'Missing .pb-safe CSS rule');
+  assert.ok(distHtml.includes('env(safe-area-inset-bottom)'), 'Missing safe-area-inset-bottom');
+  assert.ok(!distHtml.includes('py-0.2'), 'Invalid Tailwind class py-0.2 found');
+  assert.ok(!/user-scalable=no|maximum-scale=1/.test(distHtml), 'Viewport must not block WCAG pinch zoom');
+  assert.ok(!distHtml.includes('lucide@latest'), 'Lucide CDN must be pinned to an explicit version');
+  assert.ok(distHtml.includes('role="dialog"') && distHtml.includes('aria-modal="true"'), 'Modals need ARIA dialog roles');
+  assert.ok(distHtml.includes('role="status"') && distHtml.includes('aria-live="polite"'), 'Toast needs aria-live status');
+  assert.ok(!/\b(?:unescape|escape)\s*\(/.test(distHtml), 'Deprecated escape/unescape found');
+  assert.ok(distHtml.includes('manifest.webmanifest'), 'Missing PWA manifest link');
+
+  // Verify PWA files exist in dist/ and are valid
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'manifest.webmanifest'), 'utf8'));
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(manifest.background_color, '#000000');
+  assert.equal(manifest.start_url, './');
+  const swText = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
+  assert.ok(swText.includes('script.google.com'), 'Service Worker must bypass Apps Script API calls');
+  const svgIcon = fs.readFileSync(path.join(ROOT, 'dist', 'icon.svg'), 'utf8');
+  assert.ok(svgIcon.startsWith('<svg') && svgIcon.includes('#FA114F'), 'Invalid PWA SVG icon');
+
+  // Test UTF-8 round-trip of encodeSnapshotToHash / decodeSnapshotFromHash
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const sandbox = { window: {}, console, TextEncoder, TextDecoder, btoa, atob };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}`, sandbox);
+  const sample = { title: 'Hipertrofia \u2022 Sugest\u00e3o \u2022 P\u00e1gina1', sets: [{ machine: 'Supino', weight: 40, reps: 10 }] };
+  const encoded = sandbox.encodeSnapshotToHash(sample);
+  assert.ok(encoded.length > 10, 'Encoded hash snapshot should be non-empty');
+  assert.deepEqual(cloneRealm(sandbox.decodeSnapshotFromHash(encoded)), sample);
+});
+
+console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
+if (failed > 0) process.exit(1);

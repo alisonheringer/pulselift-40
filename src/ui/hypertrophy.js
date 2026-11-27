@@ -1,0 +1,612 @@
+function updatePresetHeaderCards() {
+  const baseTon = computeTotalTonnage(appState.customBaseSets);
+  const lastTon = computeTotalTonnage(LAST_WORKOUT_SETS);
+  const suggTon = computeTotalTonnage(SUGGESTED_WORKOUT_SETS);
+  const pctDiff = lastTon > 0 ? ((suggTon - lastTon) / lastTon) * 100 : 0;
+  const sign = pctDiff >= 0 ? '+' : '';
+
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  setTxt('presetSub-base', `${baseTon.toLocaleString('pt-BR')} kg`);
+  setTxt('presetBadge-last', LAST_WORKOUT_DATE_SHORT || 'Último');
+  setTxt('presetSub-last', `${lastTon.toLocaleString('pt-BR')} kg`);
+  setTxt('presetBadge-suggested', `${sign}${pctDiff.toFixed(1).replace('.', ',')}%`);
+  setTxt('presetSub-suggested', `${suggTon.toLocaleString('pt-BR')} kg`);
+}
+
+
+function hasOngoingWorkoutProgress() {
+  return appState.sets.some(s => s.completed);
+}
+
+function loadSessionPreset(presetKey, notify = true) {
+  if (hasOngoingWorkoutProgress() && presetKey !== appState.activePreset) {
+    const { doneSetsCount } = getCompletedSetsCount();
+    openSessionProtectModal(
+      'Substituir Treino em Andamento?',
+      `Você já concluiu ${doneSetsCount} Set(s) nesta sessão. Carregar a sessão "${presetKey === 'base' ? 'Base' : presetKey === 'last' ? 'Último' : 'Sugestão'}" irá zerar as marcações atuais.`,
+      () => applySessionPresetData(presetKey, notify)
+    );
+    return;
+  }
+  applySessionPresetData(presetKey, notify);
+}
+
+function openResetConfirmModal() {
+  openSessionProtectModal(
+    'Reiniciar Sessão Atual?',
+    'Isso desmarcará os Sets concluídos e restaurará os pesos originais da sessão selecionada.',
+    () => {
+      applySessionPresetData(appState.activePreset, false);
+      showToast('Sessão reiniciada com sucesso.');
+    }
+  );
+}
+
+function openSessionProtectModal(title, desc, onConfirm, options = {}) {
+  const modal = document.getElementById('sessionProtectModal');
+  const titleEl = document.getElementById('protectModalTitle');
+  const descEl = document.getElementById('protectModalDesc');
+  const cancelBtn = document.getElementById('cancelProtectActionBtn');
+  const btn = document.getElementById('confirmProtectActionBtn');
+  if (!modal || !btn) return;
+  if (titleEl) titleEl.textContent = title;
+  if (descEl) descEl.textContent = desc;
+  if (cancelBtn) cancelBtn.textContent = options.cancelLabel || 'Manter Treino Atual';
+  btn.textContent = options.confirmLabel || 'Sim, Substituir';
+  btn.className = options.confirmClass || 'px-4 py-2 rounded-xl bg-ringMove text-white text-xs font-bold';
+  btn.onclick = () => {
+    closeSessionProtectModal();
+    onConfirm();
+  };
+  modal.classList.remove('hidden');
+}
+
+function closeSessionProtectModal() {
+  const modal = document.getElementById('sessionProtectModal');
+  if (modal) modal.classList.add('hidden');
+}
+
+function applySessionPresetData(presetKey, notify = true) {
+  appState.activePreset = presetKey;
+  appState.collapsedBisets = {};
+  let sourceList = SUGGESTED_WORKOUT_SETS;
+  if (presetKey === 'base') {
+    sourceList = appState.customBaseSets;
+  } else if (presetKey === 'last') {
+    sourceList = LAST_WORKOUT_SETS;
+  }
+
+  const machineOccurrenceCounter = {};
+  appState.sets = sourceList.map((item, idx) => {
+    const mKey = String(item.machine || '').toLowerCase();
+    const occ = machineOccurrenceCounter[mKey] || 0;
+    machineOccurrenceCounter[mKey] = occ + 1;
+    const histRef = getMachineHistoricalRef(item.machine, occ);
+
+    return {
+      serie: item.serie || (idx + 1),
+      biset: item.biset || Math.ceil((idx + 1) / 2),
+      axis: item.axis || (idx % 2 === 0 ? 'Superior' : 'Inferior'),
+      machine: item.machine,
+      weight: parseInt(item.weight, 10) || 0,
+      reps: parseInt(item.reps, 10) || 0,
+      lastW: histRef.lastW,
+      lastR: histRef.lastR,
+      badge: item.badge || '',
+      completed: false
+    };
+  });
+
+  normalizeSetsOrder();
+  updatePresetButtonsUI(presetKey);
+  updatePresetHeaderCards();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+
+  if (notify) {
+    const lastTon = computeTotalTonnage(LAST_WORKOUT_SETS).toLocaleString('pt-BR');
+    const suggTon = computeTotalTonnage(SUGGESTED_WORKOUT_SETS).toLocaleString('pt-BR');
+    const msgMap = {
+      base: 'Sessão Base carregada.',
+      last: `Último Treino (${LAST_WORKOUT_DATE_SHORT} • ${lastTon} kg) carregado.`,
+      suggested: `Sugestão de Evolução (+5 kg / +reps • ${suggTon} kg) carregada.`
+    };
+    showToast(msgMap[presetKey]);
+  }
+}
+
+function updatePresetButtonsUI(presetKey) {
+  ['base', 'last', 'suggested'].forEach(k => {
+    const btn = document.getElementById(`presetBtn-${k}`);
+    if (!btn) return;
+    if (k === presetKey) {
+      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-all bg-iosInput border border-ringMove/70 shadow-sm';
+    } else {
+      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-all hover:bg-white/5 border border-transparent';
+    }
+  });
+}
+
+function addCustomBiset() {
+  const currentSetNums = getUniqueSetNumbers();
+  const nextSetNum = currentSetNums.length > 0 ? Math.max(...currentSetNums) + 1 : 1;
+
+  const defaultM1 = MACHINE_CATALOG[0] || 'Arm curl';
+  const defaultM2 = MACHINE_CATALOG[1] || 'Leg extension';
+
+  const occ1 = appState.sets.filter(s => s.machine === defaultM1).length;
+  const occ2 = appState.sets.filter(s => s.machine === defaultM2).length;
+  const ref1 = getMachineHistoricalRef(defaultM1, occ1);
+  const ref2 = getMachineHistoricalRef(defaultM2, occ2);
+
+  appState.sets.push(
+    {
+      serie: appState.sets.length + 1,
+      biset: nextSetNum,
+      axis: 'Superior',
+      machine: defaultM1,
+      weight: appState.activePreset === 'suggested' ? ref1.suggW : ref1.lastW,
+      reps: appState.activePreset === 'suggested' ? ref1.suggR : ref1.lastR,
+      lastW: ref1.lastW,
+      lastR: ref1.lastR,
+      badge: appState.activePreset === 'suggested' ? (ref1.badge || 'Novo') : 'Novo',
+      completed: false
+    },
+    {
+      serie: appState.sets.length + 2,
+      biset: nextSetNum,
+      axis: 'Inferior',
+      machine: defaultM2,
+      weight: appState.activePreset === 'suggested' ? ref2.suggW : ref2.lastW,
+      reps: appState.activePreset === 'suggested' ? ref2.suggR : ref2.lastR,
+      lastW: ref2.lastW,
+      lastR: ref2.lastR,
+      badge: appState.activePreset === 'suggested' ? (ref2.badge || 'Novo') : 'Novo',
+      completed: false
+    }
+  );
+
+  normalizeSetsOrder();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  showToast(`Set ${nextSetNum} adicionado (iniciado com 2 exercícios).`);
+}
+
+function addExerciseToSet(setNum) {
+  const targetSetNum = Number(setNum);
+  const groupIndices = [];
+  appState.sets.forEach((s, idx) => {
+    if (s.biset === targetSetNum) groupIndices.push(idx);
+  });
+
+  if (groupIndices.length >= 3) {
+    showToast(`O Set ${targetSetNum} já atingiu o limite máximo de 3 exercícios.`);
+    return;
+  }
+
+  const usedInSet = groupIndices.map(i => appState.sets[i].machine);
+  const candidateMachine = MACHINE_CATALOG.find(m => !usedInSet.includes(m)) || MACHINE_CATALOG[0] || 'Abdominal crunch';
+
+  const occ = appState.sets.filter(s => s.machine === candidateMachine).length;
+  const ref = getMachineHistoricalRef(candidateMachine, occ);
+
+  const lastIdxInSet = groupIndices.length > 0 ? groupIndices[groupIndices.length - 1] : appState.sets.length - 1;
+
+  groupIndices.forEach(i => {
+    appState.sets[i].completed = false;
+  });
+  appState.collapsedBisets[targetSetNum] = false;
+
+  const newEx = {
+    serie: lastIdxInSet + 2,
+    biset: targetSetNum,
+    axis: groupIndices.length % 2 === 0 ? 'Superior' : 'Inferior',
+    machine: candidateMachine,
+    weight: appState.activePreset === 'suggested' ? ref.suggW : ref.lastW,
+    reps: appState.activePreset === 'suggested' ? ref.suggR : ref.lastR,
+    lastW: ref.lastW,
+    lastR: ref.lastR,
+    badge: appState.activePreset === 'suggested' ? (ref.badge || 'Novo') : 'Novo',
+    completed: false
+  };
+
+  appState.sets.splice(lastIdxInSet + 1, 0, newEx);
+  normalizeSetsOrder();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  showToast(`Exercício adicionado ao Set ${targetSetNum} (${groupIndices.length + 1}/3).`);
+}
+
+function removeExerciseFromSet(setIdx) {
+  if (appState.sets.length <= 1) {
+    showToast('Mantenha pelo menos 1 exercício na sessão.');
+    return;
+  }
+  const target = appState.sets[setIdx];
+  if (!target) return;
+  const setNum = target.biset;
+  const removedMachine = target.machine;
+
+  appState.sets.splice(setIdx, 1);
+  normalizeSetsOrder();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  showToast(`"${removedMachine}" removido do Set ${setNum}.`);
+}
+
+function removeBiset(bisetNum) {
+  const remaining = appState.sets.filter(s => s.biset !== Number(bisetNum));
+  if (remaining.length === 0) {
+    showToast('Mantenha pelo menos 1 Set ativo no treino.');
+    return;
+  }
+  appState.sets = remaining;
+  normalizeSetsOrder();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  showToast(`Set ${bisetNum} removido.`);
+}
+
+function renderBisets() {
+  const container = document.getElementById('bisetsContainer');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const bisetGroups = {};
+  const orderedGroupKeys = [];
+  appState.sets.forEach((s, idx) => {
+    const groupKey = s.biset || 1;
+    if (!bisetGroups[groupKey]) {
+      bisetGroups[groupKey] = [];
+      orderedGroupKeys.push(groupKey);
+    }
+    bisetGroups[groupKey].push({ ...s, index: idx });
+  });
+
+  orderedGroupKeys.forEach(bisetNum => {
+    const group = bisetGroups[bisetNum];
+    const isBisetCompleted = group.every(s => s.completed);
+    const isCollapsed = Boolean(appState.collapsedBisets[bisetNum]);
+
+    const card = document.createElement('div');
+    const compactSetSummary = group.map(g => `${escapeHtml(g.machine)} (${g.weight}kg×${g.reps})`).join(' + ');
+
+    if (isBisetCompleted && isCollapsed) {
+      card.className = 'rounded-2xl px-3 py-2 transition-all bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-1.5">
+          <button onclick="toggleBisetCollapse(${bisetNum})" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-0.5 focus:outline-none" title="Expandir Set ${bisetNum}">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-iosEmerald shrink-0">Set ${bisetNum}</span>
+            <span class="text-zinc-600 shrink-0">•</span>
+            <span class="text-[11px] font-medium text-zinc-200 truncate">${compactSetSummary}</span>
+          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="toggleBisetCollapse(${bisetNum})" class="px-2 py-0.5 rounded-full bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 text-[9px] font-bold uppercase tracking-wider flex items-center gap-0.5">
+              <span>Concluído</span>
+              <i data-lucide="chevron-down" class="w-3 h-3"></i>
+            </button>
+            <button onclick="toggleBisetCompleted(${bisetNum})" class="w-8 h-8 rounded-xl bg-iosEmerald text-black flex items-center justify-center shadow-sm active:scale-95 transition-transform" title="Reabrir Set ${bisetNum}">
+              <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+            </button>
+          </div>
+        </div>
+      `;
+      container.appendChild(card);
+      return;
+    }
+
+    card.className = `rounded-2xl p-2 sm:p-2.5 transition-all border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
+
+    const addExBtnHTML = group.length < 3
+      ? `<button onclick="addExerciseToSet(${bisetNum})" class="px-2 py-0.5 rounded-lg bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-95 text-ringExercise border border-ringExercise/30 text-[10px] font-bold flex items-center gap-1 transition-all" title="Adicionar exercício a este Set (${group.length}/3)">
+           <i data-lucide="plus" class="w-3 h-3"></i>
+           <span>Exercício</span>
+         </button>`
+      : `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-500 border border-white/5">Máx 3/3</span>`;
+
+    const collapseBtnHTML = isBisetCompleted
+      ? `<button onclick="toggleBisetCollapse(${bisetNum})" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 flex items-center gap-0.5">
+           <span>Recolher</span>
+           <i data-lucide="chevron-up" class="w-3 h-3"></i>
+         </button>`
+      : '';
+
+    let rowsHTML = '';
+    group.forEach((s, pairIdx) => {
+      const isLastExerciseInSet = (pairIdx === group.length - 1);
+      const progressionPill = s.badge
+        ? `<span class="text-[9px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
+        : '';
+
+      const catalogPool = MACHINE_CATALOG.includes(s.machine)
+        ? MACHINE_CATALOG
+        : [s.machine, ...MACHINE_CATALOG];
+
+      const machineOptions = catalogPool.map(m => {
+        const safeM = escapeHtml(m);
+        return `<option value="${safeM}" ${m === s.machine ? 'selected' : ''}>${safeM}</option>`;
+      }).join('');
+
+      const checkBtnHTML = isLastExerciseInSet
+        ? `<button onclick="toggleBisetCompleted(${bisetNum})" class="w-10 sm:w-12 h-9 sm:h-10 rounded-xl flex items-center justify-center transition-all shrink-0 active:scale-95 ${
+            isBisetCompleted
+              ? 'bg-iosEmerald text-black shadow-md shadow-iosEmerald/30'
+              : 'bg-iosInput hover:bg-zinc-700 text-white border border-white/15'
+          }" title="Concluir Set ${bisetNum}">
+            <i data-lucide="check" class="w-5 h-5 stroke-[3]"></i>
+          </button>`
+        : '';
+
+      rowsHTML += `
+        <div class="p-2 rounded-xl transition-all ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} border space-y-1.5">
+          
+          <div class="flex items-start justify-between gap-1.5">
+            <div class="relative flex-1 min-w-0">
+              <select onchange="updateSetMachine(${s.index}, this.value)" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-1.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
+                ${machineOptions}
+              </select>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <div class="flex flex-col items-end justify-center gap-0.5">
+                <span class="text-[10px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+                  Últ: ${s.lastW}kg×${s.lastR}
+                </span>
+                ${progressionPill}
+              </div>
+              <button onclick="removeExerciseFromSet(${s.index})" class="w-6 h-6 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-95 transition-all" title="Excluir este exercício do Set ${bisetNum}">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <div class="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
+              
+              <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
+                <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
+                <div class="flex-1 min-w-[34px] text-center px-0.5">
+                  <input id="weightInput-${s.index}" type="number" step="5" value="${s.weight}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
+                </div>
+                <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
+              </div>
+
+              <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
+                <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
+                <div class="flex-1 min-w-[28px] text-center px-0.5">
+                  <input id="repsInput-${s.index}" type="number" step="1" value="${s.reps}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
+                </div>
+                <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
+              </div>
+
+            </div>
+
+            ${checkBtnHTML}
+          </div>
+
+        </div>
+      `;
+    });
+
+    card.innerHTML = `
+      <div class="flex items-center justify-between mb-1.5 px-0.5 gap-1">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-white shrink-0">Set ${bisetNum}</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          ${addExBtnHTML}
+          ${collapseBtnHTML}
+          <button onclick="removeBiset(${bisetNum})" class="text-zinc-500 hover:text-red-400 p-1 rounded-lg hover:bg-white/5 transition-colors" title="Remover Set ${bisetNum} inteiro">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        ${rowsHTML}
+      </div>
+    `;
+
+    container.appendChild(card);
+  });
+
+  safeCreateIcons();
+}
+
+function toggleBisetCollapse(bisetNum) {
+  appState.collapsedBisets[bisetNum] = !appState.collapsedBisets[bisetNum];
+  renderBisets();
+  syncState();
+}
+
+function updateSetMachine(idx, newMachine) {
+  if (!appState.sets[idx]) return;
+  appState.sets[idx].machine = newMachine;
+
+  let occ = 0;
+  for (let i = 0; i < idx; i++) {
+    if (String(appState.sets[i].machine || '').toLowerCase() === String(newMachine || '').toLowerCase()) {
+      occ++;
+    }
+  }
+  const ref = getMachineHistoricalRef(newMachine, occ);
+  appState.sets[idx].lastW = ref.lastW;
+  appState.sets[idx].lastR = ref.lastR;
+
+  if (appState.activePreset === 'suggested') {
+    appState.sets[idx].weight = ref.suggW;
+    appState.sets[idx].reps = ref.suggR;
+    appState.sets[idx].badge = ref.badge;
+  } else if (appState.activePreset === 'last') {
+    appState.sets[idx].weight = ref.lastW;
+    appState.sets[idx].reps = ref.lastR;
+    appState.sets[idx].badge = '';
+  }
+
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+}
+
+function adjustWeight(idx, delta) {
+  if (!appState.sets[idx]) return;
+  const nextVal = Math.max(0, (parseInt(appState.sets[idx].weight, 10) || 0) + delta);
+  appState.sets[idx].weight = nextVal;
+  const inputEl = document.getElementById(`weightInput-${idx}`);
+  if (inputEl) {
+    inputEl.value = nextVal;
+  } else {
+    renderBisets();
+  }
+  updateSummaryMetrics();
+  syncState();
+}
+
+function setExactWeight(idx, val) {
+  if (!appState.sets[idx]) return;
+  const parsed = Math.max(0, parseInt(val, 10) || 0);
+  appState.sets[idx].weight = parsed;
+  const inputEl = document.getElementById(`weightInput-${idx}`);
+  if (inputEl && String(inputEl.value) !== String(parsed)) {
+    inputEl.value = parsed;
+  }
+  updateSummaryMetrics();
+  syncState();
+}
+
+function adjustReps(idx, delta) {
+  if (!appState.sets[idx]) return;
+  const nextVal = Math.max(1, (parseInt(appState.sets[idx].reps, 10) || 1) + delta);
+  appState.sets[idx].reps = nextVal;
+  const inputEl = document.getElementById(`repsInput-${idx}`);
+  if (inputEl) {
+    inputEl.value = nextVal;
+  } else {
+    renderBisets();
+  }
+  updateSummaryMetrics();
+  syncState();
+}
+
+function setExactReps(idx, val) {
+  if (!appState.sets[idx]) return;
+  const parsed = Math.max(1, parseInt(val, 10) || 1);
+  appState.sets[idx].reps = parsed;
+  const inputEl = document.getElementById(`repsInput-${idx}`);
+  if (inputEl && String(inputEl.value) !== String(parsed)) {
+    inputEl.value = parsed;
+  }
+  updateSummaryMetrics();
+  syncState();
+}
+
+function toggleBisetCompleted(bisetNum) {
+  const targetSets = appState.sets.filter(s => s.biset === Number(bisetNum));
+  const currentlyAllDone = targetSets.every(s => s.completed);
+  const newStatus = !currentlyAllDone;
+
+  appState.sets.forEach(s => {
+    if (s.biset === Number(bisetNum)) {
+      s.completed = newStatus;
+    }
+  });
+
+  appState.collapsedBisets[bisetNum] = newStatus;
+
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+}
+
+function toggleAllBisets() {
+  const allDone = appState.sets.every(s => s.completed);
+  const nextState = !allDone;
+  appState.sets.forEach(s => {
+    s.completed = nextState;
+    appState.collapsedBisets[s.biset] = nextState;
+  });
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+}
+
+function updateSummaryMetrics() {
+  const totalSeries = appState.sets.length;
+  const doneSeries = appState.sets.filter(s => s.completed).length;
+  const { doneSetsCount, totalSetsCount } = getCompletedSetsCount();
+
+  let projectedTon = 0;
+  let completedTon = 0;
+  let totalReps = 0;
+  let peak1RM = 0;
+  let peakMachine = '-';
+
+  appState.sets.forEach(s => {
+    const vol = (Number(s.weight) || 0) * (Number(s.reps) || 0);
+    const rm = (Number(s.weight) || 0) * (1 + (Number(s.reps) || 0) / 30);
+    projectedTon += vol;
+    totalReps += (Number(s.reps) || 0);
+    if (s.completed) completedTon += vol;
+    if (rm > peak1RM) {
+      peak1RM = rm;
+      peakMachine = s.machine;
+    }
+  });
+
+  const pctDone = totalSetsCount > 0 ? Math.round((doneSetsCount / totalSetsCount) * 100) : 0;
+
+  const ringSetsEl = document.getElementById('ringSets');
+  const ringTonEl = document.getElementById('ringTonnage');
+  const ring1RMEl = document.getElementById('ring1RM');
+  if (ringSetsEl) {
+    const c1 = 314.16;
+    ringSetsEl.style.strokeDashoffset = c1 - (c1 * Math.min(1, doneSetsCount / Math.max(1, totalSetsCount)));
+  }
+  if (ringTonEl) {
+    const c2 = 232.48;
+    const tonRatio = projectedTon > 0 ? Math.min(1, completedTon / projectedTon) : 0;
+    ringTonEl.style.strokeDashoffset = c2 - (c2 * tonRatio);
+  }
+  if (ring1RMEl) {
+    const c3 = 150.80;
+    const rmRatio = Math.min(1, peak1RM / 120);
+    ring1RMEl.style.strokeDashoffset = c3 - (c3 * rmRatio);
+  }
+
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  setTxt('ringCenterPct', `${pctDone}%`);
+  setTxt('mobileBisetsText', `${doneSetsCount}/${totalSetsCount}`);
+  setTxt('mobileTonText', `${projectedTon.toLocaleString('pt-BR')} kg`);
+  setTxt('mobile1RMText', `${peak1RM.toFixed(1).replace('.', ',')} kg`);
+
+  setTxt('metricBisetsDone', String(doneSetsCount));
+  setTxt('metricBisetsTotal', `/ ${totalSetsCount} Sets`);
+  setTxt('metricSeriesSub', `${doneSeries} / ${totalSeries} séries concluídas`);
+
+  setTxt('metricTonnageProjected', projectedTon.toLocaleString('pt-BR'));
+  setTxt('metricTonnageCompleted', `${completedTon.toLocaleString('pt-BR')} kg`);
+  setTxt('metricTotalReps', `${totalReps} reps`);
+
+  const baselineLastTon = computeTotalTonnage(LAST_WORKOUT_SETS) || 6980;
+  const diffVsLast = ((projectedTon - baselineLastTon) / baselineLastTon) * 100;
+  const sign = diffVsLast >= 0 ? '+' : '';
+  setTxt('metricTonDiffBadge', `${sign}${diffVsLast.toFixed(1).replace('.', ',')}%`);
+
+  setTxt('metricPeak1RM', peak1RM.toFixed(1).replace('.', ','));
+  setTxt('metricPeakMachine', `Pico: ${peakMachine}`);
+  updatePresetHeaderCards();
+}

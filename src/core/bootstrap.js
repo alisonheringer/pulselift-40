@@ -1,0 +1,222 @@
+function switchTab(tabKey, shouldSync = true) {
+  appState.activeTab = tabKey;
+  const views = {
+    hipertrofia: document.getElementById('view-hipertrofia'),
+    cardio: document.getElementById('view-cardio'),
+    impedancia: document.getElementById('view-impedancia'),
+    dashboard: document.getElementById('view-dashboard'),
+    exercicios: document.getElementById('view-exercicios')
+  };
+  const btns = {
+    hipertrofia: document.getElementById('tabBtn-hipertrofia'),
+    cardio: document.getElementById('tabBtn-cardio'),
+    impedancia: document.getElementById('tabBtn-impedancia'),
+    dashboard: document.getElementById('tabBtn-dashboard'),
+    exercicios: document.getElementById('tabBtn-exercicios')
+  };
+
+  Object.keys(views).forEach(k => {
+    if (!views[k] || !btns[k]) return;
+    if (k === tabKey) {
+      views[k].classList.remove('hidden');
+      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMove transition-all';
+    } else {
+      views[k].classList.add('hidden');
+      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-all';
+    }
+  });
+
+  if (tabKey === 'dashboard') {
+    renderDashboard();
+  }
+
+  if (shouldSync) {
+    syncState();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+}
+
+
+function fallbackLegacyCopy(text) {
+  try {
+    const tempTa = document.createElement('textarea');
+    tempTa.value = text;
+    tempTa.setAttribute('readonly', '');
+    tempTa.style.position = 'fixed';
+    tempTa.style.top = '0';
+    tempTa.style.left = '-9999px';
+    tempTa.style.opacity = '0';
+    document.body.appendChild(tempTa);
+    tempTa.select();
+    try { document.execCommand('copy'); } catch (e) {}
+    document.body.removeChild(tempTa);
+  } catch (err) {}
+}
+
+function copyTextToClipboard(text) {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(text).catch(() => fallbackLegacyCopy(text));
+      return;
+    }
+    fallbackLegacyCopy(text);
+  } catch (err) {
+    fallbackLegacyCopy(text);
+  }
+}
+
+function registerPwaServiceWorker() {
+  try {
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  } catch (e) {}
+}
+
+let toastTimeout = null;
+function showToast(msg) {
+  const toast = document.getElementById('toastNotification');
+  const msgEl = document.getElementById('toastMessage');
+  if (!toast || !msgEl) return;
+  msgEl.textContent = msg;
+  toast.classList.remove('opacity-0', 'translate-y-2');
+  toast.classList.add('opacity-100', 'translate-y-0');
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => {
+    toast.classList.remove('opacity-100', 'translate-y-0');
+    toast.classList.add('opacity-0', 'translate-y-2');
+  }, 2600);
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+  try {
+    isRestoringState = true;
+    const todayISO = getLocalISODate();
+    ['workoutDate', 'hiitDate', 'z2Date', 'bioDate'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = todayISO;
+    });
+
+    const savedWebhook = safeGetStorage(SHEETS_WEBHOOK_STORAGE_KEY) || DEFAULT_WEBHOOK_URL;
+    appState.sheetsWebhookUrl = savedWebhook;
+    if (savedWebhook) safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, savedWebhook);
+    const webhookInput = document.getElementById('sheetsWebhookInput');
+    if (webhookInput) webhookInput.value = savedWebhook;
+
+    const savedToken = safeGetStorage(SHEETS_TOKEN_STORAGE_KEY) || '';
+    appState.sheetsApiToken = savedToken;
+    const tokenInput = document.getElementById('sheetsTokenInput');
+    if (tokenInput) tokenInput.value = savedToken;
+
+    const savedCatalog = safeGetStorage('pulselift40_catalog_v1');
+    if (savedCatalog) {
+      try {
+        const parsedCatalog = JSON.parse(savedCatalog);
+        if (Array.isArray(parsedCatalog) && parsedCatalog.length > 0) {
+          MACHINE_CATALOG = parsedCatalog;
+        }
+      } catch (e) {
+        MACHINE_CATALOG = [...DEFAULT_MACHINE_CATALOG];
+      }
+    }
+
+    loadCloudHistoryCache();
+    updatePresetHeaderCards();
+
+    const bestSnapshot = await findBestSavedSnapshot();
+    if (bestSnapshot) {
+      appState.activePreset = bestSnapshot.activePreset || 'suggested';
+      appState.activeTab = bestSnapshot.activeTab || 'hipertrofia';
+      appState.cardioMode = bestSnapshot.cardioMode || '4x4';
+      appState.dashboardPeriod = bestSnapshot.dashboardPeriod || '30d';
+      appState.collapsedBisets = bestSnapshot.collapsedBisets || {};
+      appState.bioDirty = Boolean(bestSnapshot.bioDirty);
+      appState.hiitDirty = Boolean(bestSnapshot.hiitDirty);
+      if (Array.isArray(bestSnapshot.customBaseSets) && bestSnapshot.customBaseSets.length > 0) {
+        appState.customBaseSets = bestSnapshot.customBaseSets;
+      }
+      if (Array.isArray(bestSnapshot.catalog) && bestSnapshot.catalog.length > 0) {
+        MACHINE_CATALOG = bestSnapshot.catalog;
+      }
+      appState.sets = bestSnapshot.sets;
+      normalizeSetsOrder();
+      applyFormValues(bestSnapshot.forms);
+
+      updatePresetButtonsUI(appState.activePreset);
+      updatePresetHeaderCards();
+      renderCatalogList();
+      renderBisets();
+      updateSummaryMetrics();
+      setDashboardPeriod(appState.dashboardPeriod, false);
+      switchCardioMode(appState.cardioMode, false);
+      switchTab(appState.activeTab, false);
+      updateAutoSaveBadge(bestSnapshot.updatedAt);
+    } else {
+      renderCatalogList();
+      applySessionPresetData('suggested', false);
+      setDashboardPeriod('30d', false);
+    }
+
+    applyBioAutoFill(false);
+    applyHiitAutoSuggestion(false);
+
+    isRestoringState = false;
+    updateHiitAnalysis();
+    updateZ2Analysis();
+    updateBioAnalysis();
+    updateSheetsConnectorIndicator();
+    syncState(true);
+    requestWakeLock();
+    registerPwaServiceWorker();
+    renderDashboard();
+    safeCreateIcons();
+
+    if (navigator.onLine) {
+      flushPendingSyncQueue(true);
+      syncFromGoogleSheets(false);
+    }
+  } catch (initErr) {
+    isRestoringState = false;
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    syncState(true);
+  } else {
+    requestWakeLock();
+  }
+});
+
+window.addEventListener('pagehide', () => syncState(true));
+window.addEventListener('beforeunload', () => syncState(true));
+document.addEventListener('input', (e) => {
+  if (e.target && e.target.id && FORM_FIELD_IDS.includes(e.target.id)) {
+    if (BIO_EDIT_FIELDS.includes(e.target.id)) {
+      appState.bioDirty = true;
+      const b = document.getElementById('bioAutoFillBadge');
+      if (b) b.classList.add('hidden');
+    }
+    if (HIIT_EDIT_FIELDS.includes(e.target.id)) {
+      appState.hiitDirty = true;
+      if (e.target.id === 'hiitSpeedTiro') {
+        const b = document.getElementById('hiitAutoSuggestBadge');
+        if (b) b.classList.add('hidden');
+      }
+    }
+    syncState();
+  }
+});
+document.addEventListener('click', () => {
+  if (!wakeLockSentinel) requestWakeLock();
+}, { passive: true });
+window.addEventListener('online', () => {
+  flushPendingSyncQueue(true);
+  syncFromGoogleSheets(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeSheetsConfigModal();
+    closeSessionProtectModal();
+  }
+});

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#000000" />
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#FA114F" stroke-opacity="0.2" stroke-width="34" />
+  <circle cx="256" cy="256" r="140" fill="none" stroke="#A4FF00" stroke-opacity="0.2" stroke-width="34" />
+  <circle cx="256" cy="256" r="94" fill="none" stroke="#00F5EA" stroke-opacity="0.2" stroke-width="34" />
+  <circle cx="256" cy="256" r="186" fill="none" stroke="#FA114F" stroke-width="34" stroke-linecap="round" stroke-dasharray="1168" stroke-dashoffset="160" transform="rotate(-90 256 256)" />
+  <circle cx="256" cy="256" r="140" fill="none" stroke="#A4FF00" stroke-width="34" stroke-linecap="round" stroke-dasharray="880" stroke-dashoffset="190" transform="rotate(-90 256 256)" />
+  <circle cx="256" cy="256" r="94" fill="none" stroke="#00F5EA" stroke-width="34" stroke-linecap="round" stroke-dasharray="590" stroke-dashoffset="120" transform="rotate(-90 256 256)" />
+  <text x="256" y="274" text-anchor="middle" fill="#FFFFFF" font-family="-apple-system, BlinkMacSystemFont, sans-serif" font-size="56" font-weight="800">40</text>
+</svg>

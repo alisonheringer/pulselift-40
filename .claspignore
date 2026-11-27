@@ -1,0 +1,7 @@
+# Ignore everything by default
+**/*
+
+# Allow only Apps Script source files
+!apps-script/
+!apps-script/Code.gs
+!apps-script/appsscript.json

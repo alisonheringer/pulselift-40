@@ -1,0 +1,100 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+const SHELL_PATH = path.join(ROOT, 'src', 'ui', 'shell.html');
+const CSS_PATH = path.join(ROOT, 'src', 'styles', 'theme.css');
+const DIST_DIR = path.join(ROOT, 'dist');
+const DIST_HTML = path.join(DIST_DIR, 'index.html');
+
+const JS_MODULES = [
+  'src/data/schema.js',
+  'src/core/utils.js',
+  'src/core/persistence.js',
+  'src/core/sync.js',
+  'src/ui/hypertrophy.js',
+  'src/ui/cardio.js',
+  'src/ui/bio.js',
+  'src/ui/catalog.js',
+  'src/charts/dashboard.js',
+  'src/core/bootstrap.js'
+];
+
+const MAX_LINES_PER_SRC_FILE = 1300;
+
+function readChecked(relPath) {
+  const fullPath = path.join(ROOT, relPath);
+  if (!fs.existsSync(fullPath)) {
+    throw new Error(`Missing source file: ${relPath}`);
+  }
+  const content = fs.readFileSync(fullPath, 'utf8').replace(/\r\n/g, '\n');
+  const lineCount = content.split('\n').length;
+  if (lineCount > MAX_LINES_PER_SRC_FILE) {
+    throw new Error(`Governance violation: ${relPath} has ${lineCount} lines (limit ${MAX_LINES_PER_SRC_FILE})`);
+  }
+  return { relPath, content, lineCount };
+}
+
+function build() {
+  const shell = readChecked('src/ui/shell.html');
+  const css = readChecked('src/styles/theme.css');
+  const jsParts = JS_MODULES.map(readChecked);
+  const appsScriptSource = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8').replace(/\r\n/g, '\n');
+
+  if (!shell.content.includes('/* __INJECT_CSS__ */')) {
+    throw new Error('src/ui/shell.html is missing /* __INJECT_CSS__ */ placeholder');
+  }
+  if (!shell.content.includes('/* __INJECT_JS__ */')) {
+    throw new Error('src/ui/shell.html is missing /* __INJECT_JS__ */ placeholder');
+  }
+
+  const bundledCss = css.content
+    .trimEnd()
+    .split('\n')
+    .map(line => (line.length ? '    ' + line : ''))
+    .join('\n');
+
+  const bundledJs = jsParts
+    .map(part => {
+      const resolvedContent = part.content.replace(
+        '__INJECT_APPS_SCRIPT_JSON__',
+        () => JSON.stringify(appsScriptSource)
+      );
+      const indented = resolvedContent
+        .trimEnd()
+        .split('\n')
+        .map(line => (line.length ? '    ' + line : ''))
+        .join('\n');
+      return `    // === MODULE: ${part.relPath} ===\n${indented}`;
+    })
+    .join('\n\n');
+
+  const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
+  let output = shell.content
+    .replace('/* __INJECT_CSS__ */', () => bundledCss)
+    .replace('/* __INJECT_JS__ */', () => bundledJs);
+
+  output = output.replace('<!DOCTYPE html>\n', `<!DOCTYPE html>\n${banner}`);
+
+  fs.mkdirSync(DIST_DIR, { recursive: true });
+  fs.writeFileSync(DIST_HTML, output, 'utf8');
+
+  const pwaDir = path.join(ROOT, 'src', 'pwa');
+  const pwaAssets = ['manifest.webmanifest', 'sw.js', 'icon.svg'];
+  for (const asset of pwaAssets) {
+    const srcAsset = path.join(pwaDir, asset);
+    if (fs.existsSync(srcAsset)) {
+      fs.copyFileSync(srcAsset, path.join(DIST_DIR, asset));
+    }
+  }
+
+  const totalBytes = Buffer.byteLength(output, 'utf8');
+  const totalLines = output.split('\n').length;
+  console.log(`Built dist/index.html (${totalLines} lines, ${totalBytes} bytes) + ${pwaAssets.length} PWA assets from ${JS_MODULES.length + 2} src files.`);
+}
+
+build();

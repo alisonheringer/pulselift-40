@@ -353,3 +353,179 @@ async function flushPendingSyncQueue(silent = false) {
     }
   }
 }
+
+function buildConfigBackupPayload() {
+  return {
+    app: 'PulseLift40',
+    backupVersion: 1,
+    schemaVersion: SCHEMA_PL40.version,
+    exportedAt: new Date().toISOString(),
+    catalog: [...(MACHINE_CATALOG || DEFAULT_MACHINE_CATALOG)],
+    customBaseSets: JSON.parse(JSON.stringify(appState.customBaseSets || DEFAULT_BASE_SETS)),
+    settings: {
+      activePreset: appState.activePreset || 'suggested',
+      cardioMode: appState.cardioMode || '4x4',
+      dashboardPeriod: appState.dashboardPeriod || '30d',
+      sheetsWebhookUrl: appState.sheetsWebhookUrl || ''
+    }
+  };
+}
+
+function parseAndValidateConfigBackup(rawText) {
+  let parsed;
+  try {
+    parsed = JSON.parse(String(rawText || ''));
+  } catch (e) {
+    return { ok: false, error: 'Arquivo JSON inválido.' };
+  }
+  if (!parsed || typeof parsed !== 'object' || parsed.app !== 'PulseLift40') {
+    return { ok: false, error: 'Backup não reconhecido (esperado formato PulseLift40).' };
+  }
+
+  const seenMachines = new Set();
+  const cleanCatalog = [];
+  if (Array.isArray(parsed.catalog)) {
+    parsed.catalog.slice(0, 80).forEach(item => {
+      const name = String(item || '').trim().slice(0, 80);
+      const key = name.toLowerCase();
+      if (name && !seenMachines.has(key)) {
+        seenMachines.add(key);
+        cleanCatalog.push(name);
+      }
+    });
+  }
+
+  const cleanBaseSets = [];
+  if (Array.isArray(parsed.customBaseSets)) {
+    parsed.customBaseSets.slice(0, 60).forEach((s, idx) => {
+      if (!s || typeof s !== 'object') return;
+      const machine = String(s.machine || '').trim().slice(0, 80);
+      const weight = Math.max(0, parseInt(s.weight, 10) || 0);
+      const reps = Math.max(1, parseInt(s.reps, 10) || 10);
+      const biset = Math.max(1, parseInt(s.biset, 10) || Math.ceil((idx + 1) / 2));
+      if (!machine) return;
+      cleanBaseSets.push({
+        serie: idx + 1,
+        biset,
+        axis: s.axis === 'Inferior' ? 'Inferior' : 'Superior',
+        machine,
+        weight,
+        reps,
+        badge: ''
+      });
+    });
+  }
+
+  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0) {
+    return { ok: false, error: 'Backup vazio: nenhum exercício ou treino Base encontrado.' };
+  }
+
+  const rawSettings = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
+  const validPresets = ['base', 'last', 'suggested'];
+  const validCardio = ['4x4', 'z2'];
+  const validPeriods = ['30d', '6m', '12m'];
+  const rawUrl = String(rawSettings.sheetsWebhookUrl || '').trim();
+  const safeUrl = rawUrl.startsWith('https://') ? rawUrl : '';
+
+  return {
+    ok: true,
+    data: {
+      catalog: cleanCatalog,
+      customBaseSets: cleanBaseSets,
+      settings: {
+        activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
+        cardioMode: validCardio.includes(rawSettings.cardioMode) ? rawSettings.cardioMode : null,
+        dashboardPeriod: validPeriods.includes(rawSettings.dashboardPeriod) ? rawSettings.dashboardPeriod : null,
+        sheetsWebhookUrl: safeUrl
+      }
+    }
+  };
+}
+
+function applyConfigBackupObject(data) {
+  if (!data || typeof data !== 'object') return;
+  if (Array.isArray(data.catalog) && data.catalog.length > 0) {
+    MACHINE_CATALOG = [...data.catalog];
+    safeSetStorage('pulselift40_catalog_v1', JSON.stringify(MACHINE_CATALOG));
+  }
+  if (Array.isArray(data.customBaseSets) && data.customBaseSets.length > 0) {
+    appState.customBaseSets = JSON.parse(JSON.stringify(data.customBaseSets));
+  }
+  if (data.settings) {
+    if (data.settings.sheetsWebhookUrl) {
+      appState.sheetsWebhookUrl = data.settings.sheetsWebhookUrl;
+      safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, data.settings.sheetsWebhookUrl);
+      const webhookInput = document.getElementById('sheetsWebhookInput');
+      if (webhookInput) webhookInput.value = data.settings.sheetsWebhookUrl;
+    }
+    if (data.settings.cardioMode && typeof switchCardioMode === 'function') {
+      switchCardioMode(data.settings.cardioMode, false);
+    }
+    if (data.settings.dashboardPeriod && typeof setDashboardPeriod === 'function') {
+      setDashboardPeriod(data.settings.dashboardPeriod, false);
+    }
+  }
+
+  if (typeof renderCatalogList === 'function') renderCatalogList();
+  if (typeof updatePresetHeaderCards === 'function') updatePresetHeaderCards();
+  if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
+  if (appState.activePreset === 'base' && typeof hasOngoingWorkoutProgress === 'function' && !hasOngoingWorkoutProgress()) {
+    applySessionPresetData('base', false);
+  } else if (typeof renderBisets === 'function') {
+    renderBisets();
+  }
+  syncState(true);
+}
+
+function exportConfigBackupJSON() {
+  const payload = buildConfigBackupPayload();
+  const jsonText = JSON.stringify(payload, null, 2);
+  const fileName = `pulselift40-backup-${getLocalISODate()}.json`;
+  try {
+    const blob = new Blob([jsonText], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Backup ${fileName} exportado (sem API_TOKEN)!`);
+  } catch (err) {
+    if (typeof copyTextToClipboard === 'function') copyTextToClipboard(jsonText);
+    showToast('Backup JSON copiado para a área de transferência (sem API_TOKEN)!');
+  }
+}
+
+function triggerConfigBackupImport() {
+  const input = document.getElementById('configBackupFileInput');
+  if (input) input.click();
+}
+
+async function importConfigBackupFile(fileInput) {
+  const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+  if (!file) return;
+  try {
+    const text = typeof file.text === 'function'
+      ? await file.text()
+      : await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(new Error('Falha ao ler arquivo.'));
+          reader.readAsText(file);
+        });
+    const res = parseAndValidateConfigBackup(text);
+    if (!res.ok) {
+      showToast(res.error);
+      return;
+    }
+    applyConfigBackupObject(res.data);
+    if (typeof closeSheetsConfigModal === 'function') closeSheetsConfigModal();
+    showToast(`Backup restaurado: ${res.data.catalog.length} máquinas e ${res.data.customBaseSets.length} séries Base!`);
+  } catch (err) {
+    showToast('Erro ao importar arquivo JSON.');
+  } finally {
+    if (fileInput) fileInput.value = '';
+  }
+}

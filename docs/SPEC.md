@@ -46,7 +46,7 @@ Planilha alvo: `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`)
 - **4 camadas no celular:** rápida (`0 ms`) em `localStorage` + `window.name`; profunda (*debounced* `350 ms`, *flush* em `visibilitychange`/`pagehide`/`beforeunload`) em `URL Hash` + `IndexedDB`; *Screen Wake Lock API*; Fila Offline (`PENDING_QUEUE_KEY`).
 - **Gatilhos de sync:** (1) abertura do app, (2) pós-envio de treino/impedância, (3) botão manual `↻` ou `"Sincronizar Agora"`.
 
-## 6. Backlog Sprint 2
-- Tooltips interativos ao toque/hover nos 3 gráficos SVG + eixo X adaptativo (`<= 390px`).
-- Detecção de estagnação por máquina (3 sessões consecutivas sem ganho de carga ou reps).
-- Backup/Restauração JSON (catálogo + base + configurações) em 1 clique no modal de nuvem.
+## 6. Sprint 2 (Concluída)
+- Tooltips interativos ao toque/hover/teclado nos 3 gráficos SVG + eixo X adaptativo (`<= 390px`, rotação `-35°` preservando 100% das datas da Bioimpedância).
+- Detecção automática de estagnação por máquina (3 sessões consecutivas sem ganho de carga ou repetições) no cartão de Hipertrofia do Dashboard (respeitando o teto de 2 alertas).
+- Backup e restauração JSON (catálogo + treino Base + configurações, nunca exportando `API_TOKEN`) em 1 clique no modal de nuvem.

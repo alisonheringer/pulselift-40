@@ -644,7 +644,7 @@
           <span id="dashHipAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartHipertrofia" class="w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div id="dashChartHipertrofia" class="relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsHipertrofia" class="space-y-1.5"></div>
       </div>
@@ -672,7 +672,7 @@
           <span id="dashCardioAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartCardio" class="w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div id="dashChartCardio" class="relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsCardio" class="space-y-1.5"></div>
       </div>
@@ -701,7 +701,7 @@
           <span id="dashBioAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartBio" class="w-full h-52 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div id="dashChartBio" class="relative w-full h-52 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsBio" class="space-y-1.5"></div>
       </div>
@@ -796,6 +796,24 @@
         <p class="text-[10px] text-zinc-400 leading-relaxed">
           O aplicativo sincroniza automaticamente ao abrir, ao concluir treinos/impedância ou pelo botão manual ↻ (via protocolo `gviz` e `doGet`). Copie o script acima caso queira atualizar seu Apps Script com suporte completo a Hipertrofia, 4x4, Zona 2 e Impedância.
         </p>
+      </div>
+
+      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[10px] font-bold text-iosIndigo uppercase">Backup Local (JSON • 1 Clique)</span>
+          <div class="flex items-center gap-1.5">
+            <button onclick="exportConfigBackupJSON()" class="px-2.5 py-1 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[10px] font-bold text-iosIndigo flex items-center gap-1">
+              <i data-lucide="download" class="w-3 h-3"></i> Exportar
+            </button>
+            <button onclick="triggerConfigBackupImport()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="upload" class="w-3 h-3"></i> Restaurar
+            </button>
+          </div>
+        </div>
+        <p class="text-[10px] text-zinc-400 leading-relaxed">
+          Salva ou restaura seu catálogo de exercícios, treino Base e URL do Sheets em JSON (nunca exporta o API_TOKEN).
+        </p>
+        <input type="file" id="configBackupFileInput" accept=".json,application/json" class="hidden" onchange="importConfigBackupFile(this)" />
       </div>
 
       <div id="pendingQueueBox" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl p-2.5 flex items-center justify-between gap-2">

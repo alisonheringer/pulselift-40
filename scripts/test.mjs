@@ -514,5 +514,156 @@ test('PWA, iOS Safari, modern UTF-8 codec, and WCAG accessibility checks', () =>
   assert.deepEqual(cloneRealm(sandbox.decodeSnapshotFromHash(encoded)), sample);
 });
 
+// 10. Dashboard SVG tooltips & adaptive X-axis (<= 390px) unit tests
+test('Dashboard SVG: adaptive X-axis (<= 390px) and interactive tooltip markup', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'dashboard.js'), 'utf8');
+  const sandbox = { window: { innerWidth: 390 }, document: { getElementById: () => null }, console };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}\n${dashSrc}`, sandbox);
+
+  const narrowBioCfg = cloneRealm(sandbox.computeChartLayoutConfig(8, 390, true));
+  assert.equal(narrowBioCfg.isNarrow, true);
+  assert.equal(narrowBioCfg.w, 360);
+  assert.equal(narrowBioCfg.rotateXLabels, true);
+  assert.equal(narrowBioCfg.xStride, 1, 'Bio chart must never hide X-axis dates');
+
+  const deskHipCfg = cloneRealm(sandbox.computeChartLayoutConfig(12, 1280, false));
+  assert.equal(deskHipCfg.isNarrow, false);
+  assert.equal(deskHipCfg.w, 560);
+  assert.equal(deskHipCfg.rotateXLabels, false);
+
+  const hipSvg = sandbox.buildDualComboChartSVG(
+    [{ label: '09/11', tonnage: 6470, peak1RM: 112 }, { label: '11/11', tonnage: 6980, peak1RM: 113.3 }],
+    'tonnage', 'peak1RM', '#FA114F', '#00F5EA', 'Vazio', '', { chartId: 'hip', viewportWidth: 390 }
+  );
+  assert.ok(hipSvg.includes('viewBox="0 0 360 '), 'Narrow viewport must use 360 viewBox');
+  assert.ok(hipSvg.includes('class="chart-hit-target"'), 'Dual chart must render interactive hit targets');
+  assert.ok(hipSvg.includes('class="chart-scrubber-line"'), 'Dual chart must render scrubber lines');
+  assert.ok(hipSvg.includes('data-chart-tooltip="hip"'), 'Dual chart must render tooltip container');
+
+  const bioPts = [
+    { label: '01/11', muscle: 29.1, fat: 33.4, weight: 76.1 },
+    { label: '03/11', muscle: 29.3, fat: 33.1, weight: 76.3 },
+    { label: '05/11', muscle: 29.4, fat: 32.9, weight: 76.5 },
+    { label: '07/11', muscle: 29.6, fat: 32.6, weight: 76.8 },
+    { label: '09/11', muscle: 30.0, fat: 32.0, weight: 77.4 },
+    { label: '10/11', muscle: 30.1, fat: 31.9, weight: 77.2 },
+    { label: '11/11', muscle: 30.0, fat: 32.0, weight: 77.4 }
+  ];
+  const bioSvg = sandbox.buildBioColumnsAndWeightLineSVG(bioPts, 'Vazio', { chartId: 'bio', viewportWidth: 390 });
+  assert.ok(bioSvg.includes('rotate(-35 '), 'Bio chart with >6 points on 390px must rotate X-axis labels');
+  assert.ok(bioSvg.includes('>10/11<') && bioSvg.includes('>11/11<'), 'Bio chart must preserve 10/11 and 11/11 dates');
+  assert.ok(bioSvg.includes('data-chart-tooltip="bio"'), 'Bio chart must render tooltip container');
+});
+
+// 11. Machine stagnation detection (3 consecutive sessions without load or rep gain)
+test('Hypertrophy analytics: detectMachineStagnation covers plateau, load jump, multi-set, and regression', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}`, sandbox);
+
+  // Less than 3 sessions -> no stagnation
+  assert.deepEqual(cloneRealm(sandbox.detectMachineStagnation([
+    { dateISO: '2026-11-09', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
+    { dateISO: '2026-11-11', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] }
+  ])), []);
+
+  // 3 sessions:
+  // - Arm curl: 30x9 -> 30x9 -> 30x9 (plateau -> FLAGGED)
+  // - Lat machine: 55x10 -> 55x9 -> 55x9 (regression -> FLAGGED)
+  // - Leg press: 80x12 -> 85x10 -> 85x10 (weight gain on S2 -> NOT flagged)
+  // - Leg extension: multi-set per session, peak improves on S3 (40x10 -> 40x10 -> 40x11 -> NOT flagged)
+  const sessions = [
+    {
+      dateISO: '2026-11-13',
+      sets: [
+        { machine: 'Arm curl', weight: 30, reps: 9 },
+        { machine: 'Lat machine', weight: 55, reps: 9 },
+        { machine: 'Leg press', weight: 85, reps: 10 },
+        { machine: 'Leg extension', weight: 40, reps: 9 },
+        { machine: 'Leg extension', weight: 40, reps: 11 }
+      ]
+    },
+    {
+      dateISO: '2026-11-09',
+      sets: [
+        { machine: 'arm curl', weight: 30, reps: 9 },
+        { machine: 'Lat machine', weight: 55, reps: 10 },
+        { machine: 'Leg press', weight: 80, reps: 12 },
+        { machine: 'Leg extension', weight: 40, reps: 10 }
+      ]
+    },
+    {
+      dateISO: '2026-11-11',
+      sets: [
+        { machine: 'Arm curl', weight: 30, reps: 9 },
+        { machine: 'Lat machine', weight: 55, reps: 9 },
+        { machine: 'Leg press', weight: 85, reps: 10 },
+        { machine: 'Leg extension', weight: 40, reps: 10 }
+      ]
+    }
+  ];
+
+  const flagged = cloneRealm(sandbox.detectMachineStagnation(sessions, 3));
+  assert.equal(flagged.length, 2);
+  assert.equal(flagged[0].machine, 'Lat machine');
+  assert.equal(flagged[0].lastWeight, 55);
+  assert.equal(flagged[0].lastReps, 9);
+  assert.equal(flagged[1].machine, 'Arm curl');
+  assert.equal(flagged[1].lastWeight, 30);
+  assert.equal(flagged[1].lastReps, 9);
+  assert.equal(flagged[1].sinceDateISO, '2026-11-09');
+  assert.equal(flagged[1].lastDateISO, '2026-11-13');
+});
+
+// 12. 1-click JSON backup & restore validation (never exports API_TOKEN)
+test('Backup & restore JSON: sanitizes inputs, rejects invalid payloads, and excludes API_TOKEN', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const sandbox = { window: {}, document: { getElementById: () => null }, console };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}`, sandbox);
+
+  vm.runInNewContext(`
+    appState.sheetsApiToken = 'top-secret-token-xyz';
+    appState.sheetsWebhookUrl = 'https://script.google.com/macros/s/example-valid/exec';
+    MACHINE_CATALOG = ['Arm curl', 'Supino custom'];
+    appState.customBaseSets = [{ serie: 1, biset: 1, axis: 'Superior', machine: 'Supino custom', weight: 60, reps: 10, badge: '' }];
+  `, sandbox);
+
+  const exported = cloneRealm(sandbox.buildConfigBackupPayload());
+  const exportedJson = JSON.stringify(exported);
+  assert.equal(exported.app, 'PulseLift40');
+  assert.ok(!exportedJson.includes('top-secret-token-xyz'), 'Backup JSON must NEVER export API_TOKEN');
+  assert.equal(exported.catalog.length, 2);
+  assert.equal(exported.customBaseSets[0].weight, 60);
+
+  // Reject malformed JSON and wrong app marker
+  assert.equal(sandbox.parseAndValidateConfigBackup('{broken').ok, false);
+  assert.equal(sandbox.parseAndValidateConfigBackup('{"app":"Other"}').ok, false);
+
+  // Sanitize unsafe webhook URL and duplicate machines
+  const messy = JSON.stringify({
+    app: 'PulseLift40',
+    catalog: ['  Leg press  ', 'leg press', '', 'Remada'],
+    customBaseSets: [{ biset: 1, axis: 'Inferior', machine: 'Leg press', weight: 90, reps: 12 }],
+    settings: { activePreset: 'base', cardioMode: 'z2', dashboardPeriod: '6m', sheetsWebhookUrl: 'javascript:alert(1)' }
+  });
+  const validated = cloneRealm(sandbox.parseAndValidateConfigBackup(messy));
+  assert.equal(validated.ok, true);
+  assert.deepEqual(validated.data.catalog, ['Leg press', 'Remada']);
+  assert.equal(validated.data.settings.sheetsWebhookUrl, '', 'Non-HTTPS webhook URL must be stripped');
+  assert.equal(validated.data.settings.dashboardPeriod, '6m');
+
+  // Apply restored backup and verify state update
+  sandbox.applyConfigBackupObject(validated.data);
+  const after = cloneRealm(vm.runInNewContext('({ catalog: MACHINE_CATALOG, baseW: appState.customBaseSets[0].weight })', sandbox));
+  assert.deepEqual(after.catalog, ['Leg press', 'Remada']);
+  assert.equal(after.baseW, 90);
+});
+
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);
 if (failed > 0) process.exit(1);

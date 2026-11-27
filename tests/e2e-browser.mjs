@@ -253,9 +253,43 @@ async function run() {
       results.bioMuscleKg = document.getElementById('bioCalcMuscleKg')?.textContent;
       results.bioOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 4: Dashboard (30d, 6m, 12m)
+      // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + 3-session stagnation on 390x844
+      dashboardData.hypertrophySessions = [
+        { dateISO: '2026-11-07', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
+        { dateISO: '2026-11-09', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
+        { dateISO: '2026-11-11', tonnage: 6980, reps: 145, setsCount: 14, peak1RM: 113.3, avg1RM: 64.5, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] }
+      ];
+      dashboardData.hiitSessions = [
+        { dateISO: '2026-11-05', speedTiro: 11.0, speedDesc: 6.5, fcMedia: 144, fcFinal: 170, hrr60: 137, dropBpm: 33 },
+        { dateISO: '2026-11-10', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 142, dropBpm: 30 }
+      ];
+      dashboardData.bioHistory = [
+        { date: '2026-11-01', weight: 76.1, bmi: 24.3, fat: 33.4, muscle: 29.1, rm: 1550, age: 35, visceral: 5 },
+        { date: '2026-11-03', weight: 76.3, bmi: 24.4, fat: 33.1, muscle: 29.3, rm: 1552, age: 35, visceral: 5 },
+        { date: '2026-11-05', weight: 76.5, bmi: 24.4, fat: 32.9, muscle: 29.4, rm: 1555, age: 35, visceral: 5 },
+        { date: '2026-11-07', weight: 76.8, bmi: 24.5, fat: 32.6, muscle: 29.6, rm: 1560, age: 35, visceral: 5 },
+        { date: '2026-11-09', weight: 77.4, bmi: 24.7, fat: 32.0, muscle: 30.0, rm: 1577, age: 35, visceral: 5 },
+        { date: '2026-11-10', weight: 77.2, bmi: 24.6, fat: 31.9, muscle: 30.1, rm: 1575, age: 35, visceral: 5 },
+        { date: '2026-11-11', weight: 77.4, bmi: 24.7, fat: 32.0, muscle: 30.0, rm: 1577, age: 35, visceral: 5 }
+      ];
       switchTab('dashboard', false);
       setDashboardPeriod('30d', false);
+      const hipHit = document.querySelector('#dashChartHipertrofia .chart-hit-target[data-idx="2"]');
+      const cardioHit = document.querySelector('#dashChartCardio .chart-hit-target[data-idx="1"]');
+      const bioHit = document.querySelector('#dashChartBio .chart-hit-target[data-idx="5"]');
+      if (hipHit) hipHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      if (cardioHit) cardioHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      if (bioHit) bioHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const hipTip = document.querySelector('#dashChartHipertrofia [data-chart-tooltip]');
+      const cardioTip = document.querySelector('#dashChartCardio [data-chart-tooltip]');
+      const bioTip = document.querySelector('#dashChartBio [data-chart-tooltip]');
+      results.hipTooltipActive = Boolean(hipTip && !hipTip.classList.contains('hidden') && hipTip.textContent.includes('11/11') && hipTip.textContent.includes('6.980'));
+      results.cardioTooltipActive = Boolean(cardioTip && !cardioTip.classList.contains('hidden') && cardioTip.textContent.includes('11,5'));
+      results.bioTooltipActive = Boolean(bioTip && !bioTip.classList.contains('hidden') && bioTip.textContent.includes('10/11') && bioTip.textContent.includes('30,1%'));
+      results.bioRotatedOn390 = document.getElementById('dashChartBio').innerHTML.includes('rotate(-35 ');
+      const hipAlertsBox = document.getElementById('dashAlertsHipertrofia');
+      results.stagnationAlertShown = Boolean(hipAlertsBox && hipAlertsBox.textContent.includes('Estagna') && hipAlertsBox.textContent.includes('Arm curl'));
+      results.hipAlertsCount = hipAlertsBox ? hipAlertsBox.children.length : 0;
       setDashboardPeriod('6m', false);
       setDashboardPeriod('12m', false);
       results.dashOverflow = document.documentElement.scrollWidth <= window.innerWidth;
@@ -267,9 +301,20 @@ async function run() {
       addCatalogExercise();
       results.catalogHasNew = MACHINE_CATALOG.includes('Supino articulado E2E');
 
-      // Modal open + Escape close
+      // Modal open + JSON backup round-trip + Escape close
       openSheetsConfigModal();
       const wasOpen = !document.getElementById('sheetsConfigModal').classList.contains('hidden');
+      appState.sheetsApiToken = 'e2e-secret-token';
+      const exportedBackup = buildConfigBackupPayload();
+      results.backupNoToken = !JSON.stringify(exportedBackup).includes('e2e-secret-token');
+      const backupValidation = parseAndValidateConfigBackup(JSON.stringify({
+        app: 'PulseLift40',
+        catalog: ['Arm curl', 'Remada Restaurada E2E'],
+        customBaseSets: [{ biset: 1, axis: 'Superior', machine: 'Remada Restaurada E2E', weight: 65, reps: 10 }],
+        settings: { dashboardPeriod: '6m' }
+      }));
+      if (backupValidation.ok) applyConfigBackupObject(backupValidation.data);
+      results.backupRestored = MACHINE_CATALOG.includes('Remada Restaurada E2E') && appState.customBaseSets[0]?.weight === 65;
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       const isClosedAfterEsc = document.getElementById('sheetsConfigModal').classList.contains('hidden');
       results.modalEsc = wasOpen && isClosedAfterEsc;
@@ -281,7 +326,15 @@ async function run() {
     assert.ok(flowCheck.bioMuscleKg && flowCheck.bioMuscleKg.includes('kg'), 'Bio muscle kg rendered');
     assert.equal(flowCheck.bioOverflow, true, 'Zero overflow on Impedancia');
     assert.equal(flowCheck.dashOverflow, true, 'Zero overflow on Dashboard');
+    assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
+    assert.equal(flowCheck.cardioTooltipActive, true, 'Cardio SVG tooltip must open with 11,5 km/h');
+    assert.equal(flowCheck.bioTooltipActive, true, 'Bio SVG tooltip must open with 10/11 and 30,1%');
+    assert.equal(flowCheck.bioRotatedOn390, true, 'Bio X-axis labels must rotate on 390px with >6 points');
+    assert.equal(flowCheck.stagnationAlertShown, true, 'Stagnation alert for Arm curl must appear after 3 flat sessions');
+    assert.ok(flowCheck.hipAlertsCount <= 2, `Hipertrofia must show at most 2 alerts, got ${flowCheck.hipAlertsCount}`);
     assert.equal(flowCheck.catalogHasNew, true, 'Catalog CRUD added new exercise');
+    assert.equal(flowCheck.backupNoToken, true, 'Exported JSON backup must exclude API_TOKEN');
+    assert.equal(flowCheck.backupRestored, true, 'Restored JSON backup must update catalog and Base sets');
     assert.equal(flowCheck.modalEsc, true, 'Escape key closes open modal');
     console.log('[PASS] E2E All 5 tabs, Zona 2 (7 cols), Bio, Dashboard (30d/6m/12m), CRUD, and Escape modal');
 

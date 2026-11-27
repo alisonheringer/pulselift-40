@@ -124,19 +124,147 @@ function renderAlertBoxesHTML(alertsArray) {
   }).join('');
 }
 
-function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, emptyMsg, barUnit = '') {
+const DASHBOARD_CHART_STATE = {};
+
+function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabels = false) {
+  const count = Math.max(0, Number(pointCount) || 0);
+  const isNarrow = Number(viewportWidth || 1024) <= 390;
+  const w = isNarrow ? 360 : 560;
+  const padL = keepAllXLabels ? (isNarrow ? 14 : 26) : (isNarrow ? 18 : 38);
+  const padR = keepAllXLabels ? (isNarrow ? 14 : 26) : (isNarrow ? 18 : 38);
+  const rotateXLabels = keepAllXLabels
+    ? (isNarrow ? count > 6 : count > 10)
+    : (isNarrow && count > 6);
+  const padT = 26;
+  const padB = rotateXLabels ? 42 : 28;
+  const maxXLabels = isNarrow ? 5 : 8;
+  const xStride = keepAllXLabels ? 1 : Math.max(1, Math.ceil(count / maxXLabels));
+  const xFontSize = isNarrow
+    ? (count <= 6 ? '9.2' : (count <= 10 ? '8.0' : '7.2'))
+    : (count <= 8 ? '9.5' : (count <= 13 ? '8.2' : '7.4'));
+  return { isNarrow, w, padL, padR, padT, padB, rotateXLabels, xStride, xFontSize };
+}
+
+function showChartTooltip(chartId, idx, pin = false) {
+  const state = DASHBOARD_CHART_STATE[chartId];
+  if (!state || !state.container || !state.entries[idx]) return;
+
+  if (pin && state.pinnedIdx === idx) {
+    hideChartTooltip(chartId, true);
+    return;
+  }
+  if (pin) state.pinnedIdx = idx;
+
+  const entry = state.entries[idx];
+  const container = state.container;
+  const tooltipEl = container.querySelector('[data-chart-tooltip]');
+  if (!tooltipEl) return;
+
+  container.querySelectorAll('.chart-scrubber-line').forEach(line => {
+    line.setAttribute('opacity', line.getAttribute('data-idx') === String(idx) ? '0.85' : '0');
+  });
+
+  const rowsHTML = (entry.rows || []).map(r => `
+    <div class="flex items-center justify-between gap-2 text-[10px] font-mono leading-tight">
+      <span class="flex items-center gap-1 text-zinc-300 truncate">
+        <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${escapeHtml(r.color)}"></span>
+        ${escapeHtml(r.label)}
+      </span>
+      <strong class="text-white font-bold tabular-nums shrink-0">${escapeHtml(r.value)}</strong>
+    </div>
+  `).join('');
+
+  tooltipEl.innerHTML = `
+    <div class="text-[9px] font-mono font-bold uppercase tracking-wider text-zinc-400 border-b border-white/10 pb-0.5 mb-1">${escapeHtml(entry.title)}</div>
+    <div class="space-y-0.5">${rowsHTML}</div>
+  `;
+  tooltipEl.classList.remove('hidden');
+  tooltipEl.style.opacity = '1';
+
+  const contW = container.clientWidth || 320;
+  const tipW = tooltipEl.offsetWidth || 148;
+  const anchorX = Math.round(entry.ratioX * contW);
+  const clampedLeft = Math.max(6, Math.min(contW - tipW - 6, anchorX - Math.round(tipW / 2)));
+  tooltipEl.style.left = `${clampedLeft}px`;
+}
+
+function hideChartTooltip(chartId, force = false) {
+  const state = DASHBOARD_CHART_STATE[chartId];
+  if (!state || !state.container) return;
+  if (!force && state.pinnedIdx !== null) return;
+  if (force) state.pinnedIdx = null;
+
+  const tooltipEl = state.container.querySelector('[data-chart-tooltip]');
+  if (tooltipEl) {
+    tooltipEl.classList.add('hidden');
+    tooltipEl.style.opacity = '0';
+  }
+  state.container.querySelectorAll('.chart-scrubber-line').forEach(line => {
+    line.setAttribute('opacity', '0');
+  });
+}
+
+function bindDashboardChartInteractions(containerEl, chartId, entries) {
+  if (!containerEl) return;
+  DASHBOARD_CHART_STATE[chartId] = {
+    container: containerEl,
+    entries: entries || [],
+    pinnedIdx: null
+  };
+
+  if (containerEl.dataset.chartBound === '1') return;
+  containerEl.dataset.chartBound = '1';
+
+  containerEl.addEventListener('pointerover', (e) => {
+    if (e.pointerType === 'touch') return;
+    const hit = e.target.closest('.chart-hit-target');
+    if (!hit) return;
+    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    if (!isNaN(idx)) showChartTooltip(chartId, idx, false);
+  });
+
+  containerEl.addEventListener('mouseleave', () => {
+    hideChartTooltip(chartId, false);
+  });
+
+  containerEl.addEventListener('click', (e) => {
+    const hit = e.target.closest('.chart-hit-target');
+    if (!hit) {
+      hideChartTooltip(chartId, true);
+      return;
+    }
+    e.stopPropagation();
+    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    if (!isNaN(idx)) showChartTooltip(chartId, idx, true);
+  });
+
+  containerEl.addEventListener('focusin', (e) => {
+    const hit = e.target.closest('.chart-hit-target');
+    if (!hit) return;
+    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    if (!isNaN(idx)) showChartTooltip(chartId, idx, false);
+  });
+
+  containerEl.addEventListener('focusout', (e) => {
+    if (!containerEl.contains(e.relatedTarget)) {
+      hideChartTooltip(chartId, false);
+    }
+  });
+}
+
+function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, emptyMsg, barUnit = '', opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
   }
 
-  const w = 560;
-  const h = 166;
-  const padL = 38;
-  const padR = 38;
-  const padT = 26;
-  const padB = 28;
+  const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  const cfg = computeChartLayoutConfig(points.length, vw, false);
+  const w = cfg.w;
+  const h = cfg.rotateXLabels ? 180 : 166;
+  const { padL, padR, padT, padB } = cfg;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
+  const chartId = opts.chartId || 'dual';
 
   const barVals = points.map(p => Number(p[barKey]) || 0);
   const lineVals = points.map(p => Number(p[lineKey]) || 0);
@@ -146,7 +274,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
   const maxLine = Math.max(...lineVals, minLine + 2) * 1.05;
 
   const stepX = plotW / Math.max(1, points.length);
-  const barW = Math.min(44, Math.max(14, stepX * 0.42));
+  const barW = Math.min(44, Math.max(10, stepX * 0.44));
 
   let gridLines = '';
   for (let i = 0; i <= 2; i++) {
@@ -156,6 +284,8 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 
   let barsSVG = '';
   let labelsSVG = '';
+  let scrubberSVG = '';
+  let hitTargetsSVG = '';
   const lineCoords = [];
 
   points.forEach((pt, idx) => {
@@ -166,7 +296,8 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 
     barsSVG += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bHeight.toFixed(1)}" rx="5" fill="${barColor}" fill-opacity="0.78" />`;
 
-    if (points.length <= 8) {
+    const showBarText = cfg.isNarrow ? points.length <= 5 : points.length <= 8;
+    if (showBarText) {
       const bLabel = bVal >= 1000 ? `${(bVal / 1000).toFixed(2).replace('.', ',')}k` : `${bVal}${barUnit}`;
       barsSVG += `<text x="${cx.toFixed(1)}" y="${Math.min(padT + plotH - 4, by + 13).toFixed(1)}" fill="#FFFFFF" font-size="8.5" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${bLabel}</text>`;
     }
@@ -175,10 +306,23 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
     const ly = padT + plotH - ((lVal - minLine) / Math.max(0.5, maxLine - minLine)) * plotH;
     lineCoords.push({ x: cx, y: ly, val: lVal, bVal });
 
-    const showLabel = points.length <= 9 || idx === 0 || idx === points.length - 1 || idx % Math.ceil(points.length / 6) === 0;
+    const showLabel = idx === 0 || idx === points.length - 1 || idx % cfg.xStride === 0;
     if (showLabel) {
-      labelsSVG += `<text x="${cx.toFixed(1)}" y="${h - 7}" fill="#A1A1AA" font-size="9.5" font-family="SF Mono, monospace" text-anchor="middle">${pt.label}</text>`;
+      const safeLbl = escapeHtml(pt.label);
+      if (cfg.rotateXLabels) {
+        const lx = cx.toFixed(1);
+        const lyTxt = (padT + plotH + 14).toFixed(1);
+        labelsSVG += `<text x="${lx}" y="${lyTxt}" fill="#A1A1AA" font-size="${cfg.xFontSize}" font-family="SF Mono, monospace" text-anchor="end" transform="rotate(-35 ${lx} ${lyTxt})">${safeLbl}</text>`;
+      } else {
+        labelsSVG += `<text x="${cx.toFixed(1)}" y="${h - 7}" fill="#A1A1AA" font-size="${cfg.xFontSize}" font-family="SF Mono, monospace" text-anchor="middle">${safeLbl}</text>`;
+      }
     }
+
+    scrubberSVG += `<line class="chart-scrubber-line" data-idx="${idx}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="#FFFFFF" stroke-dasharray="2 2" stroke-width="1.2" opacity="0" />`;
+    const hitW = Math.max(24, stepX);
+    const hitX = Math.max(0, cx - hitW / 2);
+    const ariaText = escapeHtml(`${pt.label}: ${bVal}${barUnit} / ${lVal.toFixed(1)}`);
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
   });
 
   let pathD = '';
@@ -187,10 +331,11 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
   });
 
   let dotsSVG = '';
+  const showAllLineLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 8;
   lineCoords.forEach((c, idx) => {
     dotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="#000" stroke="${lineColor}" stroke-width="2.4" />`;
-    if (points.length <= 8 || idx === points.length - 1 || idx === 0) {
-      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(12, c.y - 7).toFixed(1)}" fill="${lineColor}" font-size="9" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${String(c.val.toFixed(1)).replace('.', ',')}</text>`;
+    if (showAllLineLabels || idx === points.length - 1 || idx === 0) {
+      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(12, c.y - 7).toFixed(1)}" fill="${lineColor}" font-size="8.8" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${String(c.val.toFixed(1)).replace('.', ',')}</text>`;
     }
   });
 
@@ -198,27 +343,31 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
       ${gridLines}
       ${barsSVG}
+      ${scrubberSVG}
       ${lineCoords.length > 1 ? `<path d="${pathD}" fill="none" stroke="${lineColor}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${dotsSVG}
       ${labelsSVG}
+      ${hitTargetsSVG}
     </svg>
+    <div class="chart-tooltip hidden dynamic-island-glass px-2.5 py-1.5 rounded-xl border border-white/15" data-chart-tooltip="${escapeHtml(chartId)}"></div>
   `;
 }
 
 // GRÁFICO DE RECOMPOSIÇÃO CORPORAL: 2 COLUNAS (% Músculo e % Gordura) + 1 LINHA (Peso kg)
-function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
+function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
   }
 
-  const w = 560;
-  const h = 182;
-  const padL = 26;
-  const padR = 26;
-  const padT = 26;
-  const padB = 30;
+  const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
+  // keepAllXLabels = true: preserva 100% das datas no eixo X (incluindo 10/11 e 11/11), rotacionando quando estreito
+  const cfg = computeChartLayoutConfig(points.length, vw, true);
+  const w = cfg.w;
+  const h = cfg.rotateXLabels ? 194 : 182;
+  const { padL, padR, padT, padB } = cfg;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
+  const chartId = opts.chartId || 'bio';
 
   const musVals = points.map(p => Number(p.muscle) || 0);
   const fatVals = points.map(p => Number(p.fat) || 0);
@@ -237,15 +386,16 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
   }
 
   const stepX = plotW / Math.max(1, points.length);
-  const colPairW = Math.min(44, Math.max(10, stepX * 0.62));
-  const singleColW = Math.max(4.5, (colPairW - 2) / 2);
+  const colPairW = Math.min(44, Math.max(9, stepX * 0.64));
+  const singleColW = Math.max(4, (colPairW - 2) / 2);
 
-  const xFontSize = points.length <= 8 ? '9.5' : (points.length <= 13 ? '8.2' : '7.2');
-  const colFontSize = points.length <= 8 ? '7.5' : '6.5';
-  const weightFontSize = points.length <= 8 ? '8.8' : (points.length <= 13 ? '7.6' : '6.8');
+  const colFontSize = cfg.isNarrow ? '6.4' : (points.length <= 8 ? '7.5' : '6.5');
+  const weightFontSize = cfg.isNarrow ? '7.4' : (points.length <= 8 ? '8.8' : (points.length <= 13 ? '7.6' : '6.8'));
 
   let colsSVG = '';
   let labelsSVG = '';
+  let scrubberSVG = '';
+  let hitTargetsSVG = '';
   const weightCoords = [];
 
   points.forEach((pt, idx) => {
@@ -266,7 +416,10 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
     colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.85" />`;
     colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="#FA114F" fill-opacity="0.82" />`;
 
-    if (points.length <= 12 || idx === 0 || idx === points.length - 1 || idx % 2 === 0) {
+    const showColVals = cfg.isNarrow
+      ? (points.length <= 5 || idx === 0 || idx === points.length - 1)
+      : (points.length <= 12 || idx === 0 || idx === points.length - 1 || idx % 2 === 0);
+    if (showColVals) {
       colsSVG += `<text x="${(mX + singleColW / 2).toFixed(1)}" y="${Math.min(padT + plotH - 4, mY + 11).toFixed(1)}" fill="#052E16" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.muscle.toFixed(1).replace('.', ',')}</text>`;
       colsSVG += `<text x="${(fX + singleColW / 2).toFixed(1)}" y="${Math.min(padT + plotH - 4, fY + 11).toFixed(1)}" fill="#FFFFFF" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.fat.toFixed(1).replace('.', ',')}</text>`;
     }
@@ -277,7 +430,20 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
     weightCoords.push({ x: cx, y: wY, val: pt.weight });
 
     // Exibe todos os dias/períodos no eixo X sem ocultar datas
-    labelsSVG += `<text x="${cx.toFixed(1)}" y="${h - 7}" fill="#D4D4D8" font-size="${xFontSize}" font-weight="600" font-family="SF Mono, monospace" text-anchor="middle">${pt.label}</text>`;
+    const safeLbl = escapeHtml(pt.label);
+    if (cfg.rotateXLabels) {
+      const lx = cx.toFixed(1);
+      const lyTxt = (padT + plotH + 14).toFixed(1);
+      labelsSVG += `<text x="${lx}" y="${lyTxt}" fill="#D4D4D8" font-size="${cfg.xFontSize}" font-weight="600" font-family="SF Mono, monospace" text-anchor="end" transform="rotate(-35 ${lx} ${lyTxt})">${safeLbl}</text>`;
+    } else {
+      labelsSVG += `<text x="${cx.toFixed(1)}" y="${h - 7}" fill="#D4D4D8" font-size="${cfg.xFontSize}" font-weight="600" font-family="SF Mono, monospace" text-anchor="middle">${safeLbl}</text>`;
+    }
+
+    scrubberSVG += `<line class="chart-scrubber-line" data-idx="${idx}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="#FFFFFF" stroke-dasharray="2 2" stroke-width="1.2" opacity="0" />`;
+    const hitW = Math.max(20, stepX);
+    const hitX = Math.max(0, cx - hitW / 2);
+    const ariaText = escapeHtml(`${pt.label}: Músculo ${pt.muscle.toFixed(1)}%, Gordura ${pt.fat.toFixed(1)}%, Peso ${pt.weight.toFixed(1)} kg`);
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
   });
 
   let weightPath = '';
@@ -286,9 +452,10 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
   });
 
   let weightDotsSVG = '';
+  const showAllWeightLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 12;
   weightCoords.forEach((c, idx) => {
     weightDotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="#000000" stroke="#00F5EA" stroke-width="2.3" />`;
-    if (points.length <= 12 || idx === 0 || idx === points.length - 1 || idx % 2 === 0) {
+    if (showAllWeightLabels || idx === 0 || idx === points.length - 1 || (!cfg.isNarrow && idx % 2 === 0)) {
       weightDotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(11, c.y - 7).toFixed(1)}" fill="#00F5EA" font-size="${weightFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(1).replace('.', ',')}kg</text>`;
     }
   });
@@ -297,10 +464,13 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg) {
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
       ${gridLines}
       ${colsSVG}
+      ${scrubberSVG}
       ${weightCoords.length > 1 ? `<path d="${weightPath}" fill="none" stroke="#00F5EA" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
       ${weightDotsSVG}
       ${labelsSVG}
+      ${hitTargetsSVG}
     </svg>
+    <div class="chart-tooltip hidden dynamic-island-glass px-2.5 py-1.5 rounded-xl border border-white/15" data-chart-tooltip="${escapeHtml(chartId)}"></div>
   `;
 }
 
@@ -367,8 +537,19 @@ function renderDashboard() {
       'peak1RM',
       '#FA114F',
       '#00F5EA',
-      'Nenhum treino de hipertrofia registrado neste período.'
+      'Nenhum treino de hipertrofia registrado neste período.',
+      '',
+      { chartId: 'hip' }
     );
+    const hipEntries = hipBuckets.map((pt, idx) => ({
+      title: pt.label,
+      ratioX: (idx + 0.5) / Math.max(1, hipBuckets.length),
+      rows: [
+        { label: 'Tonelagem', value: `${Number(pt.tonnage || 0).toLocaleString('pt-BR')} kg`, color: '#FA114F' },
+        { label: '1RM Pico', value: `${Number(pt.peak1RM || 0).toFixed(1).replace('.', ',')} kg`, color: '#00F5EA' }
+      ]
+    }));
+    bindDashboardChartInteractions(hipChartEl, 'hip', hipEntries);
   }
 
   const hipAlerts = [];
@@ -397,7 +578,24 @@ function renderDashboard() {
     });
   }
 
-  if (hipCurr.length >= 2) {
+  const stagnatedMachines = typeof detectMachineStagnation === 'function'
+    ? detectMachineStagnation(dashboardData.hypertrophySessions, 3)
+    : [];
+
+  if (stagnatedMachines.length > 0) {
+    const previewList = stagnatedMachines
+      .slice(0, 3)
+      .map(m => `${m.machine} (${m.lastWeight}kg×${m.lastReps})`)
+      .join(', ');
+    const extraCount = stagnatedMachines.length > 3 ? ` +${stagnatedMachines.length - 3}` : '';
+    const firstHint = stagnatedMachines[0].actionHint;
+    hipAlerts.push({
+      tone: 'amber',
+      icon: 'alert-octagon',
+      title: `Estagnação Detectada (${stagnatedMachines.length} ${stagnatedMachines.length === 1 ? 'Máquina' : 'Máquinas'} • 3 Sessões)`,
+      text: `Sem ganho de carga ou reps há 3 sessões em: ${previewList}${extraCount}. Próximo passo: ${firstHint}.`
+    });
+  } else if (hipCurr.length >= 2) {
     const firstS = hipCurr[0];
     const lastS = hipCurr[hipCurr.length - 1];
     const diffTon = lastS.tonnage - firstS.tonnage;
@@ -460,8 +658,18 @@ function renderDashboard() {
       '#00F5EA',
       '#A4FF00',
       'Nenhuma sessão de 4x4 Norueguês registrada neste período.',
-      ' bpm'
+      ' bpm',
+      { chartId: 'cardio' }
     );
+    const cardioEntries = hiitBuckets.map((pt, idx) => ({
+      title: pt.label,
+      ratioX: (idx + 0.5) / Math.max(1, hiitBuckets.length),
+      rows: [
+        { label: 'Vel. 4x4', value: `${Number(pt.speedTiro || 0).toFixed(1).replace('.', ',')} km/h`, color: '#A4FF00' },
+        { label: 'Queda HRR60', value: `${Math.round(Number(pt.dropBpm || 0))} bpm`, color: '#00F5EA' }
+      ]
+    }));
+    bindDashboardChartInteractions(cardioChartEl, 'cardio', cardioEntries);
   }
 
   const cardioAlerts = [];
@@ -556,8 +764,19 @@ function renderDashboard() {
   if (bioChartEl) {
     bioChartEl.innerHTML = buildBioColumnsAndWeightLineSVG(
       bioBuckets,
-      'Nenhuma leitura de bioimpedância registrada neste período.'
+      'Nenhuma leitura de bioimpedância registrada neste período.',
+      { chartId: 'bio' }
     );
+    const bioEntries = bioBuckets.map((pt, idx) => ({
+      title: pt.label,
+      ratioX: (idx + 0.5) / Math.max(1, bioBuckets.length),
+      rows: [
+        { label: 'Músculo', value: `${Number(pt.muscle || 0).toFixed(1).replace('.', ',')}%`, color: '#30D158' },
+        { label: 'Gordura', value: `${Number(pt.fat || 0).toFixed(1).replace('.', ',')}%`, color: '#FA114F' },
+        { label: 'Peso', value: `${Number(pt.weight || 0).toFixed(1).replace('.', ',')} kg`, color: '#00F5EA' }
+      ]
+    }));
+    bindDashboardChartInteractions(bioChartEl, 'bio', bioEntries);
   }
 
   const bioAlerts = [];

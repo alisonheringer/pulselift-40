@@ -67,3 +67,21 @@ input[type=number] {
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
 }
+.chart-hit-target {
+  cursor: pointer;
+  outline: none;
+}
+.chart-scrubber-line {
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.chart-tooltip {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 20;
+  pointer-events: none;
+  min-width: 118px;
+  max-width: 190px;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}

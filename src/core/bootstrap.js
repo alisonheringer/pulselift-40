@@ -207,9 +207,20 @@ document.addEventListener('input', (e) => {
     syncState();
   }
 });
-document.addEventListener('click', () => {
+document.addEventListener('click', (e) => {
   if (!wakeLockSentinel) requestWakeLock();
+  if (!e.target || !e.target.closest || !e.target.closest('.chart-hit-target')) {
+    ['hip', 'cardio', 'bio'].forEach(cid => {
+      if (typeof hideChartTooltip === 'function') hideChartTooltip(cid, true);
+    });
+  }
 }, { passive: true });
+let dashboardResizeTimer = null;
+window.addEventListener('resize', () => {
+  if (appState.activeTab !== 'dashboard') return;
+  if (dashboardResizeTimer) clearTimeout(dashboardResizeTimer);
+  dashboardResizeTimer = setTimeout(() => renderDashboard(), 180);
+});
 window.addEventListener('online', () => {
   flushPendingSyncQueue(true);
   syncFromGoogleSheets(false);

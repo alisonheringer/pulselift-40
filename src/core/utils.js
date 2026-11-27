@@ -182,6 +182,79 @@ function computeTotalTonnage(setsList) {
   return (setsList || []).reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
 }
 
+function detectMachineStagnation(hypertrophySessions, minConsecutive = 3) {
+  if (!Array.isArray(hypertrophySessions) || hypertrophySessions.length < minConsecutive) {
+    return [];
+  }
+
+  const ordered = hypertrophySessions
+    .filter(sess => sess && sess.dateISO && Array.isArray(sess.sets) && sess.sets.length > 0)
+    .map(sess => ({
+      dateISO: normalizeToISODate(sess.dateISO),
+      sets: sess.sets
+    }))
+    .filter(sess => Boolean(sess.dateISO))
+    .sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+
+  const historyByMachine = {};
+  ordered.forEach(sess => {
+    const bestInSession = {};
+    sess.sets.forEach(s => {
+      const rawName = String(s.machine || '').trim();
+      if (!rawName) return;
+      const key = rawName.toLowerCase();
+      const w = Number(s.weight) || 0;
+      const r = Number(s.reps) || 0;
+      if (r <= 0) return;
+      const cur = bestInSession[key];
+      if (!cur || w > cur.weight || (w === cur.weight && r > cur.reps)) {
+        bestInSession[key] = {
+          displayName: rawName,
+          dateISO: sess.dateISO,
+          weight: w,
+          reps: r
+        };
+      }
+    });
+
+    Object.keys(bestInSession).forEach(key => {
+      if (!historyByMachine[key]) historyByMachine[key] = [];
+      historyByMachine[key].push(bestInSession[key]);
+    });
+  });
+
+  const stagnated = [];
+  Object.keys(historyByMachine).forEach(key => {
+    const timeline = historyByMachine[key];
+    if (timeline.length < minConsecutive) return;
+    const recent = timeline.slice(-minConsecutive);
+    let anyGain = false;
+    for (let i = 1; i < recent.length; i++) {
+      const prev = recent[i - 1];
+      const curr = recent[i];
+      if (curr.weight > prev.weight || (curr.weight === prev.weight && curr.reps > prev.reps)) {
+        anyGain = true;
+        break;
+      }
+    }
+    if (!anyGain) {
+      const first = recent[0];
+      const last = recent[recent.length - 1];
+      stagnated.push({
+        machine: last.displayName,
+        sessionsCount: minConsecutive,
+        lastWeight: last.weight,
+        lastReps: last.reps,
+        sinceDateISO: first.dateISO,
+        lastDateISO: last.dateISO,
+        actionHint: last.reps >= 12 ? 'subir +5 kg (10 reps)' : 'buscar +1 rep ou descanso extra'
+      });
+    }
+  });
+
+  return stagnated.sort((a, b) => (b.lastWeight - a.lastWeight) || a.machine.localeCompare(b.machine));
+}
+
 function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
   const target = String(machineName || '').trim().toLowerCase();
   const matches = (LAST_WORKOUT_SETS || []).filter(

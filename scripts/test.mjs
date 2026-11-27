@@ -674,6 +674,12 @@ test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy gua
   assert.ok(wf.includes('clasp status'), 'CI must verify clasp status before pushing');
   assert.ok(wf.includes('clasp push --force'), 'CI must push Apps Script sources');
   assert.ok(wf.includes('clasp deploy -i "$CLASP_DEPLOYMENT_ID"'), 'CI must redeploy Web App in place');
+
+  const claspIgnore = fs.readFileSync(path.join(ROOT, '.claspignore'), 'utf8');
+  assert.ok(claspIgnore.includes('**/**'), '.claspignore must use **/** compatible with clasp v3');
+  assert.ok(!/^\*\*\/\*$/m.test(claspIgnore), '.claspignore must not use **/* (hides apps-script/ in clasp v3)');
+  assert.ok(claspIgnore.includes('!Code.gs') && claspIgnore.includes('!appsscript.json'), '.claspignore must allow rootDir files');
+  assert.ok(claspIgnore.includes('!apps-script/Code.gs') && claspIgnore.includes('!apps-script/appsscript.json'), '.claspignore must allow apps-script/ paths');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

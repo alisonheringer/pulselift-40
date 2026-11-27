@@ -1,7 +1,8 @@
-# Ignore everything by default
-**/*
+# Ignore everything by default (compatible with clasp v3 + rootDir: apps-script)
+**/**
 
 # Allow only Apps Script source files
-!apps-script/
+!Code.gs
+!appsscript.json
 !apps-script/Code.gs
 !apps-script/appsscript.json

@@ -82,6 +82,7 @@ class CDPClient {
     this.pending = new Map();
     this.consoleErrors = [];
     this.exceptions = [];
+    this.externalRequests = [];
   }
 
   connect() {
@@ -105,6 +106,11 @@ class CDPClient {
         } else if (msg.method === 'Runtime.exceptionThrown') {
           const d = msg.params.exceptionDetails;
           this.exceptions.push((d.exception && d.exception.description) || d.text || 'Unknown exception');
+        } else if (msg.method === 'Network.requestWillBeSent') {
+          const url = String(msg.params?.request?.url || '');
+          if (url && !url.startsWith('http://127.0.0.1:') && !url.startsWith('data:') && !url.startsWith('blob:') && url !== 'about:blank') {
+            this.externalRequests.push(url);
+          }
         }
       });
     });
@@ -173,6 +179,7 @@ async function run() {
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
 
     // 1. Mobile viewport 390x844
     await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -185,25 +192,37 @@ async function run() {
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/` });
     await new Promise(r => setTimeout(r, 1500));
 
-    // Check static header, zero overflow, initial render
+    // Check static header, zero overflow, initial render, compiled CSS & inline SVG icons
     const mobileInit = await cdp.evalJS(`(() => {
       const header = document.querySelector('header');
       const headerPos = header ? getComputedStyle(header).position : '';
+      const headerBg = header ? getComputedStyle(header).backgroundColor : '';
+      const bodyBg = getComputedStyle(document.body).backgroundColor;
       const w0 = Number(document.getElementById('weightInput-0')?.value || 0);
+      const unconvertedIcons = document.querySelectorAll('i[data-lucide]').length;
+      const svgIcons = document.querySelectorAll('svg[data-lucide]').length;
       return {
         title: document.title,
         headerPos,
+        headerBg,
+        bodyBg,
         scrollW: document.documentElement.scrollWidth,
         innerW: window.innerWidth,
         w0,
-        setsRendered: document.querySelectorAll('#bisetsContainer > div').length
+        setsRendered: document.querySelectorAll('#bisetsContainer > div').length,
+        unconvertedIcons,
+        svgIcons
       };
     })()`);
 
     assert.ok(mobileInit.headerPos === 'relative' || mobileInit.headerPos === 'static', `Header must not be sticky/fixed, got ${mobileInit.headerPos}`);
+    assert.equal(mobileInit.bodyBg, 'rgb(0, 0, 0)', `Expected OLED body background rgb(0, 0, 0), got ${mobileInit.bodyBg}`);
+    assert.equal(mobileInit.headerBg, 'rgb(28, 28, 30)', `Expected iosCard header background rgb(28, 28, 30), got ${mobileInit.headerBg}`);
+    assert.equal(mobileInit.unconvertedIcons, 0, `Expected 0 unconverted <i data-lucide>, got ${mobileInit.unconvertedIcons}`);
+    assert.ok(mobileInit.svgIcons >= 20, `Expected >= 20 inline SVG icons rendered, got ${mobileInit.svgIcons}`);
     assert.ok(mobileInit.scrollW <= mobileInit.innerW, `Mobile horizontal overflow: ${mobileInit.scrollW} > ${mobileInit.innerW}`);
     assert.ok(mobileInit.setsRendered >= 7, `Expected >= 7 sets rendered, got ${mobileInit.setsRendered}`);
-    console.log(`[PASS] E2E Mobile 390x844 render (${mobileInit.setsRendered} sets, header=${mobileInit.headerPos}, overflow=0)`);
+    console.log(`[PASS] E2E Mobile 390x844 Zero-CDN render (${mobileInit.setsRendered} sets, ${mobileInit.svgIcons} inline SVGs, header=${mobileInit.headerPos}, overflow=0)`);
 
     // 2. Stepper +5 kg + Set 1 completion (auto-collapse) + reload persistence
     const afterStep = await cdp.evalJS(`(() => {
@@ -254,6 +273,8 @@ async function run() {
       results.bioOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
       // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + 3-session stagnation on 390x844
+      const wdEl = document.getElementById('workoutDate');
+      if (wdEl) wdEl.value = '2026-11-11';
       dashboardData.hypertrophySessions = [
         { dateISO: '2026-11-07', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
         { dateISO: '2026-11-09', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
@@ -348,21 +369,27 @@ async function run() {
     await new Promise(r => setTimeout(r, 300));
     const deskCheck = await cdp.evalJS(`(() => {
       switchTab('hipertrofia', false);
+      const desktopMetricsGrid = document.getElementById('metricTonnageProjected')?.closest('.md\\\\:grid');
+      const mobileSummaryCol = document.getElementById('mobileBisetsText')?.closest('.md\\\\:hidden');
       return {
         scrollW: document.documentElement.scrollWidth,
         innerW: window.innerWidth,
-        headerPos: getComputedStyle(document.querySelector('header')).position
+        headerPos: getComputedStyle(document.querySelector('header')).position,
+        desktopGridDisplay: desktopMetricsGrid ? getComputedStyle(desktopMetricsGrid).display : '',
+        mobileColDisplay: mobileSummaryCol ? getComputedStyle(mobileSummaryCol).display : ''
       };
     })()`);
     assert.ok(deskCheck.scrollW <= deskCheck.innerW, `Desktop overflow: ${deskCheck.scrollW} > ${deskCheck.innerW}`);
     assert.ok(deskCheck.headerPos === 'relative' || deskCheck.headerPos === 'static');
-    console.log('[PASS] E2E Desktop 1280x800 layout & static header verified');
+    assert.equal(deskCheck.desktopGridDisplay, 'grid', `Desktop md:grid metrics panel must be visible, got ${deskCheck.desktopGridDisplay}`);
+    assert.equal(deskCheck.mobileColDisplay, 'none', `Mobile md:hidden panel must be hidden on desktop, got ${deskCheck.mobileColDisplay}`);
+    console.log('[PASS] E2E Desktop 1280x800 layout, responsive breakpoints & static header verified');
 
-    // 5. Zero runtime exceptions & console errors (ignore external offline CDN fetch errors inside sandbox)
-    const appErrors = cdp.consoleErrors.filter(e => !/cdn\.tailwindcss\.com|unpkg\.com|ERR_NAME_NOT_RESOLVED|ERR_INTERNET_DISCONNECTED|Failed to load resource/i.test(e));
+    // 5. Zero external CDN/network requests, zero runtime exceptions & zero console errors
+    assert.deepEqual(cdp.externalRequests, [], `Zero-CDN E2E violation - external requests detected: ${JSON.stringify(cdp.externalRequests)}`);
     assert.deepEqual(cdp.exceptions, [], `Uncaught JS exceptions: ${JSON.stringify(cdp.exceptions)}`);
-    assert.deepEqual(appErrors, [], `App console.error messages: ${JSON.stringify(appErrors)}`);
-    console.log('[PASS] E2E Zero uncaught JS exceptions and zero app console.error');
+    assert.deepEqual(cdp.consoleErrors, [], `Console error messages: ${JSON.stringify(cdp.consoleErrors)}`);
+    console.log('[PASS] E2E Zero external requests (100% offline Zero-CDN), zero uncaught JS exceptions, zero console.error');
   } finally {
     if (cdp) cdp.close();
     try { chrome.kill(); } catch (e) {}

@@ -19,14 +19,14 @@ function renderCatalogList() {
       : '';
 
     const item = document.createElement('div');
-    item.className = 'flex items-center justify-between gap-2 bg-black/50 hover:bg-black/70 px-3 py-2 rounded-xl border border-white/5 transition-all';
+    item.className = 'flex items-center justify-between gap-2 bg-black/50 hover:bg-black/70 px-3 py-2 rounded-xl border border-white/5 transition-colors';
     item.innerHTML = `
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-5 h-5 rounded-lg bg-iosInput text-[10px] font-mono font-bold text-zinc-400 flex items-center justify-center shrink-0">${idx + 1}</span>
         <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(machineName)}</span>
         ${usageBadge}
       </div>
-      <button onclick="removeCatalogExercise(${idx})" class="w-8 h-8 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-95 transition-all" title="Excluir exercício">
+      <button onclick="removeCatalogExercise(${idx})" class="w-8 h-8 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício">
         <i data-lucide="trash-2" class="w-4 h-4"></i>
       </button>
     `;

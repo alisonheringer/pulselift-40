@@ -4,9 +4,9 @@ function setDashboardPeriod(periodKey, shouldSync = true) {
     const btn = document.getElementById(`dashPeriodBtn-${k}`);
     if (!btn) return;
     if (k === periodKey) {
-      btn.className = 'py-2 px-2 rounded-lg text-center transition-all bg-iosInput border border-ringMove/70 shadow-sm';
+      btn.className = 'py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm';
     } else {
-      btn.className = 'py-2 px-2 rounded-lg text-center transition-all hover:bg-white/5 border border-transparent';
+      btn.className = 'py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent';
     }
   });
 

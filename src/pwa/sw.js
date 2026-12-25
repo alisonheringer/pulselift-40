@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulselift40-shell-v4';
+const CACHE_NAME = 'pulselift40-shell-v5';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -48,7 +48,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate para ativos locais e CDNs de estilo/icones
+  // Stale-while-revalidate para ativos locais do app offline-first
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)

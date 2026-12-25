@@ -19,10 +19,10 @@ function switchTab(tabKey, shouldSync = true) {
     if (!views[k] || !btns[k]) return;
     if (k === tabKey) {
       views[k].classList.remove('hidden');
-      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMove transition-all';
+      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMove transition-ui active:scale-[0.97]';
     } else {
       views[k].classList.add('hidden');
-      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-all';
+      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]';
     }
   });
 

@@ -125,9 +125,9 @@ function updatePresetButtonsUI(presetKey) {
     const btn = document.getElementById(`presetBtn-${k}`);
     if (!btn) return;
     if (k === presetKey) {
-      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-all bg-iosInput border border-ringMove/70 shadow-sm';
+      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm';
     } else {
-      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-all hover:bg-white/5 border border-transparent';
+      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent';
     }
   });
 }
@@ -281,7 +281,7 @@ function renderBisets() {
     const compactSetSummary = group.map(g => `${escapeHtml(g.machine)} (${g.weight}kg×${g.reps})`).join(' + ');
 
     if (isBisetCompleted && isCollapsed) {
-      card.className = 'rounded-2xl px-3 py-2 transition-all bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
+      card.className = 'rounded-2xl px-3 py-2 transition-colors bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
       card.innerHTML = `
         <div class="flex items-center justify-between gap-1.5">
           <button onclick="toggleBisetCollapse(${bisetNum})" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-0.5 focus:outline-none" title="Expandir Set ${bisetNum}">
@@ -304,10 +304,10 @@ function renderBisets() {
       return;
     }
 
-    card.className = `rounded-2xl p-2 sm:p-2.5 transition-all border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
+    card.className = `rounded-2xl p-2 sm:p-2.5 transition-colors border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
 
     const addExBtnHTML = group.length < 3
-      ? `<button onclick="addExerciseToSet(${bisetNum})" class="px-2 py-0.5 rounded-lg bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-95 text-ringExercise border border-ringExercise/30 text-[10px] font-bold flex items-center gap-1 transition-all" title="Adicionar exercício a este Set (${group.length}/3)">
+      ? `<button onclick="addExerciseToSet(${bisetNum})" class="px-2 py-0.5 rounded-lg bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-[0.97] text-ringExercise border border-ringExercise/30 text-[10px] font-bold flex items-center gap-1 transition-ui" title="Adicionar exercício a este Set (${group.length}/3)">
            <i data-lucide="plus" class="w-3 h-3"></i>
            <span>Exercício</span>
          </button>`
@@ -337,7 +337,7 @@ function renderBisets() {
       }).join('');
 
       const checkBtnHTML = isLastExerciseInSet
-        ? `<button onclick="toggleBisetCompleted(${bisetNum})" class="w-10 sm:w-12 h-9 sm:h-10 rounded-xl flex items-center justify-center transition-all shrink-0 active:scale-95 ${
+        ? `<button onclick="toggleBisetCompleted(${bisetNum})" class="w-10 sm:w-12 h-9 sm:h-10 rounded-xl flex items-center justify-center transition-ui shrink-0 active:scale-[0.97] ${
             isBisetCompleted
               ? 'bg-iosEmerald text-black shadow-md shadow-iosEmerald/30'
               : 'bg-iosInput hover:bg-zinc-700 text-white border border-white/15'
@@ -347,7 +347,7 @@ function renderBisets() {
         : '';
 
       rowsHTML += `
-        <div class="p-2 rounded-xl transition-all ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} border space-y-1.5">
+        <div class="p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} border space-y-1.5">
           
           <div class="flex items-start justify-between gap-1.5">
             <div class="relative flex-1 min-w-0">
@@ -363,7 +363,7 @@ function renderBisets() {
                 </span>
                 ${progressionPill}
               </div>
-              <button onclick="removeExerciseFromSet(${s.index})" class="w-6 h-6 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-95 transition-all" title="Excluir este exercício do Set ${bisetNum}">
+              <button onclick="removeExerciseFromSet(${s.index})" class="w-6 h-6 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -373,21 +373,21 @@ function renderBisets() {
             <div class="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
               
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
-                <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
+                <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
                 <div class="flex-1 min-w-[34px] text-center px-0.5">
-                  <input id="weightInput-${s.index}" type="number" step="5" value="${s.weight}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${s.weight}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
                 </div>
-                <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
+                <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
               </div>
 
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
-                <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
+                <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
                 <div class="flex-1 min-w-[28px] text-center px-0.5">
-                  <input id="repsInput-${s.index}" type="number" step="1" value="${s.reps}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${s.reps}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
                 </div>
-                <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-95 transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
+                <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
               </div>
 
             </div>

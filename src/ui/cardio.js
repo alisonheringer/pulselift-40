@@ -8,13 +8,13 @@ function switchCardioMode(mode, shouldSync = true) {
   if (mode === '4x4') {
     mod4x4.classList.remove('hidden');
     modZ2.classList.add('hidden');
-    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
-    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
+    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
   } else {
     mod4x4.classList.add('hidden');
     modZ2.classList.remove('hidden');
-    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
-    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-all text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
+    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
   }
   if (shouldSync) syncState();
 }

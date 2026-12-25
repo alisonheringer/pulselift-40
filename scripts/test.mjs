@@ -490,18 +490,44 @@ test('Apps Script: Code.gs doPost/doGet lock, idempotency, validation, 7-col Zon
   assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(V10:V), "-")');
 });
 
-// 9. PWA, iOS Safe Area, modern UTF-8 hash codec, and WCAG accessibility checks
-test('PWA, iOS Safari, modern UTF-8 codec, and WCAG accessibility checks', () => {
+// 9. PWA, Zero-CDN, Mobile-Native, iOS Safe Area, UTF-8 hash codec, and WCAG checks
+test('PWA, Zero-CDN, Mobile-Native, iOS Safari, UTF-8 codec, and WCAG checks', () => {
   const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
   assert.ok(distHtml.includes('.pb-safe'), 'Missing .pb-safe CSS rule');
-  assert.ok(distHtml.includes('env(safe-area-inset-bottom)'), 'Missing safe-area-inset-bottom');
+  assert.ok(distHtml.includes('env(safe-area-inset-bottom'), 'Missing safe-area-inset-bottom');
   assert.ok(!distHtml.includes('py-0.2'), 'Invalid Tailwind class py-0.2 found');
   assert.ok(!/user-scalable=no|maximum-scale=1/.test(distHtml), 'Viewport must not block WCAG pinch zoom');
-  assert.ok(!distHtml.includes('lucide@latest'), 'Lucide CDN must be pinned to an explicit version');
+  assert.ok(distHtml.includes('interactive-widget=resizes-content'), 'Viewport should include interactive-widget=resizes-content');
+  assert.ok(!distHtml.includes('cdn.tailwindcss.com'), 'Zero-CDN violation: cdn.tailwindcss.com still present');
+  assert.ok(!distHtml.includes('unpkg.com'), 'Zero-CDN violation: unpkg.com still present');
+  assert.ok(!/<script[^>]+src=["']https?:\/\//i.test(distHtml), 'Zero-CDN violation: external <script src> found');
+  assert.ok(!/<link[^>]+rel=["']stylesheet["'][^>]+href=["']https?:\/\//i.test(distHtml), 'Zero-CDN violation: external stylesheet found');
+  assert.ok(distHtml.includes('@media (pointer: coarse)'), 'Missing pointer: coarse 16px anti-zoom rule');
+  assert.ok(distHtml.includes('font-size: 16px'), 'Missing 16px input font-size rule for coarse pointers');
+  assert.ok(distHtml.includes('@media (hover: hover) and (pointer: fine)'), 'Hover rules must be gated behind (hover: hover) and (pointer: fine)');
+  assert.ok(distHtml.includes('@media (prefers-reduced-motion: reduce)'), 'Missing prefers-reduced-motion support');
+  assert.ok(distHtml.includes('--ease-out: cubic-bezier(0.23, 1, 0.32, 1)'), 'Missing --ease-out physics token');
+  assert.ok(distHtml.includes('inputmode="decimal"') && distHtml.includes('inputmode="numeric"'), 'Missing mobile inputmode attributes');
   assert.ok(distHtml.includes('role="dialog"') && distHtml.includes('aria-modal="true"'), 'Modals need ARIA dialog roles');
   assert.ok(distHtml.includes('role="status"') && distHtml.includes('aria-live="polite"'), 'Toast needs aria-live status');
   assert.ok(!/\b(?:unescape|escape)\s*\(/.test(distHtml), 'Deprecated escape/unescape found');
   assert.ok(distHtml.includes('manifest.webmanifest'), 'Missing PWA manifest link');
+
+  // Ensure zero transition-all in src/ and all static data-lucide icons exist in LUCIDE_ICONS
+  const iconsSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'icons.js'), 'utf8');
+  const iconSandbox = {};
+  vm.runInNewContext(`${iconsSrc}\nthis.__ICONS__ = LUCIDE_ICONS;`, iconSandbox);
+  const iconKeys = new Set(Object.keys(iconSandbox.__ICONS__ || {}));
+  for (const f of walkFiles(path.join(ROOT, 'src'))) {
+    const content = fs.readFileSync(f, 'utf8');
+    assert.ok(!content.includes('transition-all'), `Avoid transition-all in ${path.relative(ROOT, f)}`);
+    for (const m of content.matchAll(/data-lucide=["']([a-z0-9-]+)["']/g)) {
+      assert.ok(iconKeys.has(m[1]), `Missing inline SVG icon '${m[1]}' in src/data/icons.js`);
+    }
+    for (const m of content.matchAll(/icon:\s*['"]([a-z0-9-]+)['"]/g)) {
+      assert.ok(iconKeys.has(m[1]), `Missing alert inline SVG icon '${m[1]}' in src/data/icons.js`);
+    }
+  }
 
   // Verify PWA files exist in dist/ and are valid
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'manifest.webmanifest'), 'utf8'));

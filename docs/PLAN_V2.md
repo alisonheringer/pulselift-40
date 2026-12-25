@@ -55,13 +55,13 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 - [x] Arquivar histórico v0/v1 em `docs/archive/` (`v0-monolith/`, `v1-history/`, `ops/`) e remover `docs/legacy/`.
 - [x] Blindar trava #6 em `scripts/test.mjs` apontando para `docs/archive/v0-monolith/` com `assert.ok(fs.existsSync(legacyPath))`.
 - [x] Criar `docs/PLAN_V2.md` e atualizar `docs/SPEC.md`, `AGENTS.md` e `README.md`.
-- [ ] `npm run verify` 100% verde + commit local dedicado (`docs(v2): ...`, sem `git push`).
+- [x] `npm run verify` 100% verde + commit local dedicado (`342f152`).
 
 ### Onda 1 — Fundação Zero-CDN & Ergonomia Mobile-Native
-- [ ] Consultar `modern-web-guidance` antes de editar HTML/CSS/JS.
-- [ ] Eliminar `<script src="https://cdn.tailwindcss.com">` e `unpkg.com/lucide` em runtime; compilar CSS utilitário e sprite/SVGs Lucide inline em `scripts/build.mjs`.
-- [ ] Aplicar pacote Mobile-Native: `font-size: 16px` em `@media (pointer: coarse)`, `inputmode="decimal"`/`"numeric"`, `:hover` gated em `@media (hover: hover) and (pointer: fine)`, `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` e `@media (prefers-reduced-motion: reduce)`.
-- [ ] Aceite: `npm run verify` + `npm run test:e2e` 100% offline sem requisições externas, zero overflow em `390x844` e `1280x800`.
+- [x] Consultar `modern-web-guidance` antes de editar HTML/CSS/JS.
+- [x] Eliminar `<script src="https://cdn.tailwindcss.com">` e `unpkg.com/lucide` em runtime; compilar CSS utilitário e sprite/SVGs Lucide inline em `scripts/build.mjs`.
+- [x] Aplicar pacote Mobile-Native: `font-size: 16px` em `@media (pointer: coarse)`, `inputmode="decimal"`/`"numeric"`, `:hover` gated em `@media (hover: hover) and (pointer: fine)`, `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)` e `@media (prefers-reduced-motion: reduce)`.
+- [x] Aceite: `npm run verify` + `npm run test:e2e` 100% offline sem requisições externas, zero overflow em `390x844` e `1280x800`.
 
 ### Onda 2 — Synapse Physiology Engine & Perfil Local
 - [ ] Pré-voo B.2: testar leitura `gsheets readonly` na planilha `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`).

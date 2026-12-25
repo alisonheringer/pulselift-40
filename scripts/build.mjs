@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { compileUtilitiesCSS } from './css-compiler.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -13,6 +14,7 @@ const DIST_HTML = path.join(DIST_DIR, 'index.html');
 
 const JS_MODULES = [
   'src/data/schema.js',
+  'src/data/icons.js',
   'src/core/utils.js',
   'src/core/persistence.js',
   'src/core/sync.js',
@@ -65,8 +67,13 @@ function build() {
     throw new Error('src/ui/shell.html is missing /* __INJECT_JS__ */ placeholder');
   }
 
-  const bundledCss = css.content
-    .trimEnd()
+  const compiledUtils = compileUtilitiesCSS(path.join(ROOT, 'src'));
+  if (compiledUtils.unknown.length > 0) {
+    throw new Error(`CSS compiler found unsupported utility classes: ${compiledUtils.unknown.join(', ')}`);
+  }
+
+  const combinedCss = `${compiledUtils.css}\n\n/* === CUSTOM THEME: src/styles/theme.css === */\n${css.content.trimEnd()}`;
+  const bundledCss = combinedCss
     .split('\n')
     .map(line => (line.length ? '    ' + line : ''))
     .join('\n');

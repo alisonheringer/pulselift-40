@@ -172,9 +172,31 @@ function mergeByKey(baseList, incomingList, keyName) {
 
 function safeCreateIcons() {
   try {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
-    }
+    if (typeof document === 'undefined') return;
+    const nodes = document.querySelectorAll('i[data-lucide]');
+    const iconMap = typeof LUCIDE_ICONS !== 'undefined' ? LUCIDE_ICONS : {};
+    nodes.forEach(node => {
+      const name = node.getAttribute('data-lucide');
+      const inner = iconMap[name];
+      if (!inner) return;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('data-lucide', name);
+      if (node.id) svg.setAttribute('id', node.id);
+      const cls = node.getAttribute('class');
+      if (cls) svg.setAttribute('class', cls);
+      svg.innerHTML = inner;
+      if (node.parentNode) {
+        node.parentNode.replaceChild(svg, node);
+      }
+    });
   } catch (e) {}
 }
 

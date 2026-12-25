@@ -170,16 +170,27 @@ test('Product rules: all 7 strict negative constraints hold in dist/index.html',
   assert.ok(!/overflow-x:\s*hidden/.test(html), 'Forbidden overflow-x: hidden found');
 });
 
-// 6. Parity check against legacy monolith if present
+// 6. Parity check against canonical 96 legacy functions (CI + local monolith oracle)
 test('Refactor parity: all 96 functions from legacy monolith exist in dist/index.html', () => {
-  const legacyPath = path.join(ROOT, 'docs', 'legacy', 'apple_fitness_performance_tracker.html');
-  if (!fs.existsSync(legacyPath)) return;
-  const legacyHtml = fs.readFileSync(legacyPath, 'utf8');
+  const oraclePath = path.join(ROOT, 'scripts', 'legacy-functions.json');
+  assert.ok(fs.existsSync(oraclePath), 'Canonical legacy function oracle missing at scripts/legacy-functions.json');
+  const canonicalFns = JSON.parse(fs.readFileSync(oraclePath, 'utf8'));
+  assert.equal(canonicalFns.length, 96, `Expected 96 legacy functions in oracle, found ${canonicalFns.length}`);
+
   const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
-  const legacyFns = Object.keys(extractFunctionMap(extractMainScript(legacyHtml).js));
   const distFns = new Set(Object.keys(extractFunctionMap(extractMainScript(distHtml).js)));
-  const missing = legacyFns.filter(fn => !distFns.has(fn));
+  const missing = canonicalFns.filter(fn => !distFns.has(fn));
   assert.deepEqual(missing, [], `Functions lost during modularization: ${missing.join(', ')}`);
+
+  const legacyPath = path.join(ROOT, 'docs', 'archive', 'v0-monolith', 'apple_fitness_performance_tracker.html');
+  if (!process.env.CI) {
+    assert.ok(fs.existsSync(legacyPath), 'Local legacy monolith missing at docs/archive/v0-monolith/apple_fitness_performance_tracker.html');
+  }
+  if (fs.existsSync(legacyPath)) {
+    const legacyHtml = fs.readFileSync(legacyPath, 'utf8');
+    const legacyFns = Object.keys(extractFunctionMap(extractMainScript(legacyHtml).js));
+    assert.deepEqual(legacyFns, canonicalFns, 'Canonical oracle scripts/legacy-functions.json drifted from local legacy monolith');
+  }
 });
 
 // 7. Pure domain unit tests (progression, BRT local date, Zone 2 metrics, payloads)

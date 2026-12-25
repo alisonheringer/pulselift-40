@@ -1,0 +1,15 @@
+# Instrucoes Operacionais — PulseLift 40
+
+Orienta agentes de codigo neste repositorio. Regras globais de postura e seguranca ficam na configuracao global do usuario.
+
+## Travas Obrigatorias
+
+1. **Modulos em `src/`:** mantenha cada arquivo abaixo de **1.300 linhas**.
+2. **Artefato gerado:** nunca edite `dist/index.html` manualmente; edite em `src/` e gere com `npm run build`.
+3. **Contrato unico (`SCHEMA_PL40`):** mantenha `src/data/schema.js` e `apps-script/Code.gs` estritamente sincronizados.
+4. **Testes em ASCII puro:** mantenha `scripts/test.mjs` em ASCII puro (`0x00..0x7F`).
+5. **Validacao obrigatoria:** execute `npm run verify` (`build` + `test`) e, quando alterar UI/fluxos/build, `npm run test:e2e` (`tests/e2e-browser.mjs`), garantindo 100% de aprovacao antes de concluir.
+6. **Seguranca e deploy:** nunca exponha segredos/tokens no front-end (publicado no GitHub Pages), mantenha `.claspignore` restrito a `apps-script/Code.gs` e `apps-script/appsscript.json`, e nunca rode `clasp push`/`deploy` manualmente (deploy automatico via `.github/workflows/ci-deploy.yml` na `main` apos aprovacao explicita de `git push`).
+7. **Higiene de contexto:** nao leia arquivos em `docs/archive/` salvo em auditorias historicas explicitas.
+
+Consulte [docs/SPEC.md](docs/SPEC.md), [docs/PLAN_V2.md](docs/PLAN_V2.md) e [docs/GOVERNANCE.md](docs/GOVERNANCE.md) para detalhes de produto, roadmap v2.0 e arquitetura.

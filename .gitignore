@@ -2,7 +2,7 @@
 dist/
 
 # Local legacy exports (kept locally, excluded from public GitHub Pages repo)
-docs/legacy/
+docs/archive/v0-monolith/
 
 # Local secrets & clasp credentials
 .clasprc.json

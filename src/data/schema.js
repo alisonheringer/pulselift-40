@@ -1,32 +1,87 @@
+// <SCHEMA_PL40:BEGIN>
 const SCHEMA_PL40 = {
-  version: '2.1.0',
+  version: '3.0.0',
   tables: {
     hipertrofia: {
-      sheet: 'Treinos',
-      startCol: 2,
-      minDataRow: 10,
-      columns: ['Data', 'Ordem da Serie', 'Exercicio / Maquina', 'Carga (kg)', 'Repeticoes', 'Tonelagem (kg)', '1RM Estimado (kg)']
-    },
-    hiit4x4: {
-      sheet: 'Treinos',
-      startCol: 10,
-      minDataRow: 10,
-      columns: ['Data', 'Pace dos Tiros (km/h)', 'Pace do Descanso (km/h)', 'FC Media (bpm)', 'FC Final 2min (bpm)', 'HRR60 (bpm)', 'Observacoes']
-    },
-    zona2: {
-      sheet: 'Treinos',
-      startCol: 18,
-      minDataRow: 10,
-      columns: ['Data', 'Distancia (km)', 'Tempo (min)', 'Pace Medio', 'FC Media (bpm)', 'FC Maxima (bpm)', 'Observacoes']
-    },
-    impedancia: {
-      sheet: 'Página1',
+      sheet: 'Hipertrofia',
       startCol: 1,
       minDataRow: 2,
-      columns: ['Data', 'Peso (kg)', 'BMI (IMC)', 'Body Fat (%)', 'Muscle (%)', 'RM (kcal)', 'Body Age', 'Visceral Fat']
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'Sessao ID', 'Ordem', 'Exercicio', 'Carga (kg)', 'Reps', 'RIR', 'Tonelagem (kg)', 'e1RM (kg)']
+    },
+    sessoes: {
+      sheet: 'Sessoes',
+      startCol: 1,
+      minDataRow: 2,
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'Tipo', 'Duracao (min)', 'sRPE (0-10)', 'Carga sRPE', 'Observacoes']
+    },
+    hiit4x4: {
+      sheet: 'HIIT',
+      startCol: 1,
+      minDataRow: 2,
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'Sessao ID', 'Vel. tiro', 'Vel. descanso', 'FC media', 'FC pico', 'FC final', 'HRR60', 'HRR60 fonte', 'HRR60 protocolo', 'Picos por tiro', 'Tempo >= 85% FCmax (s)', 'Fonte FC', 'Observacoes']
+    },
+    zona2: {
+      sheet: 'Zona2',
+      startCol: 1,
+      minDataRow: 2,
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'Sessao ID', 'Distancia', 'Tempo', 'Vel. media', 'FC media', 'FC 1a metade', 'FC 2a metade', 'Drift (%)', 'FC max', 'Tempo em zona (s)', 'Fonte FC', 'Observacoes']
+    },
+    impedancia: {
+      sheet: 'Impedancia',
+      startCol: 1,
+      minDataRow: 2,
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'Peso (kg)', 'BMI (IMC)', 'Body Fat (%)', 'Muscle (%)', 'RM (kcal)', 'Body Age', 'Visceral Fat']
+    },
+    prontidao: {
+      sheet: 'Prontidao',
+      startCol: 1,
+      minDataRow: 2,
+      idCol: 1,
+      dateCol: 2,
+      columns: ['id', 'Data', 'FC repouso', 'RMSSD (ms)', 'Sono (h)', 'Qualidade do sono 1-5', 'Dor 1-5', 'Energia 1-5']
+    }
+  },
+  legacyV2: {
+    version: '2.1.0',
+    tables: {
+      hipertrofia: {
+        sheet: 'Treinos',
+        startCol: 2,
+        minDataRow: 10,
+        columns: ['Data', 'Ordem da Serie', 'Exercicio / Maquina', 'Carga (kg)', 'Repeticoes', 'Tonelagem (kg)', '1RM Estimado (kg)']
+      },
+      hiit4x4: {
+        sheet: 'Treinos',
+        startCol: 10,
+        minDataRow: 10,
+        columns: ['Data', 'Pace dos Tiros (km/h)', 'Pace do Descanso (km/h)', 'FC Media (bpm)', 'FC Final 2min (bpm)', 'HRR60 (bpm)', 'Observacoes']
+      },
+      zona2: {
+        sheet: 'Treinos',
+        startCol: 18,
+        minDataRow: 10,
+        columns: ['Data', 'Distancia (km)', 'Tempo (min)', 'Pace Medio', 'FC Media (bpm)', 'FC Maxima (bpm)', 'Observacoes']
+      },
+      impedancia: {
+        sheet: 'Página1',
+        startCol: 1,
+        minDataRow: 2,
+        columns: ['Data', 'Peso (kg)', 'BMI (IMC)', 'Body Fat (%)', 'Muscle (%)', 'RM (kcal)', 'Body Age', 'Visceral Fat']
+      }
     }
   }
 };
+// <SCHEMA_PL40:END>
 
 const DEFAULT_MACHINE_CATALOG = [
   'Arm curl',
@@ -102,7 +157,7 @@ let LAST_WORKOUT_DATE_FULL = '';
 let LAST_WORKOUT_SETS = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
 
 // Configuracao de nuvem fica exclusivamente no armazenamento local do usuario (seguro para GitHub Pages publico)
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '3.0.0';
 const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
 const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';
@@ -119,7 +174,7 @@ const IDB_STORE = 'snapshots';
 const FORM_FIELD_IDS = [
   'workoutDate',
   'hiitDate', 'hiitSpeedTiro', 'hiitSpeedDesc', 'hiitFcMedia', 'hiitFcFinal', 'hiitHrr60', 'hiitNotes',
-  'z2Date', 'z2Dist', 'z2Speed', 'z2Fc', 'z2FcMax', 'z2Notes',
+  'z2Date', 'z2Dist', 'z2Speed', 'z2Fc', 'z2FcMax', 'z2FcFirstHalf', 'z2FcSecondHalf', 'z2Notes',
   'bioDate', 'bioWeight', 'bioBmi', 'bioFat', 'bioMuscle', 'bioRm', 'bioAge', 'bioVisceral'
 ];
 const BIO_EDIT_FIELDS = ['bioWeight', 'bioBmi', 'bioFat', 'bioMuscle', 'bioRm', 'bioAge', 'bioVisceral'];

@@ -1,17 +1,17 @@
-# Especificação Viva (SPEC) — PulseLift 40 • Motor Evolutivo 2.1
+# Especificação Viva (SPEC) — PulseLift 40 • Motor Evolutivo 3.0
 
 Especificação viva do produto e contratos imutáveis. Para o histórico de ondas da v2.0, consulte [docs/PLAN_V2.md](PLAN_V2.md).
 
 ## 1. Propósito e Stack
 - Web App PWA pessoal (offline-first) de acompanhamento físico integrado ao Google Sheets em 3 pilares conectados pelo **Motor Fisiológico Unificado (`Synapse Engine`)**: **Hipertrofia (Circuito Full Body)**, **Cardio (4x4 Norueguês & Corrida Zona 2)** e **Bioimpedância Tetrapolar em Jejum**.
 - Stack: HTML5 + CSS utilitário compilado + ícones SVG Lucide inline (build 100% autônomo Zero-CDN, zero dependências npm) + ícones PWA PNG (`180/192/512`) + Vanilla JS ES6+ + SVG nativo + Google Apps Script (`doGet`/`doPost`) + Google Sheets (`Impedancia`).
-- Hospedagem alvo: **GitHub Pages** (PWA, com gate CI de `npm run verify` + `npm run test:e2e` CWV/A11y) + **Google Apps Script** (API JSON).
+- Hospedagem alvo: **GitHub Pages** (PWA, com gate CI de `npm run verify` + `npm run test:e2e` CWV/A11y/INP) + **Google Apps Script** (API JSON).
 
 ## 2. Estética, Ergonomia Mobile-Native e Proibições Estritas (Invioláveis)
-- **Estética Apple Fitness+ OLED:** `#000000`, cartões `#1C1C1E`, inputs `#2C2C2E`, `tabular-nums`, Move `#FA114F`, Exercise `#A4FF00`, Stand `#00F5EA`, Emerald `#30D158`, Indigo `#BF5AF2`, Amber `#FF9F0A`, Blue `#0A84FF`.
+- **Estética Apple Fitness+ OLED:** `#000000`, cartões `#1C1C1E`, inputs `#2C2C2E`, `tabular-nums`, Move `#FA114F` (fill AA `#C80A3C`, text AA `#FF5C85`), Exercise `#A4FF00`, Stand `#00F5EA`, Emerald `#30D158`, Indigo `#BF5AF2`, Amber `#FF9F0A`, Blue `#0A84FF`.
 - **Cabeçalho estático:** `<header class="relative w-full">` — nunca `sticky`/`fixed`.
 - **Scroll seguro:** `overflow-x: clip` no `html` e `body`; `overscroll-behavior-y: none` apenas no `html`.
-- **Ergonomia Mobile-Native:** inputs e `<select>` com `font-size: 16px` em `@media (pointer: coarse)`, `inputmode` numérico/decimal adequado, `:hover` isolado em `@media (hover: hover) and (pointer: fine)`, `content-visibility: auto` apenas nos cartões abaixo da dobra e suporte a `prefers-reduced-motion`.
+- **Ergonomia & Acessibilidade (Onda 7):** alvos de toque `>= 44x44 px`, `env(safe-area-inset-top/bottom)`, `<dialog>` nativo (`showModal`/foco preso/`Esc`), contraste WCAG AA (`>= 4,5:1`) e piso tipográfico `11 px`, toast `"Desfazer"` de 6 s em exclusões, `role="tablist"`/`role="tab"`/`aria-current="page"`/`role="img"` em gráficos SVG, posição de rolagem por aba e háptico `navigator.vibrate(15)`.
 - **7 Proibições Estritas:**
   1. Sem cronômetros de descanso ou janela de almoço.
   2. Sem áudio / Web Audio API nem botão de som.
@@ -21,31 +21,35 @@ Especificação viva do produto e contratos imutáveis. Para o histórico de ond
   6. Sem rótulos `"Série 1 - Sup."`, `"Volume Par:"`, `"Vol:"` ou `"1RM:"` visíveis nos cartões de exercícios.
   7. Sem sincronização em loop de 60 segundos.
 
-## 3. As 5 Abas e Motor Fisiológico (Contrato v2.1)
-1. **Hipertrofia:** presets `Base`, `Último` e `Sugestão` com Dupla Progressão calibrada por salto relativo em placas de 5 em 5 kg (`< 40 kg` consolida `14 reps` antes de `+5 kg/10r`; `>= 40 kg` mantém `12 reps -> +5 kg/10r`); faixa opcional de **Deload Inteligente (-10% em placas de 5 kg)** quando o Motor estiver em alerta/fadiga vagal (`HRR60 < 18`); 3 Anéis SVG com 3º anel por força relativa ao histórico do circuito; Sets flexíveis de 1 a 3 exercícios; check (`✓`) apenas no último exercício do Set com *auto-collapse*; botão `"Adicionar Novo Set Customizável"` cria Set com 2 exercícios; feedback visual/háptico opcional de PR (sem Audio API); envio parcial com confirmação + trava anti-duplicidade de 10 s.
+## 3. As 5 Abas e Motor Fisiológico (Contrato v3.0)
+1. **Hipertrofia:** presets `Base`, `Último` e `Sugestão` com `estimate1RM(w, r, rir=0)` único (`w*(1+(r+rir)/30)`) e Progressão Contínua por e1RM em placas de 5 kg; chips opcionais de **RIR (`0–4`, padrão vazio)** por série; captura em 1 toque de **sRPE (`0–10`) + duração (min)** ao finalizar a sessão; faixa opcional de **Deload Inteligente (-10% em placas de 5 kg)** quando o Motor estiver em alerta vagal (`HRR60 <= 12` ativo, Cole 1999); Sets flexíveis de 1 a 3 exercícios com check (`✓`) e *auto-collapse*; exclusão com `"Desfazer"` de 6 s.
 2. **4x4 & Zona 2 (Esteira 1%):**
-   - `4x4`: `HRR60` armazena FC absoluta após 60 s; queda = `FC Final - HRR60`; auto-sugere `+0,3 km/h` se `FC Final <= 166` e `Queda >= 25 bpm`; estima $\text{VO}_{2\max}$ operacional (ACSM 1%); exporta 7 colunas em `km/h`.
-   - `Zona 2`: seletor `Esteira 1% / Rua` (registrado via tag `[Rua]` nas `Observações`, preservando `SCHEMA_PL40`), calcula Eficiência Aeróbica ($\text{EF}_{Z2}$ em `m/bpm`) e deriva cardíaca na janela Karvonen do Perfil Local; exibe Cartão de Decisão dinâmico; exporta as **7 colunas reais** da aba `Treinos!R:X` (`Data, Distância, Tempo min, Pace Médio, FC Média, FC Máxima, Observações`).
-3. **Impedância (`Página1`):** 7 indicadores + Data (8 colunas); calcula Massa Muscular (kg), Massa Gorda (kg), FFMI, Razão M/F, tendência suavizada **EWMA** ($\alpha = 0.25$) e **Score do Motor Evolutivo (`0–100`)** com *Bottom Sheet* dos 4 sistemas biológicos; auto-preenchimento protegido por `bioDirty`.
-4. **Dashboard (Bento Cockpit OLED):** 3 períodos (`30d` por dia, `6m` por semana, `12m` por mês); Bento Grid (Score Radial `0–100`, Heatmap 12 semanas, Radar Biomecânico 6 eixos); gráficos SVG com splines monotônicas Fritsch–Carlson, *Touch Scrubbing* 1:1 via `setPointerCapture`, eixo X adaptativo (`<= 390px`), Lente Dupla (`4x4 / Zona 2` com filtro `Todas / Só Esteira 1%` e `% / kg+Visceral`), Inspector Drill-Down por máquina, detecção de estagnação (3 sessões consecutivas) e teto de 2 alertas por categoria.
-5. **Exercícios (Catálogo Biomecânico):** CRUD completo (cadastrar, listar com contagem de uso, remover, restaurar padrão), tags anatômicas editáveis, badge de PR histórico e atalho em 1 toque para a curva da máquina no Dashboard.
+   - `4x4`: ligado ao perfil local (`FCmáx`, sem `166` fixo); `HRR60` com contrato explícito (`fonte: manual|ble`, `protocolo: ativo|passivo`); progride `+0,3 km/h` se `FCfinal < 0,90 * FCmax` e `HRR60 >= 25`; estima $\text{VO}_{2\max}$ operacional (ACSM 1%); campos vazios sem histórico (placeholder da última sessão real).
+   - `Zona 2`: seletor `Esteira 1% / Rua`, eficiência por velocidade na FC-alvo (`v@FC-alvo`, linearidade da FC de reserva) e **Drift real** entre `FC 1ª metade` e `FC 2ª metade` (`< 5%` = base aeróbica sólida; sem metades → `"indisponível"`).
+3. **Impedância:** 7 indicadores + Data + `id` UUID; calcula Massa Muscular (kg), Massa Gorda (kg), FFMI, Razão M/F, **EWMA no tempo** ($\alpha = 1 - e^{-\Delta t/\tau}$, $\tau = 7\text{d}/28\text{d}$), inclinação **Theil–Sen (kg/sem)** e **Score do Motor Evolutivo (`0–100`)** honesto (sem dados → `null`, recência $w = 0{,}5^{\text{idade}/14}$ e confiança ponderada).
+4. **Dashboard (Bento Cockpit OLED):** 3 períodos (`30d`, `6m`, `12m`); Bento Grid (Score Radial + confiança, Heatmap 12 semanas, Radar Biomecânico 8 eixos por grupo muscular); **Volume Semanal por Músculo** (séries duras `RIR <= 3` ou todas quando RIR vazio, faixa-alvo `10–20/sem`); **Carga sRPE & Monotonia (Foster)** (semana atual vs média 4 semanas, monotonia = média/DP e strain — telemetria estritamente descritiva, sem promessa de prever lesão); gráficos SVG com *Touch Scrubbing* 1:1, Lente Dupla (`4x4 / Zona 2` e `% / kg+EWMA`), Drill-Down por máquina e detecção de estagnação (`>= 3` sessões e `>= 14` dias sem ganho de e1RM `> 2%`).
+5. **Exercícios (Catálogo Biomecânico):** CRUD completo com `"Desfazer"` de 6 s, mapa explícito por grupo muscular (incluindo `Braços` e `Panturrilha`), tags editáveis, badge de PR histórico e atalho em 1 toque para o Drill-Down no Dashboard.
 
-## 4. Contrato Real do Google Sheets (`SCHEMA_PL40`)
+## 4. Contrato Real do Google Sheets (`SCHEMA_PL40` v3.0.0)
 Planilha alvo: `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`)
+Fonte única: [src/data/schema.js](../src/data/schema.js) sincronizada automaticamente em [apps-script/Code.gs](../apps-script/Code.gs) por `scripts/sync-schema.mjs` durante `npm run build`. Modelo detalhado em [docs/TEMPLATE_SCHEMA_V3.md](TEMPLATE_SCHEMA_V3.md).
 
-| Chave | Aba | Coluna Inicial | Intervalo | Linha Inicial | Colunas |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `hipertrofia` | `Treinos` | `2` (`B`) | `B:H` | `10` | `Data, Ordem da Série, Exercício / Máquina, Carga (kg), Repetições, Tonelagem (kg), 1RM Estimado (kg)` |
-| `hiit4x4` | `Treinos` | `10` (`J`) | `J:P` | `10` | `Data, Pace dos Tiros (km/h), Pace do Descanso (km/h), FC Média (bpm), FC Final 2min (bpm), HRR60 (bpm), Observações` |
-| `zona2` | `Treinos` | `18` (`R`) | `R:X` | `10` | `Data, Distância (km), Tempo (min), Pace Médio, FC Média (bpm), FC Máxima (bpm), Observações` |
-| `impedancia` | `Página1` | `1` (`A`) | `A:H` | `2` | `Data, Peso (kg), BMI (IMC), Body Fat (%), Muscle (%), RM (kcal), Body Age, Visceral Fat` |
+Layout **v3.0.0** (1 aba por tabela, cabeçalho na linha 1, dados na linha 2, coluna `A` = `id` UUID com *upsert* por `id` e escrita em lote `{ rows: { tabela: [...] } }` sob `LockService`):
 
-## 5. Google Drive, Perfil Local, Persistência e Sincronização
-- **Estrutura no Google Drive (`PulseLift 40`, ID `1V-u5y0fgnR2OueYPFfgoQQH4FeZ28thw`):**
-  - `01_Producao/` (`1aFJrYzBSzkjwii7xHVO3qWVjoeLZaZzZ`) → Planilha `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`).
-  - `02_Backups/` (`1MHoPaV5hY2wtdUGPoc_MKgkXvGOfB44c`) → Backups semanais automáticos (`createWeeklyBackup()`, retenção 12 cópias).
-  - `03_Arquivo/` (`1ELrTi1LcO2SiX4kiFvP0byd4nlVjVQ-c`) → 5 Google Sites antigos de 11/11/2026 arquivados sem perda.
-- **Perfil Fisiológico, Preferências Cloud & Backup JSON:** `Altura (cm)`, `Idade / Ano`, `FC Repouso / FC Máx` (defaults `177 cm` e Karvonen `134–147 bpm`), catálogo customizado, tags biomecânicas e treino Base são persistidos localmente, sincronizados automaticamente via `PropertiesService` (`savePrefs` / `doGet?action=sync`, resolução por `updatedAt`, sem alterar `SCHEMA_PL40`) e exportáveis em JSON 1-clique — **nunca** exportando `API_TOKEN`.
-- **Manutenção remota no Apps Script:** o modal de configuração inclui o botão `"Reparar Fórmulas"` (`action: 'fixFormulas'`, protegido por `API_TOKEN`), acionando `fixSheetFormulasOnce()` remotamente (destrava `Dashboard` e `Treinos`, ignora `"Referência"` via `ISNUMBER` e dinamiza metas `H11:I22`). `setupWeeklyBackupTrigger()` permanece configurado para Domingos 03:00 BRT.
-- **4 camadas no celular:** rápida (`0 ms`) em `localStorage` + `window.name`; profunda (*debounced* `350 ms`, *flush* em `visibilitychange`/`pagehide`/`beforeunload`) em `URL Hash` + `IndexedDB`; *Screen Wake Lock API*; Fila Offline (`PENDING_QUEUE_KEY`).
-- **Gatilhos de sync:** (1) abertura do app, (2) pós-envio de treino/impedância, (3) botão manual `↻` ou `"Sincronizar Agora"`.
+| Chave | Aba | Colunas (Linha 1) |
+| :--- | :--- | :--- |
+| `hipertrofia` | `Hipertrofia` | `id, Data, Sessao ID, Ordem, Exercicio, Carga (kg), Reps, RIR, Tonelagem (kg), e1RM (kg)` |
+| `sessoes` | `Sessoes` | `id, Data, Tipo, Duracao (min), sRPE (0-10), Carga sRPE, Observacoes` |
+| `hiit4x4` | `HIIT` | `id, Data, Sessao ID, Vel. tiro, Vel. descanso, FC media, FC pico, FC final, HRR60, HRR60 fonte, HRR60 protocolo, Picos por tiro, Tempo >= 85% FCmax (s), Fonte FC, Observacoes` |
+| `zona2` | `Zona2` | `id, Data, Sessao ID, Distancia, Tempo, Vel. media, FC media, FC 1a metade, FC 2a metade, Drift (%), FC max, Tempo em zona (s), Fonte FC, Observacoes` |
+| `impedancia` | `Impedancia` | `id, Data, Peso (kg), BMI (IMC), Body Fat (%), Muscle (%), RM (kcal), Body Age, Visceral Fat` |
+| `prontidao` | `Prontidao` | `id, Data, FC repouso, RMSSD (ms), Sono (h), Qualidade do sono 1-5, Dor 1-5, Energia 1-5` |
+
+### Transição e Migração Reversível (`v2 -> v3`)
+- **Leitura dupla v2/v3:** tanto o Apps Script (`handleSyncRead_`) quanto o cliente (`applyCloudSyncPayload`) detectam `schemaVersion` (`2.1.0` vs `3.0.0`) e operam sem interrupção antes e depois da migração.
+- **Migração `action: 'migrateV3'`:** sempre exige `API_TOKEN`; padrão `dryRun: true` (devolve contagens exatas sem gravar). Com `dryRun: false`, executa `createWeeklyBackup()` + cópia `Impedancia_PRE_V3_*`, cria as 6 abas v3, copia todas as linhas com UUID e `Sessao ID` derivado por data, renomeia `Treinos` → `Treinos_v2_legacy` e `Página1` → `Pagina1_v2_legacy` (sem apagar dados) e grava `SCHEMA_VERSION = 3.0.0` em Script Properties.
+
+## 5. Segurança, Google Drive e Persistência
+- **Segurança:** autorização *fail-closed* com comparação em tempo constante (`API_TOKEN`), leitura e escrita via `POST` (`text/plain`, sem token em URL), proteção contra injeção de fórmulas em `Code.gs`, CSP `<meta>` no build e zero `Code.gs` embutido no `dist/index.html`.
+- **Google Drive (`PulseLift 40`, acesso Restrito):** `01_Producao/` → Planilha `Impedancia`; `02_Backups/` → Backups semanais automáticos (`createWeeklyBackup()`, retenção 12 cópias, Domingos 03:00 BRT).
+- **Persistência no celular:** `localStorage` (0 ms) + `IndexedDB` (*debounced* 350 ms, *flush* em `visibilitychange`/`pagehide`/`beforeunload`) + *Screen Wake Lock API* + Fila Offline com lock `isFlushing`, dead-letter `pulselift40_dead_letter_v1` e backoff exponencial por eventos (nunca `setInterval`).

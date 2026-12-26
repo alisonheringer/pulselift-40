@@ -54,13 +54,18 @@ function applyNewLastWorkoutData(dateFullStr, setsArray, sourceLabel = 'Planilha
       MACHINE_CATALOG.push(s.machine);
     }
     const parsedSetNum = s.biset || parseSetNumberFromOrderText(s.order) || Math.ceil((idx + 1) / 2);
+    const parsedRir = (s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir)))
+      ? Number(s.rir)
+      : null;
     return {
+      id: s.id || '',
       serie: idx + 1,
       biset: parsedSetNum,
       axis: s.axis || (idx % 2 === 0 ? 'Superior' : 'Inferior'),
       machine: s.machine,
       weight: parseInt(s.weight, 10) || 0,
       reps: parseInt(s.reps, 10) || 0,
+      rir: parsedRir,
       badge: ''
     };
   });
@@ -297,6 +302,67 @@ async function postToSheetsWebhook(payload) {
   return parsed;
 }
 
+function applyCloudSyncPayload(data) {
+  if (!data || typeof data !== 'object') {
+    return { schemaVersion: appState.remoteSchemaVersion || SCHEMA_PL40.version, isV3: true };
+  }
+  const detectedSchema = String(data.schemaVersion || (SCHEMA_PL40.legacyV2 ? SCHEMA_PL40.legacyV2.version : '2.1.0')).trim();
+  const isV3 = detectedSchema.startsWith('3.');
+  appState.remoteSchemaVersion = detectedSchema;
+
+  if (Array.isArray(data.allHypertrophy)) {
+    dashboardData.hypertrophySessions = [];
+    data.allHypertrophy.forEach(sess => {
+      const dateStr = sess && (sess.date || (sess.dateISO ? formatDateBR(sess.dateISO) : ''));
+      if (dateStr && Array.isArray(sess.sets)) {
+        upsertHypertrophySessionInHistory(dateStr, sess.sets);
+      }
+    });
+  }
+  if (Array.isArray(data.allSessions)) {
+    const normalizedSessions = data.allSessions.map((item, idx) => ({
+      ...item,
+      id: item.id || `sess_${idx}`,
+      dateISO: normalizeToISODate(item.dateISO || item.date)
+    }));
+    dashboardData.sessions = mergeByKey([], normalizedSessions, 'dateISO');
+  } else if (!isV3 && !Array.isArray(dashboardData.sessions)) {
+    dashboardData.sessions = [];
+  }
+  if (Array.isArray(data.allHiit)) {
+    const normalizedHiit = data.allHiit.map((item, idx) => ({
+      ...item,
+      createdAt: item.createdAt || (item.id ? String(item.id) : (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`))
+    }));
+    dashboardData.hiitSessions = mergeByKey([], normalizedHiit, 'dateISO');
+  }
+  if (Array.isArray(data.allZ2)) {
+    const normalizedZ2 = data.allZ2.map((item, idx) => ({
+      ...item,
+      createdAt: item.createdAt || (item.id ? String(item.id) : (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`))
+    }));
+    dashboardData.z2Sessions = mergeByKey([], normalizedZ2, 'dateISO');
+  }
+  if (Array.isArray(data.allBio)) {
+    dashboardData.bioHistory = mergeByKey([], data.allBio, 'date');
+  }
+  if (Array.isArray(data.allReadiness)) {
+    const normalizedReadiness = data.allReadiness.map((item, idx) => ({
+      ...item,
+      id: item.id || `pron_${idx}`,
+      dateISO: normalizeToISODate(item.dateISO || item.date)
+    }));
+    dashboardData.readinessHistory = mergeByKey([], normalizedReadiness, 'dateISO');
+  }
+  if (data.lastDate && Array.isArray(data.lastSets) && data.lastSets.length > 0) {
+    applyNewLastWorkoutData(data.lastDate, data.lastSets, isV3 ? 'Apps Script v3' : 'Apps Script v2', false);
+  }
+  if (data.userPrefs && typeof applyCloudPreferencesIfNewer === 'function') {
+    applyCloudPreferencesIfNewer(data.userPrefs);
+  }
+  return { schemaVersion: detectedSchema, isV3 };
+}
+
 async function syncFromGoogleSheets(manualNotify = false) {
   if (isSyncInProgress) return;
   isSyncInProgress = true;
@@ -333,39 +399,9 @@ async function syncFromGoogleSheets(manualNotify = false) {
               ? (appState.sheetsApiToken ? 'API_TOKEN inválido no Apps Script.' : 'Informe seu API_TOKEN no ícone da nuvem.')
               : (data.message || 'Erro no Apps Script.');
           } else {
-            if (Array.isArray(data.allHypertrophy)) {
-              dashboardData.hypertrophySessions = [];
-              data.allHypertrophy.forEach(sess => {
-                if (sess.date && Array.isArray(sess.sets)) {
-                  upsertHypertrophySessionInHistory(sess.date, sess.sets);
-                }
-              });
-            }
-            if (Array.isArray(data.allHiit)) {
-              const normalizedHiit = data.allHiit.map((item, idx) => ({
-                ...item,
-                createdAt: item.createdAt || (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`)
-              }));
-              dashboardData.hiitSessions = mergeByKey([], normalizedHiit, 'dateISO');
-            }
-            if (Array.isArray(data.allZ2)) {
-              const normalizedZ2 = data.allZ2.map((item, idx) => ({
-                ...item,
-                createdAt: item.createdAt || (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`)
-              }));
-              dashboardData.z2Sessions = mergeByKey([], normalizedZ2, 'dateISO');
-            }
-            if (Array.isArray(data.allBio)) {
-              dashboardData.bioHistory = mergeByKey([], data.allBio, 'date');
-            }
-            if (data.lastDate && Array.isArray(data.lastSets) && data.lastSets.length > 0) {
-              applyNewLastWorkoutData(data.lastDate, data.lastSets, 'Apps Script', false);
-            }
-            if (data.userPrefs && typeof applyCloudPreferencesIfNewer === 'function') {
-              applyCloudPreferencesIfNewer(data.userPrefs);
-            }
+            const syncRes = applyCloudSyncPayload(data);
             updatedFromCloud = true;
-            syncSource = 'Apps Script';
+            syncSource = syncRes.isV3 ? 'Apps Script v3' : 'Apps Script v2';
           }
         } else {
           syncErrorCode = 'NON_JSON_RESPONSE';
@@ -408,16 +444,188 @@ async function syncFromGoogleSheets(manualNotify = false) {
   }
 }
 
-async function submitToSheets(target, bypassPartialCheck = false) {
+let activeFinishModalTarget = '';
+let activeFinishModalSrpe = null;
+
+function sanitizeSessionMeta(meta) {
+  if (!meta || typeof meta !== 'object') {
+    return { durationMin: null, srpe: null, load: null, notes: '' };
+  }
+  const rawDur = meta.durationMin !== undefined && meta.durationMin !== '' && meta.durationMin !== null
+    ? Number(meta.durationMin)
+    : NaN;
+  const durationMin = Number.isFinite(rawDur) && rawDur > 0 ? Math.min(360, Math.round(rawDur)) : null;
+  const rawSrpe = meta.srpe !== undefined && meta.srpe !== '' && meta.srpe !== null
+    ? Number(meta.srpe)
+    : NaN;
+  const srpe = Number.isFinite(rawSrpe) && rawSrpe >= 0 && rawSrpe <= 10 ? Math.round(rawSrpe) : null;
+  const load = (durationMin !== null && srpe !== null) ? Math.round(durationMin * srpe) : null;
+  const notes = String(meta.notes || '').trim().slice(0, 200);
+  return { durationMin, srpe, load, notes };
+}
+
+function updateFinishModalLoadPreview() {
+  const durEl = document.getElementById('finishDurationInput');
+  const previewEl = document.getElementById('finishSrpeLoadPreview');
+  if (!previewEl) return;
+  const meta = sanitizeSessionMeta({
+    durationMin: durEl ? durEl.value : '',
+    srpe: activeFinishModalSrpe
+  });
+  if (meta.load !== null) {
+    previewEl.textContent = `Carga sRPE: ${meta.load.toLocaleString('pt-BR')} UA (${meta.srpe} × ${meta.durationMin} min)`;
+  } else if (meta.srpe !== null) {
+    previewEl.textContent = `sRPE ${meta.srpe}/10 • Informe duração para calcular carga`;
+  } else if (meta.durationMin !== null) {
+    previewEl.textContent = `Duração ${meta.durationMin} min • sRPE opcional`;
+  } else {
+    previewEl.textContent = 'Opcional: toque no sRPE e duração ou confirme direto';
+  }
+}
+
+function selectSessionFinishSrpe(val) {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0 || num > 10) return;
+  activeFinishModalSrpe = (activeFinishModalSrpe === num) ? null : num;
+  for (let i = 0; i <= 10; i++) {
+    const btn = document.getElementById(`finishSrpeBtn-${i}`);
+    if (!btn) continue;
+    const selected = activeFinishModalSrpe === i;
+    btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    btn.className = selected
+      ? 'h-11 rounded-xl font-mono font-extrabold text-xs bg-ringStand/25 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
+      : 'h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui';
+  }
+  updateFinishModalLoadPreview();
+}
+
+function stepFinishDuration(delta) {
+  const el = document.getElementById('finishDurationInput');
+  if (!el) return;
+  const curr = parseInt(el.value, 10);
+  const base = Number.isFinite(curr) && curr > 0 ? curr : 30;
+  const next = Math.max(5, Math.min(360, base + delta));
+  el.value = String(next);
+  updateFinishModalLoadPreview();
+}
+
+function openSessionFinishModal(target) {
+  const precheck = buildPayloadForTarget(target);
+  if (precheck.error) {
+    showToast(precheck.error);
+    return;
+  }
+
+  activeFinishModalTarget = target;
+  activeFinishModalSrpe = null;
+
+  const titleEl = document.getElementById('finishModalTitle');
+  const summaryEl = document.getElementById('finishModalSummary');
+  const partialEl = document.getElementById('finishModalPartialNotice');
+  const durEl = document.getElementById('finishDurationInput');
+  const notesEl = document.getElementById('finishSessionNotesInput');
+
+  let defaultDur = '';
+  let defaultNotes = '';
+  if (target === 'hipertrofia') {
+    const { doneSetsCount, totalSetsCount } = getCompletedSetsCount();
+    const doneSeries = appState.sets.filter(s => s.completed).length;
+    if (titleEl) titleEl.textContent = 'Finalizar Hipertrofia';
+    if (summaryEl) summaryEl.textContent = `${doneSetsCount} Set${doneSetsCount > 1 ? 's' : ''} (${doneSeries} séries) prontos para envio.`;
+    if (partialEl) {
+      if (doneSetsCount > 0 && doneSetsCount < totalSetsCount) {
+        partialEl.textContent = `Treino parcial: ${doneSetsCount} de ${totalSetsCount} Sets marcados.`;
+        partialEl.classList.remove('hidden');
+      } else {
+        partialEl.classList.add('hidden');
+      }
+    }
+    if (durEl) durEl.placeholder = '45';
+  } else if (target === '4x4') {
+    const sp = document.getElementById('hiitSpeedTiro')?.value || '';
+    if (titleEl) titleEl.textContent = 'Finalizar 4x4 Norueguês';
+    if (summaryEl) summaryEl.textContent = `Protocolo 4x4 (${String(sp).replace('.', ',')} km/h) pronto para envio.`;
+    if (partialEl) partialEl.classList.add('hidden');
+    if (durEl) durEl.placeholder = '28';
+    defaultNotes = (document.getElementById('hiitNotes')?.value || '').trim();
+  } else if (target === 'z2') {
+    const dist = parseFloat(document.getElementById('z2Dist')?.value);
+    const speed = parseFloat(document.getElementById('z2Speed')?.value);
+    const m = computeZone2Metrics(dist, speed);
+    if (titleEl) titleEl.textContent = 'Finalizar Zona 2';
+    if (summaryEl) summaryEl.textContent = `${Number.isFinite(dist) ? dist.toFixed(1).replace('.', ',') : '—'} km (${m.timeLabel}) prontos para envio.`;
+    if (partialEl) partialEl.classList.add('hidden');
+    if (m.timeMin > 0) defaultDur = String(Math.round(m.timeMin));
+    if (durEl) durEl.placeholder = '30';
+    defaultNotes = (document.getElementById('z2Notes')?.value || '').trim();
+  }
+
+  if (durEl) durEl.value = defaultDur;
+  if (notesEl) notesEl.value = defaultNotes;
+
+  for (let i = 0; i <= 10; i++) {
+    const btn = document.getElementById(`finishSrpeBtn-${i}`);
+    if (!btn) continue;
+    btn.setAttribute('aria-pressed', 'false');
+    btn.className = 'h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui';
+  }
+  updateFinishModalLoadPreview();
+
+  const modal = document.getElementById('sessionFinishModal');
+  if (!modal) {
+    submitToSheets(target, true, sanitizeSessionMeta({ durationMin: defaultDur, notes: defaultNotes }));
+    return;
+  }
+  try {
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.setAttribute('open', '');
+    }
+  } catch (e) {
+    modal.setAttribute('open', '');
+  }
+}
+
+function closeSessionFinishModal() {
+  const modal = document.getElementById('sessionFinishModal');
+  if (!modal) return;
+  try {
+    if (typeof modal.close === 'function' && modal.open) {
+      modal.close();
+    } else {
+      modal.removeAttribute('open');
+    }
+  } catch (e) {
+    modal.removeAttribute('open');
+  }
+}
+
+function confirmSessionFinishSubmit() {
+  const target = activeFinishModalTarget;
+  if (!target) return;
+  const durEl = document.getElementById('finishDurationInput');
+  const notesEl = document.getElementById('finishSessionNotesInput');
+  const meta = sanitizeSessionMeta({
+    durationMin: durEl ? durEl.value : '',
+    srpe: activeFinishModalSrpe,
+    notes: notesEl ? notesEl.value : ''
+  });
+  closeSessionFinishModal();
+  submitToSheets(target, true, meta);
+}
+
+async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInput = null) {
   if (inFlightSubmissions[target]) return;
 
-  const payload = buildPayloadForTarget(target);
+  const sessionMeta = sanitizeSessionMeta(sessionMetaInput);
+  const payload = buildPayloadForTarget(target, { sessionMeta });
   if (payload.error) {
     showToast(payload.error);
     return;
   }
 
-  // Confirmação de treino parcial na aba Hipertrofia
+  // Confirmação de treino parcial na aba Hipertrofia (quando chamado diretamente sem modal)
   if (target === 'hipertrofia' && !bypassPartialCheck) {
     const { doneSetsCount, totalSetsCount } = getCompletedSetsCount();
     const completedSeriesCount = appState.sets.filter(s => s.completed).length;
@@ -426,7 +634,7 @@ async function submitToSheets(target, bypassPartialCheck = false) {
       openSessionProtectModal(
         'Enviar Treino Parcial?',
         `Você marcou ${doneSetsCount} de ${totalSetsCount} Sets (${completedSeriesCount} de ${totalSeriesCount} séries). Deseja enviar apenas os ${doneSetsCount} Sets concluídos para o Google Sheets agora?`,
-        () => submitToSheets('hipertrofia', true),
+        () => submitToSheets('hipertrofia', true, sessionMeta),
         {
           cancelLabel: 'Voltar e Marcar',
           confirmLabel: `Enviar ${doneSetsCount} Set${doneSetsCount > 1 ? 's' : ''}`,
@@ -474,9 +682,9 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const result = await postToSheetsWebhook(payload);
         deliveredOrQueued = true;
         if (result.duplicate) {
-          showToast(`Registro já confirmado na linha ${result.row} da aba ${payload.sheet} (anti-duplicidade).`);
+          showToast(`Registro já confirmado na linha ${result.row} da aba ${result.sheet || payload.sheet} (anti-duplicidade).`);
         } else {
-          showToast(`Gravado na linha ${result.row} da aba ${payload.sheet} (${payload.count} registro${payload.count > 1 ? 's' : ''})!`);
+          showToast(`Gravado na linha ${result.row} da aba ${result.sheet || payload.sheet} (${payload.count} registro${payload.count > 1 ? 's' : ''})!`);
         }
       } catch (err) {
         if (err.isNetworkError || err.isServerError) {
@@ -497,12 +705,30 @@ async function submitToSheets(target, bypassPartialCheck = false) {
     }
 
     if (deliveredOrQueued) {
+      const recordLocalSession = (dateISO, type, fallbackDur = null, fallbackNotes = '') => {
+        const dur = sessionMeta.durationMin !== null ? sessionMeta.durationMin : fallbackDur;
+        const srpe = sessionMeta.srpe;
+        const load = (dur !== null && srpe !== null) ? Math.round(dur * srpe) : null;
+        if (dur !== null || srpe !== null) {
+          dashboardData.sessions = mergeByKey(dashboardData.sessions || [], [{
+            id: payload.sessionId || generateUUIDv4(),
+            dateISO,
+            type,
+            durationMin: dur,
+            srpe,
+            load,
+            notes: sessionMeta.notes || fallbackNotes
+          }], 'dateISO');
+        }
+      };
+
       if (target === 'hipertrofia') {
         const completedSets = appState.sets.filter(s => s.completed);
         const dateISO = document.getElementById('workoutDate')?.value || getLocalISODate();
         const dateBR = formatDateBR(dateISO);
+        recordLocalSession(dateISO, 'forca');
         if (completedSets.length > 0) {
-          appState.sets.forEach(s => { s.completed = false; });
+          appState.sets.forEach(s => { s.completed = false; s.rir = null; });
           appState.collapsedBisets = {};
           applyNewLastWorkoutData(dateBR, completedSets, 'Promoção Pós-Treino', false);
         }
@@ -513,7 +739,11 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10);
         const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
         const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
+        const hiitNotes = (document.getElementById('hiitNotes')?.value || '').trim();
+        recordLocalSession(dateISO, 'hiit', null, hiitNotes);
         dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
+          id: payload.primaryRowId || generateUUIDv4(),
+          sessionId: payload.sessionId || '',
           dateISO,
           createdAt: new Date().toISOString(),
           speedTiro: Number.isFinite(speedTiro) ? speedTiro : 0,
@@ -523,7 +753,8 @@ async function submitToSheets(target, bypassPartialCheck = false) {
           hrr60: Number.isFinite(hrr60) ? hrr60 : 0,
           fonte: 'manual',
           protocolo: 'ativo',
-          dropBpm: (Number.isFinite(fcFinal) && Number.isFinite(hrr60)) ? Math.max(0, fcFinal - hrr60) : null
+          dropBpm: (Number.isFinite(fcFinal) && Number.isFinite(hrr60)) ? Math.max(0, fcFinal - hrr60) : null,
+          notes: hiitNotes
         }], 'dateISO');
         appState.hiitDirty = false;
         applyHiitAutoSuggestion(true);
@@ -536,9 +767,19 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const fc = parseInt(document.getElementById('z2Fc')?.value, 10);
         const rawFcMax = document.getElementById('z2FcMax')?.value;
         const fcMax = rawFcMax !== undefined && rawFcMax !== '' ? parseInt(rawFcMax, 10) : null;
+        const rawFc1 = document.getElementById('z2FcFirstHalf')?.value;
+        const rawFc2 = document.getElementById('z2FcSecondHalf')?.value;
+        const fcFirstHalf = rawFc1 !== undefined && rawFc1 !== '' ? parseInt(rawFc1, 10) : null;
+        const fcSecondHalf = rawFc2 !== undefined && rawFc2 !== '' ? parseInt(rawFc2, 10) : null;
+        const driftInfo = typeof computeCardiacDrift === 'function'
+          ? computeCardiacDrift(fcFirstHalf, fcSecondHalf)
+          : { available: false, driftPct: null };
         const notes = (document.getElementById('z2Notes')?.value || '').trim();
         const metrics = computeZone2Metrics(dist, speed);
+        recordLocalSession(dateISO, 'z2', metrics.timeMin > 0 ? Math.round(metrics.timeMin) : null, notes);
         dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions, [{
+          id: payload.primaryRowId || generateUUIDv4(),
+          sessionId: payload.sessionId || '',
           dateISO,
           createdAt: new Date().toISOString(),
           dist,
@@ -546,6 +787,9 @@ async function submitToSheets(target, bypassPartialCheck = false) {
           pace: metrics.paceStr,
           speed,
           fc,
+          fcFirstHalf: Number.isFinite(fcFirstHalf) ? fcFirstHalf : null,
+          fcSecondHalf: Number.isFinite(fcSecondHalf) ? fcSecondHalf : null,
+          driftPct: driftInfo.available ? driftInfo.driftPct : null,
           fcMax: isNaN(fcMax) ? null : fcMax,
           notes
         }], 'dateISO');
@@ -562,6 +806,7 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const age = parseInt(document.getElementById('bioAge')?.value, 10);
         const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10);
         dashboardData.bioHistory = mergeByKey(dashboardData.bioHistory, [{
+          id: payload.primaryRowId || generateUUIDv4(),
           date: dateISO,
           weight,
           bmi: Number.isFinite(bmi) ? bmi : null,
@@ -606,9 +851,12 @@ async function submitToSheets(target, bypassPartialCheck = false) {
   }
 }
 
-function buildPayloadForTarget(target) {
+function buildPayloadForTarget(target, options = {}) {
+  const requestedSchema = String((options && options.schemaVersion) || appState.remoteSchemaVersion || SCHEMA_PL40.version);
+  const useV3 = requestedSchema.startsWith('3.');
+  const meta = sanitizeSessionMeta(options && options.sessionMeta);
+
   if (target === 'hipertrofia') {
-    const spec = SCHEMA_PL40.tables.hipertrofia;
     const completedSets = appState.sets.filter(s => s.completed);
     if (completedSets.length === 0) {
       return { error: 'Marque pelo menos 1 Set como concluído (✓) antes de finalizar o treino.' };
@@ -616,6 +864,54 @@ function buildPayloadForTarget(target) {
     const dateISO = document.getElementById('workoutDate')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
 
+    if (useV3) {
+      const spec = SCHEMA_PL40.tables.hipertrofia;
+      const sessionId = generateUUIDv4();
+      const hipRows = completedSets.map((s, idx) => {
+        const w = Number(s.weight) || 0;
+        const r = Number(s.reps) || 0;
+        const rirVal = (s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir)))
+          ? Number(s.rir)
+          : '';
+        const ton = w * r;
+        const rm = Number(estimate1RM(w, r, rirVal === '' ? 0 : rirVal).toFixed(1));
+        return [
+          generateUUIDv4(),
+          dateBR,
+          sessionId,
+          `Série ${idx + 1} (Set ${s.biset})`,
+          s.machine,
+          w,
+          r,
+          rirVal,
+          ton,
+          rm
+        ];
+      });
+      const sessRow = [
+        sessionId,
+        dateBR,
+        'forca',
+        meta.durationMin !== null ? meta.durationMin : '',
+        meta.srpe !== null ? meta.srpe : '',
+        meta.load !== null ? meta.load : '',
+        meta.notes
+      ];
+      const tsv = hipRows.map(r => r.map(v => String(v).replace('.', ',')).join('\t')).join('\n');
+      return {
+        target: 'hipertrofia',
+        schemaVersion: SCHEMA_PL40.version,
+        requestId: buildRequestId(),
+        sessionId,
+        sheet: spec.sheet,
+        startCol: spec.startCol,
+        count: hipRows.length,
+        rows: { hipertrofia: hipRows, sessoes: [sessRow] },
+        tsv
+      };
+    }
+
+    const v2Spec = SCHEMA_PL40.legacyV2.tables.hipertrofia;
     const rows = completedSets.map((s, idx) => {
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
@@ -631,14 +927,13 @@ function buildPayloadForTarget(target) {
         rm
       ];
     });
-
     const tsv = rows.map(r => r.map(v => String(v).replace('.', ',')).join('\t')).join('\n');
     return {
       target: 'hipertrofia',
-      schemaVersion: SCHEMA_PL40.version,
-      requestId: buildRequestId('hipertrofia', spec.sheet, spec.startCol, rows),
-      sheet: spec.sheet,
-      startCol: spec.startCol,
+      schemaVersion: SCHEMA_PL40.legacyV2.version,
+      requestId: buildRequestId(),
+      sheet: v2Spec.sheet,
+      startCol: v2Spec.startCol,
       count: rows.length,
       rows,
       tsv
@@ -646,7 +941,6 @@ function buildPayloadForTarget(target) {
   }
 
   if (target === '4x4') {
-    const spec = SCHEMA_PL40.tables.hiit4x4;
     const dateISO = document.getElementById('hiitDate')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
     const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
@@ -660,6 +954,52 @@ function buildPayloadForTarget(target) {
       return { error: 'Preencha velocidade dos tiros e FC Final antes de finalizar o 4x4.' };
     }
 
+    if (useV3) {
+      const spec = SCHEMA_PL40.tables.hiit4x4;
+      const rowId = generateUUIDv4();
+      const sessionId = generateUUIDv4();
+      const hiitRow = [
+        rowId,
+        dateBR,
+        sessionId,
+        speedTiro,
+        Number.isFinite(speedDesc) && speedDesc > 0 ? speedDesc : '',
+        Number.isFinite(fcMedia) && fcMedia > 0 ? fcMedia : '',
+        '',
+        fcFinal,
+        Number.isFinite(hrr60) && hrr60 > 0 ? hrr60 : '',
+        'manual',
+        'ativo',
+        '',
+        '',
+        'manual',
+        notes
+      ];
+      const sessRow = [
+        sessionId,
+        dateBR,
+        'hiit',
+        meta.durationMin !== null ? meta.durationMin : '',
+        meta.srpe !== null ? meta.srpe : '',
+        meta.load !== null ? meta.load : '',
+        meta.notes || notes
+      ];
+      const tsv = hiitRow.map(v => String(v).replace('.', ',')).join('\t');
+      return {
+        target: 'hiit4x4',
+        schemaVersion: SCHEMA_PL40.version,
+        requestId: buildRequestId(),
+        primaryRowId: rowId,
+        sessionId,
+        sheet: spec.sheet,
+        startCol: spec.startCol,
+        count: 1,
+        rows: { hiit4x4: [hiitRow], sessoes: [sessRow] },
+        tsv
+      };
+    }
+
+    const v2Spec = SCHEMA_PL40.legacyV2.tables.hiit4x4;
     const row = [
       dateBR,
       speedTiro,
@@ -672,10 +1012,10 @@ function buildPayloadForTarget(target) {
     const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
     return {
       target: 'hiit4x4',
-      schemaVersion: SCHEMA_PL40.version,
-      requestId: buildRequestId('hiit4x4', spec.sheet, spec.startCol, [row]),
-      sheet: spec.sheet,
-      startCol: spec.startCol,
+      schemaVersion: SCHEMA_PL40.legacyV2.version,
+      requestId: buildRequestId(),
+      sheet: v2Spec.sheet,
+      startCol: v2Spec.startCol,
       count: 1,
       rows: [row],
       tsv
@@ -683,7 +1023,6 @@ function buildPayloadForTarget(target) {
   }
 
   if (target === 'z2') {
-    const spec = SCHEMA_PL40.tables.zona2;
     const dateISO = document.getElementById('z2Date')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
     const dist = parseFloat(document.getElementById('z2Dist')?.value);
@@ -692,6 +1031,13 @@ function buildPayloadForTarget(target) {
     const rawFcMax = (document.getElementById('z2FcMax')?.value || '').trim();
     const parsedFcMax = rawFcMax !== '' ? parseInt(rawFcMax, 10) : NaN;
     const fcMax = !isNaN(parsedFcMax) && parsedFcMax > 0 ? parsedFcMax : '';
+    const rawFc1 = (document.getElementById('z2FcFirstHalf')?.value || '').trim();
+    const rawFc2 = (document.getElementById('z2FcSecondHalf')?.value || '').trim();
+    const fc1 = rawFc1 !== '' && Number.isFinite(parseInt(rawFc1, 10)) && parseInt(rawFc1, 10) > 0 ? parseInt(rawFc1, 10) : '';
+    const fc2 = rawFc2 !== '' && Number.isFinite(parseInt(rawFc2, 10)) && parseInt(rawFc2, 10) > 0 ? parseInt(rawFc2, 10) : '';
+    const driftObj = (fc1 !== '' && fc2 !== '' && typeof computeCardiacDrift === 'function')
+      ? computeCardiacDrift(fc1, fc2)
+      : { available: false, driftPct: null };
     const notes = (document.getElementById('z2Notes')?.value || '').trim();
 
     if (!Number.isFinite(dist) || dist <= 0 || !Number.isFinite(speed) || speed <= 0 || !Number.isFinite(fcMedia) || fcMedia <= 0) {
@@ -699,7 +1045,53 @@ function buildPayloadForTarget(target) {
     }
     const metrics = computeZone2Metrics(dist, speed);
 
-    // 7 colunas reais da aba Treinos!R:X: [Data, Distancia, Tempo min, Pace Medio, FC Media, FC Maxima, Observacoes]
+    if (useV3) {
+      const spec = SCHEMA_PL40.tables.zona2;
+      const rowId = generateUUIDv4();
+      const sessionId = generateUUIDv4();
+      const z2Row = [
+        rowId,
+        dateBR,
+        sessionId,
+        dist,
+        metrics.timeMin,
+        speed,
+        fcMedia,
+        fc1,
+        fc2,
+        driftObj.available ? driftObj.driftPct : '',
+        fcMax,
+        '',
+        'manual',
+        notes
+      ];
+      const sessDur = meta.durationMin !== null ? meta.durationMin : (metrics.timeMin > 0 ? Math.round(metrics.timeMin) : '');
+      const sessLoad = (sessDur !== '' && meta.srpe !== null) ? Math.round(Number(sessDur) * meta.srpe) : '';
+      const sessRow = [
+        sessionId,
+        dateBR,
+        'z2',
+        sessDur,
+        meta.srpe !== null ? meta.srpe : '',
+        sessLoad,
+        meta.notes || notes
+      ];
+      const tsv = z2Row.map(v => String(v).replace('.', ',')).join('\t');
+      return {
+        target: 'zona2',
+        schemaVersion: SCHEMA_PL40.version,
+        requestId: buildRequestId(),
+        primaryRowId: rowId,
+        sessionId,
+        sheet: spec.sheet,
+        startCol: spec.startCol,
+        count: 1,
+        rows: { zona2: [z2Row], sessoes: [sessRow] },
+        tsv
+      };
+    }
+
+    const v2Spec = SCHEMA_PL40.legacyV2.tables.zona2;
     const row = [
       dateBR,
       dist,
@@ -712,10 +1104,10 @@ function buildPayloadForTarget(target) {
     const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
     return {
       target: 'zona2',
-      schemaVersion: SCHEMA_PL40.version,
-      requestId: buildRequestId('zona2', spec.sheet, spec.startCol, [row]),
-      sheet: spec.sheet,
-      startCol: spec.startCol,
+      schemaVersion: SCHEMA_PL40.legacyV2.version,
+      requestId: buildRequestId(),
+      sheet: v2Spec.sheet,
+      startCol: v2Spec.startCol,
       count: 1,
       rows: [row],
       tsv
@@ -723,7 +1115,6 @@ function buildPayloadForTarget(target) {
   }
 
   if (target === 'impedancia') {
-    const spec = SCHEMA_PL40.tables.impedancia;
     const dateISO = document.getElementById('bioDate')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
     const w = parseFloat(document.getElementById('bioWeight')?.value);
@@ -738,6 +1129,35 @@ function buildPayloadForTarget(target) {
       return { error: 'Preencha ao menos o Peso (kg) antes de registrar a impedância.' };
     }
 
+    if (useV3) {
+      const spec = SCHEMA_PL40.tables.impedancia;
+      const rowId = generateUUIDv4();
+      const bioRow = [
+        rowId,
+        dateBR,
+        w,
+        Number.isFinite(bmi) ? bmi : '',
+        Number.isFinite(fat) ? fat : '',
+        Number.isFinite(mus) ? mus : '',
+        Number.isFinite(rm) ? rm : '',
+        Number.isFinite(age) ? age : '',
+        Number.isFinite(visc) ? visc : ''
+      ];
+      const tsv = bioRow.map(v => String(v).replace('.', ',')).join('\t');
+      return {
+        target: 'impedancia',
+        schemaVersion: SCHEMA_PL40.version,
+        requestId: buildRequestId(),
+        primaryRowId: rowId,
+        sheet: spec.sheet,
+        startCol: spec.startCol,
+        count: 1,
+        rows: { impedancia: [bioRow] },
+        tsv
+      };
+    }
+
+    const v2Spec = SCHEMA_PL40.legacyV2.tables.impedancia;
     const row = [
       dateBR,
       w,
@@ -751,10 +1171,10 @@ function buildPayloadForTarget(target) {
     const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
     return {
       target: 'impedancia',
-      schemaVersion: SCHEMA_PL40.version,
-      requestId: buildRequestId('impedancia', spec.sheet, spec.startCol, [row]),
-      sheet: spec.sheet,
-      startCol: spec.startCol,
+      schemaVersion: SCHEMA_PL40.legacyV2.version,
+      requestId: buildRequestId(),
+      sheet: v2Spec.sheet,
+      startCol: v2Spec.startCol,
       count: 1,
       rows: [row],
       tsv

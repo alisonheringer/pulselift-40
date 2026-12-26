@@ -198,6 +198,103 @@ function renderDashboardBentoCockpit(hipCurr) {
   }
 }
 
+function renderDashboardVolumeAndSrpe() {
+  const volEl = document.getElementById('dashWeeklyMuscleVolume');
+  const srpeEl = document.getElementById('dashSessionRpeLoad');
+  if (!volEl && !srpeEl) return;
+  const anchorDate = getReferenceAnchorDate();
+
+  if (volEl && typeof computeWeeklyMuscleVolume === 'function') {
+    const vol = computeWeeklyMuscleVolume(
+      dashboardData.hypertrophySessions || [],
+      anchorDate,
+      appState.machineAxisOverrides || {}
+    );
+    const activeGroups = vol.groups
+      .filter(g => g.totalSets > 0)
+      .sort((a, b) => b.hardSets - a.hardSets);
+
+    const rowsHtml = activeGroups.length > 0
+      ? activeGroups.slice(0, 6).map(g => {
+          const pct = Math.min(100, Math.round((g.hardSets / 20) * 100));
+          const barColor = g.status === 'optimal'
+            ? 'bg-iosEmerald'
+            : (g.status === 'high' ? 'bg-ringMoveFill' : 'bg-iosAmber');
+          const txtColor = g.status === 'optimal'
+            ? 'text-iosEmerald'
+            : (g.status === 'high' ? 'text-ringMoveText' : 'text-iosAmber');
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="text-zinc-200 truncate">${escapeHtml(g.label)}</span>
+                <span class="${txtColor} font-bold tabular-nums">${g.hardSets} / 10–20</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('')
+      : '<p class="text-xs text-zinc-400">Sem séries registradas nos últimos 7 dias.</p>';
+
+    volEl.innerHTML = `
+      <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5 h-full">
+        <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ringMoveText flex items-center gap-1">
+              <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i> Volume Semanal (7d)
+            </span>
+            <p class="text-[11px] text-zinc-400">Séries duras (RIR ≤ 3) • Faixa-alvo 10–20/sem</p>
+          </div>
+          <span class="text-xs font-mono font-extrabold text-white bg-white/5 px-2 py-1 rounded-lg border border-white/10 tabular-nums">${vol.totalHardSets} sér.</span>
+        </div>
+        <div class="space-y-2">${rowsHtml}</div>
+      </div>
+    `;
+  }
+
+  if (srpeEl && typeof computeSessionRpeLoad === 'function') {
+    const load = computeSessionRpeLoad(dashboardData.sessions || [], anchorDate);
+    const deltaTxt = load.deltaPctVs4w !== null
+      ? `${load.deltaPctVs4w >= 0 ? '+' : ''}${load.deltaPctVs4w.toFixed(1).replace('.', ',')}% vs. 4 sem.`
+      : 'Aguardando 4 sem.';
+    const monoTxt = load.monotony !== null ? load.monotony.toFixed(2).replace('.', ',') : '—';
+    const strainTxt = load.strain !== null ? `${load.strain.toLocaleString('pt-BR')} UA` : '—';
+
+    srpeEl.innerHTML = `
+      <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5 h-full">
+        <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-ringStand flex items-center gap-1">
+              <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Carga sRPE &amp; Monotonia
+            </span>
+            <p class="text-[11px] text-zinc-400">Telemetria descritiva de carga (sRPE × min) e variação diária (Foster).</p>
+          </div>
+          <span class="text-[11px] font-mono font-bold text-zinc-300 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">${escapeHtml(deltaTxt)}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+            <span class="text-[11px] uppercase text-zinc-400 block">Semana Atual</span>
+            <strong class="text-base font-mono font-extrabold text-white tabular-nums">${load.hasData ? `${load.weekLoad.toLocaleString('pt-BR')} UA` : '—'}</strong>
+          </div>
+          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+            <span class="text-[11px] uppercase text-zinc-400 block">Média 4 Sem.</span>
+            <strong class="text-base font-mono font-extrabold text-ringStand tabular-nums">${load.hasData ? `${load.fourWeekAvg.toLocaleString('pt-BR')} UA` : '—'}</strong>
+          </div>
+          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+            <span class="text-[11px] uppercase text-zinc-400 block">Monotonia</span>
+            <strong class="text-sm font-mono font-bold text-white tabular-nums">${monoTxt}</strong>
+          </div>
+          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+            <span class="text-[11px] uppercase text-zinc-400 block">Strain (7d)</span>
+            <strong class="text-sm font-mono font-bold text-zinc-200 tabular-nums">${strainTxt}</strong>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+}
+
 function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, setTxt) {
   const allMachines = collectDashboardMachines(dashboardData.hypertrophySessions || []);
   let selectedMachine = String(appState.dashboardSelectedMachine || '').trim();
@@ -1000,6 +1097,7 @@ function renderDashboard() {
   const bioPrev = filterByDateWindow(dashboardData.bioHistory, 'date', prevStart, prevEnd);
 
   renderDashboardBentoCockpit(hipCurr);
+  renderDashboardVolumeAndSrpe();
   renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, setTxt);
   renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt);
   renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt);

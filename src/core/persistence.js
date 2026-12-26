@@ -43,6 +43,7 @@ let appState = {
   sets: [],
   sheetsWebhookUrl: DEFAULT_WEBHOOK_URL,
   sheetsApiToken: '',
+  remoteSchemaVersion: SCHEMA_PL40.version,
   userProfile: { ...DEFAULT_USER_PROFILE },
   machineAxisOverrides: {},
   bioDirty: false,
@@ -53,9 +54,11 @@ let appState = {
 
 let dashboardData = {
   hypertrophySessions: [],
+  sessions: [],
   hiitSessions: [],
   z2Sessions: [],
-  bioHistory: []
+  bioHistory: [],
+  readinessHistory: []
 };
 
 
@@ -63,6 +66,7 @@ function saveCloudHistoryCache() {
   try {
     const payload = {
       updatedAt: Date.now(),
+      remoteSchemaVersion: appState.remoteSchemaVersion || SCHEMA_PL40.version,
       lastDateShort: LAST_WORKOUT_DATE_SHORT,
       lastDateFull: LAST_WORKOUT_DATE_FULL,
       lastSets: LAST_WORKOUT_SETS,
@@ -78,11 +82,16 @@ function loadCloudHistoryCache() {
     const raw = safeGetStorage(CLOUD_HISTORY_CACHE_KEY);
     if (!raw) return false;
     const parsed = JSON.parse(raw);
+    if (parsed && parsed.remoteSchemaVersion) {
+      appState.remoteSchemaVersion = String(parsed.remoteSchemaVersion).trim();
+    }
     if (parsed && parsed.dashboardData) {
       dashboardData.hypertrophySessions = mergeByKey([], parsed.dashboardData.hypertrophySessions, 'dateISO');
+      dashboardData.sessions = mergeByKey([], parsed.dashboardData.sessions, 'dateISO');
       dashboardData.hiitSessions = mergeByKey([], parsed.dashboardData.hiitSessions, 'dateISO');
       dashboardData.z2Sessions = mergeByKey([], parsed.dashboardData.z2Sessions, 'dateISO');
       dashboardData.bioHistory = mergeByKey([], parsed.dashboardData.bioHistory, 'date');
+      dashboardData.readinessHistory = mergeByKey([], parsed.dashboardData.readinessHistory, 'dateISO');
     }
     if (dashboardData.hypertrophySessions.length > 0) {
       const latestSession = dashboardData.hypertrophySessions[dashboardData.hypertrophySessions.length - 1];

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { generateMapaMarkdown } from '../../scripts/generate-mapa.mjs';
+import { syncSchema } from '../../scripts/sync-schema.mjs';
 import {
   ROOT,
   walkFiles,
@@ -38,31 +39,43 @@ export function register(test) {
     }
   });
 
-  // 3. Governance: SCHEMA_PL40 synchronized and unified version 2.1.0 across repo
-  test('Governance: SCHEMA_PL40 synchronized and unified version 2.1.0 across package, schema, SW, UI', () => {
+  // 3. Governance: SCHEMA_PL40 synchronized (single source) and unified version 3.0.0 across repo
+  test('Governance: SCHEMA_PL40 auto-synced and unified version 3.0.0 across package, schema, SW, UI', () => {
     const pkg = JSON.parse(readSrc('package.json'));
-    assert.equal(pkg.version, '2.1.0');
+    assert.equal(pkg.version, '3.0.0');
     assert.ok(String(pkg.engines && pkg.engines.node || '').includes('24'), 'engines.node must require Node 24');
+
+    const schemaSyncCheck = syncSchema({ checkOnly: true });
+    assert.equal(schemaSyncCheck.inSync, true, 'SCHEMA_PL40 in Code.gs diverged from src/data/schema.js. Run: npm run schema:sync');
 
     const frontSchema = loadSchemaFromFile('src/data/schema.js');
     const gasSchema = loadSchemaFromFile('apps-script/Code.gs');
     assert.deepEqual(frontSchema, gasSchema);
-    assert.equal(frontSchema.version, '2.1.0');
+    assert.equal(frontSchema.version, '3.0.0');
     assert.equal(frontSchema.spreadsheetId, undefined, 'Public SCHEMA_PL40 must not leak spreadsheetId');
-    assert.equal(frontSchema.tables.hipertrofia.startCol, 2);
-    assert.equal(frontSchema.tables.hipertrofia.minDataRow, 10);
-    assert.equal(frontSchema.tables.hiit4x4.startCol, 10);
-    assert.equal(frontSchema.tables.hiit4x4.columns.length, 7);
-    assert.equal(frontSchema.tables.zona2.startCol, 18);
-    assert.equal(frontSchema.tables.zona2.columns.length, 7);
-    assert.equal(frontSchema.tables.impedancia.startCol, 1);
-    assert.equal(frontSchema.tables.impedancia.minDataRow, 2);
-    assert.equal(frontSchema.tables.impedancia.columns.length, 8);
+    assert.equal(frontSchema.tables.hipertrofia.sheet, 'Hipertrofia');
+    assert.equal(frontSchema.tables.hipertrofia.minDataRow, 2);
+    assert.equal(frontSchema.tables.hipertrofia.columns.length, 10);
+    assert.equal(frontSchema.tables.sessoes.sheet, 'Sessoes');
+    assert.equal(frontSchema.tables.sessoes.columns.length, 7);
+    assert.equal(frontSchema.tables.hiit4x4.sheet, 'HIIT');
+    assert.equal(frontSchema.tables.hiit4x4.columns.length, 15);
+    assert.equal(frontSchema.tables.zona2.sheet, 'Zona2');
+    assert.equal(frontSchema.tables.zona2.columns.length, 14);
+    assert.equal(frontSchema.tables.impedancia.sheet, 'Impedancia');
+    assert.equal(frontSchema.tables.impedancia.columns.length, 9);
+    assert.equal(frontSchema.tables.prontidao.sheet, 'Prontidao');
+    assert.equal(frontSchema.tables.prontidao.columns.length, 8);
+    assert.equal(frontSchema.legacyV2.tables.hipertrofia.startCol, 2);
+    assert.equal(frontSchema.legacyV2.tables.hipertrofia.minDataRow, 10);
+    assert.equal(frontSchema.legacyV2.tables.hiit4x4.startCol, 10);
+    assert.equal(frontSchema.legacyV2.tables.zona2.startCol, 18);
+    assert.equal(frontSchema.legacyV2.tables.impedancia.minDataRow, 2);
 
     const shellHtml = readSrc('src/ui/shell.html');
-    assert.ok(shellHtml.includes('v2.1.0'), 'UI shell must display unified version v2.1.0');
+    assert.ok(shellHtml.includes('v3.0.0'), 'UI shell must display unified version v3.0.0');
     const distSw = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
-    assert.ok(/pulselift40-shell-2\.1\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
+    assert.ok(/pulselift40-shell-3\.0\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
   });
 
   // 4. Governance: dist/index.html hygiene, CSP, no Code.gs embedded, no window.name, no gviz, no token= in URL

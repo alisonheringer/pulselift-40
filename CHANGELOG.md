@@ -1,5 +1,21 @@
 # Changelog — PulseLift 40
 
+## [3.0.0] — 2026-12-26 (Ondas 6, 7 e 8 — Ciência, Ergonomia e Schema v3)
+
+### Schema v3 e Backend (Onda 8)
+- **Fonte única `SCHEMA_PL40`:** `scripts/sync-schema.mjs` gera e sincroniza automaticamente o bloco `SCHEMA_PL40` em `apps-script/Code.gs` a partir de `src/data/schema.js` durante `npm run build`.
+- **Estrutura normalizada (6 abas):** `Hipertrofia`, `Sessoes`, `HIIT`, `Zona2`, `Impedancia` e `Prontidao`, com cabeçalho na linha 1 e coluna `id` (UUID) em todas as tabelas.
+- **Upsert por `id` e escrita em lote:** `doPost` suporta `{ rows: { tabela: [...] } }` sob `LockService`, atualizando linhas existentes pelo mesmo `id` sem duplicar e enviando força/cardio + `sessoes` em um único `POST`.
+- **Migração reversível (`migrateV3`):** ação autenticada com `dryRun: true` por padrão, backup semanal + cópia pré-migração, geração de UUIDs/`Sessao ID` por data e preservação integral das abas antigas como `Treinos_v2_legacy` e `Pagina1_v2_legacy`.
+- **Leitura dupla v2/v3:** cliente e Apps Script detectam `schemaVersion` (`2.1.0` vs `3.0.0`) para transição sem perda de dados.
+- **RIR, sRPE, Volume Semanal e Foster:** chips opcionais de RIR (`0–4`) por série, modal nativo de finalização com sRPE (`0–10`) e duração (min) em 1 toque, campos `FC 1ª/2ª metade` na Zona 2, volume semanal de séries duras por músculo (`10–20/sem`) e carga sRPE com média de 4 semanas e monotonia descritiva (Foster).
+
+### Ergonomia, Acessibilidade e CWV/INP (Onda 7)
+- Alvos de toque mínimos de `44×44 px`, `env(safe-area-inset-top/bottom)`, modais em `<dialog>` nativo (`showModal`/`Esc`/retorno de foco), contraste WCAG AA (`>= 4,5:1`), piso tipográfico `11 px`, toast `"Desfazer"` de 6 s em exclusões, ARIA semântico (`tablist`/`tab`/`aria-current`/`role="img"` em SVGs), memória de rolagem por aba, háptico `navigator.vibrate(15)` e gate E2E com CPU 4× e `INP < 200 ms`.
+
+### Motor Científico v3 (Onda 6)
+- `estimate1RM` único, progressão contínua por e1RM em placas de 5 kg, HIIT ligado ao perfil (sem `166` fixo), sem defaults fictícios em cardio/bio, score honesto com recência e confiança, `v@FC-alvo` e drift real na Zona 2, radar de 8 grupos musculares, estagnação (`>= 3` sessões e `>= 14` dias), EWMA temporal ($\tau = 7/28$ d) + Theil–Sen, HRR60 sem heurística ambígua, `MAPA.md` auto-gerado e `// @ts-check` em `src/core/`.
+
 ## [2.1.0] — 2026-12-26 (Onda 5 — Endurecimento de Segurança e Sync)
 
 ### Segurança

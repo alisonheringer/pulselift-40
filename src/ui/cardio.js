@@ -169,9 +169,13 @@ function updateZ2Analysis() {
   const rawDist = document.getElementById('z2Dist')?.value;
   const rawSpeed = document.getElementById('z2Speed')?.value;
   const rawFc = document.getElementById('z2Fc')?.value;
+  const rawFc1 = document.getElementById('z2FcFirstHalf')?.value;
+  const rawFc2 = document.getElementById('z2FcSecondHalf')?.value;
   const dist = rawDist !== undefined && String(rawDist).trim() !== '' ? parseFloat(rawDist) : NaN;
   const speed = rawSpeed !== undefined && String(rawSpeed).trim() !== '' ? parseFloat(rawSpeed) : NaN;
   const fcMedia = rawFc !== undefined && String(rawFc).trim() !== '' ? parseInt(rawFc, 10) : NaN;
+  const fcFirstHalf = rawFc1 !== undefined && String(rawFc1).trim() !== '' ? parseInt(rawFc1, 10) : null;
+  const fcSecondHalf = rawFc2 !== undefined && String(rawFc2).trim() !== '' ? parseInt(rawFc2, 10) : null;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
   const notesVal = document.getElementById('z2Notes')?.value || '';
   const detectedSurface = typeof detectZone2Surface === 'function' ? detectZone2Surface(notesVal) : (appState.z2Surface || 'esteira');
@@ -210,7 +214,7 @@ function updateZ2Analysis() {
   }
 
   if (typeof computeZone2Efficiency === 'function') {
-    const z2Eval = computeZone2Efficiency(speed, fcMedia, { notes: notesVal }, profile);
+    const z2Eval = computeZone2Efficiency(speed, fcMedia, { fcFirstHalf, fcSecondHalf, notes: notesVal }, profile);
     if (rangeTxtEl) rangeTxtEl.textContent = `${z2Eval.z2Min} a ${z2Eval.z2Max} bpm`;
     if (rangeBadgeEl) rangeBadgeEl.textContent = `${z2Eval.z2Min}–${z2Eval.z2Max}`;
     if (efBadgeEl) {

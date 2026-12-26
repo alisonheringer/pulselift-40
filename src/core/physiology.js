@@ -521,8 +521,8 @@ function computeZone2Efficiency(speedKmh, fcMedia, driftOrOpts, profileInput) {
   const opts = (driftOrOpts && typeof driftOrOpts === 'object') ? driftOrOpts : {};
   const fromNotes = opts.notes ? parseZone2HalfHrFromNotes(opts.notes) : { fcFirstHalf: null, fcSecondHalf: null };
   const driftObj = computeCardiacDrift(
-    opts.fcFirstHalf !== undefined ? opts.fcFirstHalf : fromNotes.fcFirstHalf,
-    opts.fcSecondHalf !== undefined ? opts.fcSecondHalf : fromNotes.fcSecondHalf
+    opts.fcFirstHalf != null ? opts.fcFirstHalf : fromNotes.fcFirstHalf,
+    opts.fcSecondHalf != null ? opts.fcSecondHalf : fromNotes.fcSecondHalf
   );
   const targetHr = Number.isFinite(Number(opts.targetHr)) && Number(opts.targetHr) > zones.restingHr ? Math.round(Number(opts.targetHr)) : zones.z2Target;
   const estimated = !zones.restingHrConfigured;
@@ -928,4 +928,211 @@ function formatZone2NotesWithSurface(notes, surface) {
   }
   if (!cleaned || /^corrida na rua$/i.test(cleaned)) return 'Zona 2 Karvonen limpa';
   return cleaned.replace(/\b(corrida na rua|na rua)\b/gi, 'Esteira 1%').trim();
+}
+
+/**
+ * 8.6 Weekly hard sets volume per muscle group (RIR <= 3, or all sets when RIR is empty).
+ * Target band: 10-20 hard sets/week per muscle group.
+ * @param {Array<any>} hypertrophySessions
+ * @param {string | Date | null} [anchorDateInput=null]
+ * @param {Record<string, string> | null} [axisOverrides=null]
+ */
+function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, axisOverrides = null) {
+  const sessions = Array.isArray(hypertrophySessions) ? hypertrophySessions : [];
+  const allDates = sessions
+    .map(s => String((s && (s.dateISO || s.date)) || '').trim())
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+
+  const resolveAnchorISO = () => {
+    if (anchorDateInput instanceof Date && !isNaN(anchorDateInput.getTime())) {
+      const y = anchorDateInput.getFullYear();
+      const m = String(anchorDateInput.getMonth() + 1).padStart(2, '0');
+      const d = String(anchorDateInput.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+    if (typeof anchorDateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(anchorDateInput.trim())) {
+      return anchorDateInput.trim();
+    }
+    if (allDates.length > 0) return allDates[allDates.length - 1];
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+
+  const anchorISO = resolveAnchorISO();
+  const anchorMs = new Date(`${anchorISO}T12:00:00`).getTime();
+  const startMs = anchorMs - 6 * 86400000;
+  const startDate = new Date(startMs);
+  const windowStartISO = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
+
+  const axisDefs = (typeof CATALOG_AXIS_OPTIONS !== 'undefined' && Array.isArray(CATALOG_AXIS_OPTIONS))
+    ? CATALOG_AXIS_OPTIONS
+    : [
+      { key: 'push_h', label: 'Emp. Horiz.', fullName: 'Empurrar Horizontal' },
+      { key: 'push_v', label: 'Emp. Vert.', fullName: 'Empurrar Vertical' },
+      { key: 'pull_v', label: 'Pux. Vert.', fullName: 'Puxar Vertical' },
+      { key: 'pull_h', label: 'Pux. Horiz.', fullName: 'Puxar Horizontal' },
+      { key: 'arms', label: 'Braços', fullName: 'Braços (Bíceps / Tríceps)' },
+      { key: 'quad', label: 'Joelho/Quad.', fullName: 'Dominância de Joelho / Quadríceps' },
+      { key: 'hip', label: 'Quadril/Post.', fullName: 'Dominância de Quadril / Posterior' },
+      { key: 'calves', label: 'Panturrilha', fullName: 'Panturrilha / Tornozelo' },
+      { key: 'core', label: 'Core', fullName: 'Core / Estabilização' }
+    ];
+
+  /** @type {Record<string, { key: string, label: string, fullName: string, hardSets: number, totalSets: number, status: string }>} */
+  const bucketMap = {};
+  axisDefs.forEach(a => {
+    bucketMap[a.key] = { key: a.key, label: a.label, fullName: a.fullName, hardSets: 0, totalSets: 0, status: 'empty' };
+  });
+
+  let sessionsCount = 0;
+  let totalHardSets = 0;
+  let totalSets = 0;
+
+  sessions.forEach(sess => {
+    const iso = String((sess && (sess.dateISO || sess.date)) || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    const ms = new Date(`${iso}T12:00:00`).getTime();
+    if (!Number.isFinite(ms) || ms < startMs || ms > anchorMs) return;
+    const setsList = Array.isArray(sess.sets) ? sess.sets : [];
+    if (setsList.length === 0) return;
+    sessionsCount += 1;
+
+    setsList.forEach(s => {
+      if (!s || !s.machine) return;
+      const axisKey = typeof classifyMachineAxis === 'function'
+        ? classifyMachineAxis(s.machine, axisOverrides)
+        : 'core';
+      const targetKey = bucketMap[axisKey] ? axisKey : 'core';
+      const hasRir = s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir));
+      const isHard = !hasRir || Number(s.rir) <= 3;
+
+      bucketMap[targetKey].totalSets += 1;
+      totalSets += 1;
+      if (isHard) {
+        bucketMap[targetKey].hardSets += 1;
+        totalHardSets += 1;
+      }
+    });
+  });
+
+  const groups = Object.values(bucketMap).map(g => {
+    let status = 'empty';
+    if (g.hardSets > 20) status = 'high';
+    else if (g.hardSets >= 10) status = 'optimal';
+    else if (g.hardSets > 0) status = 'low';
+    return { ...g, status };
+  });
+
+  return {
+    windowStartISO,
+    windowEndISO: anchorISO,
+    sessionsCount,
+    totalHardSets,
+    totalSets,
+    targetMin: 10,
+    targetMax: 20,
+    groups
+  };
+}
+
+/**
+ * 8.7 Session-RPE weekly workload, 4-week rolling mean, and Foster Monotony / Strain.
+ * Descriptive telemetry of load and day-to-day variation only.
+ * @param {Array<any>} sessions
+ * @param {string | Date | null} [anchorDateInput=null]
+ */
+function computeSessionRpeLoad(sessions, anchorDateInput = null) {
+  const list = Array.isArray(sessions) ? sessions : [];
+  const validItems = [];
+
+  list.forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const iso = String(item.dateISO || item.date || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    const dur = (item.durationMin !== null && item.durationMin !== undefined && item.durationMin !== '') ? Number(item.durationMin) : NaN;
+    const srpe = (item.srpe !== null && item.srpe !== undefined && item.srpe !== '') ? Number(item.srpe) : NaN;
+    const explicitLoad = (item.load !== null && item.load !== undefined && item.load !== '') ? Number(item.load) : NaN;
+    let load = NaN;
+    if (Number.isFinite(explicitLoad) && explicitLoad > 0) {
+      load = Math.round(explicitLoad);
+    } else if (Number.isFinite(dur) && dur > 0 && Number.isFinite(srpe) && srpe >= 0 && srpe <= 10) {
+      load = Math.round(dur * srpe);
+    }
+    if (Number.isFinite(load) && load >= 0 && (Number.isFinite(srpe) || Number.isFinite(explicitLoad))) {
+      validItems.push({ dateISO: iso, load, srpe: Number.isFinite(srpe) ? srpe : null, durationMin: Number.isFinite(dur) ? dur : null });
+    }
+  });
+
+  const sortedDates = validItems.map(v => v.dateISO).sort();
+  const resolveAnchorISO = () => {
+    if (anchorDateInput instanceof Date && !isNaN(anchorDateInput.getTime())) {
+      return `${anchorDateInput.getFullYear()}-${String(anchorDateInput.getMonth() + 1).padStart(2, '0')}-${String(anchorDateInput.getDate()).padStart(2, '0')}`;
+    }
+    if (typeof anchorDateInput === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(anchorDateInput.trim())) {
+      return anchorDateInput.trim();
+    }
+    if (sortedDates.length > 0) return sortedDates[sortedDates.length - 1];
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  };
+
+  const anchorISO = resolveAnchorISO();
+  const anchorMs = new Date(`${anchorISO}T12:00:00`).getTime();
+  const start28Ms = anchorMs - 27 * 86400000;
+  const start28Date = new Date(start28Ms);
+  const windowStartISO = `${start28Date.getFullYear()}-${String(start28Date.getMonth() + 1).padStart(2, '0')}-${String(start28Date.getDate()).padStart(2, '0')}`;
+
+  const dailyLoads = new Array(28).fill(0);
+  let sessionsInWeek = 0;
+  let sessionsIn28d = 0;
+
+  validItems.forEach(item => {
+    const ms = new Date(`${item.dateISO}T12:00:00`).getTime();
+    const offset = Math.round((ms - start28Ms) / 86400000);
+    if (offset >= 0 && offset < 28) {
+      dailyLoads[offset] += item.load;
+      sessionsIn28d += 1;
+      if (offset >= 21) sessionsInWeek += 1;
+    }
+  });
+
+  const weeklyTotals = [0, 1, 2, 3].map(w => {
+    const slice = dailyLoads.slice(w * 7, (w + 1) * 7);
+    return slice.reduce((a, b) => a + b, 0);
+  });
+
+  const currentWeekDaily = dailyLoads.slice(21, 28);
+  const weekLoad = weeklyTotals[3];
+  const fourWeekAvg = Math.round((weeklyTotals[0] + weeklyTotals[1] + weeklyTotals[2] + weeklyTotals[3]) / 4);
+  const deltaPctVs4w = fourWeekAvg > 0
+    ? Number((((weekLoad - fourWeekAvg) / fourWeekAvg) * 100).toFixed(1))
+    : null;
+
+  const dailyMean = Number((weekLoad / 7).toFixed(2));
+  const variance = currentWeekDaily.reduce((acc, v) => acc + Math.pow(v - (weekLoad / 7), 2), 0) / 7;
+  const dailyStdev = Number(Math.sqrt(variance).toFixed(2));
+  const monotony = (weekLoad > 0 && dailyStdev > 0)
+    ? Number(((weekLoad / 7) / Math.sqrt(variance)).toFixed(2))
+    : null;
+  const strain = (weekLoad > 0 && monotony !== null)
+    ? Math.round(weekLoad * monotony)
+    : null;
+
+  return {
+    hasData: sessionsIn28d > 0,
+    windowStartISO,
+    windowEndISO: anchorISO,
+    weekLoad,
+    fourWeekAvg,
+    deltaPctVs4w,
+    weeklyTotals,
+    dailyLoads: currentWeekDaily,
+    dailyMean,
+    dailyStdev,
+    monotony,
+    strain,
+    sessionsInWeek,
+    sessionsIn28d
+  };
 }

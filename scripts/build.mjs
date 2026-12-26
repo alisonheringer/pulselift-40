@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { compileUtilitiesCSS } from './css-compiler.mjs';
+import { syncSchema } from './sync-schema.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -102,8 +103,9 @@ const CSP_POLICY = [
 ].join('; ');
 
 function build() {
+  syncSchema();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-  const appVersion = String(pkg.version || '2.1.0').trim();
+  const appVersion = String(pkg.version || '3.0.0').trim();
   const shell = readChecked('src/ui/shell.html');
   const css = readChecked('src/styles/theme.css');
   const jsParts = JS_MODULES.map(readChecked);

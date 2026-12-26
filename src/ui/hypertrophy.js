@@ -195,6 +195,7 @@ function applySessionPresetData(presetKey, notify = true) {
       reps: parseInt(item.reps, 10) || 0,
       lastW: histRef.lastW,
       lastR: histRef.lastR,
+      rir: null,
       badge: item.badge || '',
       completed: false
     };
@@ -521,6 +522,17 @@ function renderBisets() {
           </button>`
         : '';
 
+      const activeRir = (s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir)))
+        ? Number(s.rir)
+        : null;
+      const rirChipsHTML = [0, 1, 2, 3, 4].map(val => {
+        const isSel = activeRir === val;
+        const cls = isSel
+          ? 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-extrabold text-xs bg-ringStand/20 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
+          : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-300 border border-white/10 hover:text-white active:scale-[0.97] transition-ui';
+        return `<button type="button" id="rirBtn-${s.index}-${val}" data-rir-chip="${val}" aria-pressed="${isSel ? 'true' : 'false'}" aria-label="RIR ${val} para ${safeMachineLabel}" onclick="toggleSetRir(${s.index}, ${val})" class="${cls}">${val}</button>`;
+      }).join('');
+
       rowsHTML += `
         <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-1.5 sm:p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} ${isPR ? 'pr-record-row' : ''} border space-y-1.5">
           
@@ -571,6 +583,13 @@ function renderBisets() {
             </div>
 
             ${checkBtnHTML}
+          </div>
+
+          <div class="flex items-center gap-1.5 pt-0.5" role="group" aria-label="RIR opcional para ${safeMachineLabel}">
+            <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 shrink-0 w-7">RIR</span>
+            <div class="flex items-center gap-1 flex-1 min-w-0">
+              ${rirChipsHTML}
+            </div>
           </div>
 
         </div>
@@ -690,6 +709,29 @@ function setExactReps(idx, val) {
   const inputEl = document.getElementById(`repsInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
     inputEl.value = parsed;
+  }
+  refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
+  updateSummaryMetrics();
+  syncState();
+}
+
+function toggleSetRir(idx, rirVal) {
+  if (!appState.sets[idx]) return;
+  const clean = Math.max(0, Math.min(4, parseInt(rirVal, 10)));
+  if (isNaN(clean)) return;
+  const wasPR = isSetHistoricalPR(appState.sets[idx]);
+  const current = (appState.sets[idx].rir !== null && appState.sets[idx].rir !== undefined && appState.sets[idx].rir !== '')
+    ? Number(appState.sets[idx].rir)
+    : null;
+  appState.sets[idx].rir = (current === clean) ? null : clean;
+  for (let v = 0; v <= 4; v++) {
+    const btn = document.getElementById(`rirBtn-${idx}-${v}`);
+    if (!btn) continue;
+    const isSel = appState.sets[idx].rir === v;
+    btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    btn.className = isSel
+      ? 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-extrabold text-xs bg-ringStand/20 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
+      : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-300 border border-white/10 hover:text-white active:scale-[0.97] transition-ui';
   }
   refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();

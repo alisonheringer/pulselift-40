@@ -1,23 +1,25 @@
 # Governança de Engenharia — PulseLift 40
 
-Este documento define as travas técnicas e o modelo de execução específicos do repositório **PulseLift 40 • Motor Evolutivo**. Regras gerais de postura e segurança ficam na configuração global do usuário.
+Este documento define as travas técnicas e o modelo de execução específicos do repositório **PulseLift 40 • Motor Evolutivo (v3.0.0)**. Regras gerais de postura e segurança ficam na configuração global do usuário.
 
-## 1. Travas Técnicas do Repositório (Validadas por `npm run verify`)
+## 1. Travas Técnicas do Repositório (Validadas por `npm run verify:quiet`)
 
 1. **Teto de 1.300 linhas por arquivo em `src/`:** nenhum módulo em `src/` pode ultrapassar 1.300 linhas.
-2. **Contrato `SCHEMA_PL40` sincronizado:** `src/data/schema.js` e `apps-script/Code.gs` devem manter o objeto `SCHEMA_PL40` estritamente idêntico (validado por teste automatizado).
-3. **`scripts/test.mjs` em ASCII puro:** zero caracteres fora de `0x00..0x7F` no runner de testes para evitar problemas de encoding no Windows/CI.
-4. **Artefato gerado nunca editado à mão:** `dist/index.html` é gerado exclusivamente por `node scripts/build.mjs` a partir de `src/`.
-5. **Escopo `clasp` estrito:** `.claspignore` permite apenas `apps-script/Code.gs` e `apps-script/appsscript.json`.
-6. **Deploy do Apps Script via CI:** o push para o Apps Script ocorre exclusivamente via GitHub Actions após `git push` aprovado na branch `main`.
-7. **Hospedagem pública segura (GitHub Pages):** como o build de `dist/` é publicado no GitHub Pages, o front-end não deve expor segredos nem tokens de gravação no código-fonte.
+2. **Fonte única `SCHEMA_PL40` (Schema v3.0.0):** `src/data/schema.js` é a fonte única de verdade; `scripts/sync-schema.mjs` sincroniza automaticamente o bloco `// <SCHEMA_PL40:BEGIN> ... END` em `apps-script/Code.gs` durante `npm run build` (validado em teste automatizado).
+3. **Testes em ASCII puro (`<= 800` linhas/arquivo):** `scripts/test.mjs` e todos os arquivos em `tests/unit/*.mjs` devem conter apenas ASCII (`0x00..0x7F`) e no máximo 800 linhas cada.
+4. **Artefato gerado nunca editado à mão:** `dist/index.html` e `dist/sw.js` são gerados exclusivamente por `npm run build` a partir de `src/`.
+5. **Tipagem estática em `src/core/`:** todos os arquivos em `src/core/*.js` devem iniciar com `// @ts-check` (`tsconfig.json` com `checkJs: true` e `noEmit: true`).
+6. **Mapa sincronizado:** `docs/MAPA.md` é gerado por `npm run mapa` (`scripts/generate-mapa.mjs`) e validado no teste de governança.
+7. **Escopo `clasp` estrito e CI/CD seguro:** `.claspignore` permite apenas `apps-script/Code.gs` e `apps-script/appsscript.json`; deploy do Apps Script ocorre exclusivamente via `.github/workflows/ci-deploy.yml` (actions pinadas por SHA) após `git push` aprovado na `main`, com rollback via `.github/workflows/rollback.yml`.
+8. **Hospedagem pública segura (GitHub Pages):** nunca expor segredos/tokens no front-end; `Code.gs` não é embutido no `dist/index.html`.
+9. **Migração de dados reais protegida:** a migração `migrateV3` no Apps Script usa `dryRun: true` por padrão, gera backup + cópia pré-migração, preserva as abas legadas (`_v2_legacy`) e só pode ser executada com `dryRun: false` após aprovação explícita do usuário.
 
 ## 2. Modelo de Execução (Agente Único Principal)
 
-- **Desenvolvimento padrão:** **Agente Único Principal** operando sobre os módulos em `src/`, `apps-script/`, `scripts/` e `tests/`. Evita conflitos em estado compartilhado (`appState`, `dashboardData`, `src/charts/dashboard.js`) e mantém todas as restrições do produto na mesma janela de contexto.
-- **Revisão independente e pesquisas amplas sob demanda:** subagente **somente leitura** (`research` com `Model: "flash"`) acionado para buscas multi-arquivo ou QA/auditoria antes de releases maiores — nunca escrevendo em paralelo no mesmo workspace.
-- **Economia de tokens:** usar [docs/MAPA.md](MAPA.md) + `npm run index:find -- <termo>` para leitura cirúrgica (`StartLine..EndLine`), validar com `npm run verify:quiet` e respeitar `.antigravityignore` (`dist/` e `docs/archive/` fora da janela).
-- **Organização por domínio (mantida para clareza e testes):**
+- **Desenvolvimento padrão:** **Agente Único Principal** operando sobre `src/`, `apps-script/`, `scripts/` e `tests/`.
+- **Revisão independente e pesquisas amplas sob demanda:** subagente somente leitura (`research` com `Model: "flash"`) — nunca escrevendo em paralelo no mesmo workspace.
+- **Economia de tokens:** usar [docs/MAPA.md](MAPA.md) + `npm run index:find -- <termo>` para leitura cirúrgica (`StartLine..EndLine`), validar com `npm run verify:quiet` e `npm run verify:quiet -- --e2e`, e respeitar `.antigravityignore` (`dist/` e `docs/archive/` fora da janela).
+- **Organização por domínio:**
   - Front-End & UX: `src/styles/`, `src/ui/`, `src/charts/`, `src/pwa/`
-  - Dados & Contratos: `src/data/`, `src/core/`, `apps-script/`
-  - Qualidade & E2E: `scripts/test.mjs`, `tests/`
+  - Dados & Contratos: `src/data/`, `src/core/`, `apps-script/`, `scripts/sync-schema.mjs`
+  - Qualidade & E2E: `scripts/test.mjs`, `tests/unit/*.mjs`, `tests/e2e-browser.mjs`

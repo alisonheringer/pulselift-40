@@ -74,7 +74,8 @@ export function register(test) {
     assert.equal(z2m.paceStr, '5:46 min/km');
     assert.equal(z2m.timeLabel, '28m 51s');
 
-    vm.runInNewContext(`appState.sets = [
+    vm.runInNewContext(`appState.remoteSchemaVersion = '2.1.0';
+      appState.sets = [
       { biset: 1, machine: 'Arm curl', weight: 30, reps: 10, completed: true },
       { biset: 2, machine: 'Leg press', weight: 80, reps: 12, completed: false }
     ];`, sandbox);

@@ -428,11 +428,15 @@ async function run() {
       document.getElementById('z2Fc').value = '138';
       setZone2Surface('rua', false);
       results.z2RuaTagged = Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
-      results.z2PayloadCols = buildPayloadForTarget('z2').rows[0].length;
+      document.getElementById('z2FcFirstHalf').value = '136';
+      document.getElementById('z2FcSecondHalf').value = '141';
+      results.z2V3PayloadCols = buildPayloadForTarget('z2', { schemaVersion: '3.0.0' }).rows.zona2[0].length;
+      results.z2PayloadCols = buildPayloadForTarget('z2', { schemaVersion: '2.1.0' }).rows[0].length;
       setZone2Surface('esteira', false);
       results.z2EsteiraRestored = !Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
       updateZ2Analysis();
       results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('km/h'));
+      results.z2DriftShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('3,7%'));
       results.z2Overflow = document.documentElement.scrollWidth <= window.innerWidth;
 
       // Tab 3: Impedancia (populate real reading -> EWMA, FFMI, M/F)
@@ -616,8 +620,10 @@ async function run() {
     assert.equal(flowCheck.hiitVo2Shown, true, '4x4 card must render operational VO2 badge');
     assert.equal(flowCheck.z2RuaTagged, true, 'Zona 2 Rua pill must tag [Rua] in notes');
     assert.equal(flowCheck.z2EsteiraRestored, true, 'Zona 2 Esteira pill must clear [Rua] tag');
-    assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 must export 7 columns in live browser');
+    assert.equal(flowCheck.z2V3PayloadCols, 14, 'Zona 2 v3 payload must export 14 columns');
+    assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 v2 legacy payload must export 7 columns');
     assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display v@FC-alvo in km/h');
+    assert.equal(flowCheck.z2DriftShown, true, 'Zona 2 decision card must display live real Drift % from half-HR inputs');
     assert.equal(flowCheck.z2Overflow, true, 'Zero overflow on Cardio/Zona 2');
     assert.ok(flowCheck.bioMuscleKg && flowCheck.bioMuscleKg.includes('kg'), 'Bio muscle kg rendered');
     assert.equal(flowCheck.bioFfmiShown, true, 'Bio summary strip must display FFMI');
@@ -801,6 +807,75 @@ async function run() {
     assert.equal(dlgAfterEsc.isOpen, false, '7.4 Pressing real Escape must close native <dialog>');
     assert.equal(dlgAfterEsc.activeId, 'sheetsStatusBtn', `7.4 Focus must return to trigger button on dialog close, got ${dlgAfterEsc.activeId}`);
     console.log('[PASS] E2E Onda 7 (7.1 44x44px all tabs, 7.2 6s Desfazer, 7.4 native <dialog> focus+Esc+return, 7.6 ARIA/SVG, 7.7 scroll memory)');
+
+    // 3C. Onda 8 E2E checks: RIR chips (0-4 empty default), sRPE finish modal (44px targets), Dual-Read v2/v3 fixtures, Weekly Volume & Foster sRPE cards
+    const wave8Audit = await cdp.evalJS(`(() => {
+      switchTab('hipertrofia', false);
+      const rir0Before = appState.sets[0]?.rir;
+      const rirBtn2 = document.getElementById('rirBtn-0-2');
+      const rirRect = rirBtn2 ? rirBtn2.getBoundingClientRect() : { width: 0, height: 0 };
+      if (rirBtn2) rirBtn2.click();
+      const rirAfterSelect = appState.sets[0]?.rir;
+      const rirPressedTrue = rirBtn2?.getAttribute('aria-pressed') === 'true';
+      if (rirBtn2) rirBtn2.click();
+      const rirAfterToggleOff = appState.sets[0]?.rir;
+
+      // Mark first set complete and open Session Finish Modal (sRPE 0-10 + duration)
+      appState.sets[0].completed = true;
+      appState.sets[1].completed = true;
+      openSessionFinishModal('hipertrofia');
+      const finDlg = document.getElementById('sessionFinishModal');
+      const finOpen = Boolean(finDlg && finDlg.open);
+      const srpe7 = document.getElementById('finishSrpeBtn-7');
+      const srpeRect = srpe7 ? srpe7.getBoundingClientRect() : { width: 0, height: 0 };
+      if (srpe7) srpe7.click();
+      const durInp = document.getElementById('finishDurationInput');
+      if (durInp) { durInp.value = '45'; updateFinishModalLoadPreview(); }
+      const loadPreview = document.getElementById('finishSrpeLoadPreview')?.textContent || '';
+      closeSessionFinishModal();
+
+      // Dual-read v2 then v3 fixtures
+      const v2Res = applyCloudSyncPayload({
+        schemaVersion: '2.1.0',
+        allHypertrophy: [{ dateISO: '2026-12-20', date: '20/12/2026', sets: [{ machine: 'Leg press', weight: 80, reps: 10 }] }],
+        allHiit: [{ dateISO: '2026-12-20', speedTiro: 11.5, fcFinal: 164, hrr60: 134 }],
+        allZ2: [{ dateISO: '2026-12-20', dist: 5, speed: 10.2, fc: 138 }],
+        allBio: [{ date: '2026-12-20', weight: 76.5 }]
+      });
+      const v3Res = applyCloudSyncPayload({
+        schemaVersion: '3.0.0',
+        allHypertrophy: [{ dateISO: '2026-12-26', date: '26/12/2026', sets: [{ id: 'e2e-1', machine: 'Leg press', weight: 85, reps: 10, rir: 2 }] }],
+        allSessions: [{ id: 'e2e-s1', dateISO: '2026-12-26', type: 'forca', durationMin: 45, srpe: 7, load: 315 }],
+        allHiit: [{ id: 'e2e-h1', dateISO: '2026-12-25', speedTiro: 12.0, fcFinal: 165, hrr60: 134 }],
+        allZ2: [{ id: 'e2e-z1', dateISO: '2026-12-24', dist: 5, speed: 10.5, fc: 139, fcFirstHalf: 136, fcSecondHalf: 141, driftPct: 3.7 }],
+        allBio: [{ id: 'e2e-b1', date: '2026-12-26', weight: 76.2 }]
+      });
+      switchTab('dashboard', false);
+      renderDashboard();
+      const volText = document.getElementById('dashWeeklyMuscleVolume')?.textContent || '';
+      const srpeText = document.getElementById('dashSessionRpeLoad')?.textContent || '';
+      const overflowDashV3 = document.documentElement.scrollWidth <= window.innerWidth;
+
+      return {
+        rirDefaultEmpty: rir0Before === null || rir0Before === undefined,
+        rirChip44: rirRect.width >= 43.9 && rirRect.height >= 43.9,
+        rirToggleCycle: rirAfterSelect === 2 && rirPressedTrue && rirAfterToggleOff === null,
+        finishModalWorks: finOpen && srpeRect.width >= 43.9 && srpeRect.height >= 43.9 && loadPreview.includes('315'),
+        dualReadOk: v2Res.isV3 === false && v3Res.isV3 === true,
+        dashVolumeCardOk: volText.includes('Volume Semanal') && volText.includes('10–20'),
+        dashSrpeCardOk: srpeText.includes('Carga sRPE') && srpeText.includes('315 UA'),
+        overflowDashV3
+      };
+    })()`);
+    assert.equal(wave8Audit.rirDefaultEmpty, true, '8.5 RIR must default to empty');
+    assert.equal(wave8Audit.rirChip44, true, '8.5 RIR chips must be >= 44x44px');
+    assert.equal(wave8Audit.rirToggleCycle, true, '8.5 RIR chips must toggle on and off cleanly');
+    assert.equal(wave8Audit.finishModalWorks, true, '8.5 Session Finish modal must open with >=44px sRPE chips and live load preview');
+    assert.equal(wave8Audit.dualReadOk, true, '8.4 Client must parse both v2 and v3 sync fixtures');
+    assert.equal(wave8Audit.dashVolumeCardOk, true, '8.6 Dashboard must render Weekly Muscle Volume card');
+    assert.equal(wave8Audit.dashSrpeCardOk, true, '8.7 Dashboard must render Foster sRPE Load card');
+    assert.equal(wave8Audit.overflowDashV3, true, '8.x Dashboard must have zero horizontal overflow on 390px');
+    console.log('[PASS] E2E Onda 8 (8.4 dual-read v2/v3, 8.5 RIR chips + sRPE modal >=44px, 8.6 volume, 8.7 Foster sRPE)');
 
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {

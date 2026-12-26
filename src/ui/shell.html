@@ -10,7 +10,7 @@
   <meta name="apple-mobile-web-app-title" content="PulseLift 40" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#000000" />
-  <meta name="description" content="PulseLift 40 — Motor Evolutivo v2.1.0 offline-first para hipertrofia, 4x4 Norueguês, Zona 2 e bioimpedância." />
+  <meta name="description" content="PulseLift 40 — Motor Evolutivo v3.0.0 offline-first para hipertrofia, 4x4 Norueguês, Zona 2 e bioimpedância." />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
@@ -248,7 +248,7 @@
 
       <!-- Footer Button: Finalizar Treino -->
       <div class="pt-1">
-        <button type="button" id="btnFinishHipertrofia" onclick="submitToSheets('hipertrofia')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringMoveFill to-pink-700 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg shadow-ringMove/25 transition-ui">
+        <button type="button" id="btnFinishHipertrofia" onclick="openSessionFinishModal('hipertrofia')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringMoveFill to-pink-700 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg shadow-ringMove/25 transition-ui">
           <i data-lucide="send" class="w-4 h-4"></i>
           <span>Finalizar Treino</span>
         </button>
@@ -377,7 +377,7 @@
             </div>
           </div>
 
-          <button type="button" id="btnFinish4x4" onclick="submitToSheets('4x4')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringExercise to-emerald-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringExercise/20 transition-ui">
+          <button type="button" id="btnFinish4x4" onclick="openSessionFinishModal('4x4')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringExercise to-emerald-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringExercise/20 transition-ui">
             <i data-lucide="send" class="w-4 h-4"></i>
             <span>Finalizar Treino</span>
           </button>
@@ -449,7 +449,24 @@
 
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5 sm:col-span-2 lg:col-span-1">
               <label for="z2Notes" class="text-[11px] text-zinc-300 font-medium block">Eficiência / Deriva</label>
-              <input type="text" id="z2Notes" enterkeyhint="done" value="" placeholder="Ex.: Zona 2 limpa [D:136/141]" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2.5 rounded-lg border border-white/10" />
+              <input type="text" id="z2Notes" enterkeyhint="done" value="" placeholder="Ex.: Zona 2 limpa" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2.5 rounded-lg border border-white/10" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1">
+              <div class="flex justify-between items-center">
+                <label for="z2FcFirstHalf" class="text-[11px] text-zinc-300 font-medium">FC 1ª metade</label>
+                <span class="text-[11px] font-mono text-zinc-400">Opcional</span>
+              </div>
+              <input type="number" inputmode="numeric" id="z2FcFirstHalf" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
+            </div>
+            <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1">
+              <div class="flex justify-between items-center">
+                <label for="z2FcSecondHalf" class="text-[11px] text-zinc-300 font-medium">FC 2ª metade</label>
+                <span class="text-[11px] font-mono text-zinc-400">Drift %</span>
+              </div>
+              <input type="number" inputmode="numeric" id="z2FcSecondHalf" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
             </div>
           </div>
 
@@ -463,7 +480,7 @@
             </p>
           </div>
 
-          <button type="button" id="btnFinishZ2" onclick="submitToSheets('z2')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringStand to-cyan-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringStand/20 transition-ui">
+          <button type="button" id="btnFinishZ2" onclick="openSessionFinishModal('z2')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringStand to-cyan-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringStand/20 transition-ui">
             <i data-lucide="send" class="w-4 h-4"></i>
             <span>Finalizar Treino</span>
           </button>
@@ -670,6 +687,12 @@
         <div id="dashBentoRadar" class="md:col-span-4"></div>
       </div>
 
+      <!-- VOLUME SEMANAL POR MÚSCULO (10-20 SÉRIES DURAS) + CARGA sRPE & MONOTONIA (FOSTER) -->
+      <div id="dashVolumeSrpeSection" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div id="dashWeeklyMuscleVolume"></div>
+        <div id="dashSessionRpeLoad"></div>
+      </div>
+
       <!-- CARTÃO 1: HIPERTROFIA + INSPECTOR DRILL-DOWN POR MÁQUINA -->
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
@@ -866,7 +889,7 @@
         <div class="flex items-center gap-2">
           <i data-lucide="sheet" class="w-4 h-4 text-iosEmerald"></i>
           <h2 id="sheetsConfigModalTitle" class="text-sm font-bold text-white">Conexão Direta • Google Sheets</h2>
-          <span id="appVersionBadge" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 border border-white/10">v2.1.0</span>
+          <span id="appVersionBadge" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 border border-white/10">v3.0.0</span>
         </div>
         <button type="button" onclick="closeSheetsConfigModal()" aria-label="Fechar modal de conexão" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center shrink-0">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1002,6 +1025,60 @@
     </div>
   </dialog>
 
+  <!-- NATIVE DIALOG: FINALIZAR SESSÃO (sRPE 0-10 + DURAÇÃO EM 1 TOQUE) -->
+  <dialog id="sessionFinishModal" closedby="any" aria-labelledby="finishModalTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div class="min-w-0">
+          <h2 id="finishModalTitle" class="text-sm font-bold text-white truncate">Finalizar Sessão</h2>
+          <p id="finishModalSummary" class="text-[11px] text-zinc-400">Pronto para envio ao Google Sheets.</p>
+        </div>
+        <button type="button" onclick="closeSessionFinishModal()" aria-label="Fechar janela de finalização" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="finishModalPartialNotice" class="hidden p-2 rounded-xl bg-iosAmber/15 border border-iosAmber/40 text-xs font-semibold text-iosAmber"></div>
+
+      <div class="space-y-1.5">
+        <label for="finishDurationInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Duração da Sessão (min • opcional)</label>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="stepFinishDuration(-5)" aria-label="Diminuir duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">-5</button>
+          <input type="number" inputmode="numeric" id="finishDurationInput" min="1" max="360" step="1" value="" placeholder="45" oninput="updateFinishModalLoadPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white focus:outline-none" />
+          <button type="button" onclick="stepFinishDuration(5)" aria-label="Aumentar duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">+5</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">sRPE da Sessão (0–10 • opcional)</span>
+        <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE da sessão de 0 a 10">
+          <button type="button" id="finishSrpeBtn-0" aria-pressed="false" onclick="selectSessionFinishSrpe(0)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
+          <button type="button" id="finishSrpeBtn-1" aria-pressed="false" onclick="selectSessionFinishSrpe(1)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
+          <button type="button" id="finishSrpeBtn-2" aria-pressed="false" onclick="selectSessionFinishSrpe(2)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">2</button>
+          <button type="button" id="finishSrpeBtn-3" aria-pressed="false" onclick="selectSessionFinishSrpe(3)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">3</button>
+          <button type="button" id="finishSrpeBtn-4" aria-pressed="false" onclick="selectSessionFinishSrpe(4)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">4</button>
+          <button type="button" id="finishSrpeBtn-5" aria-pressed="false" onclick="selectSessionFinishSrpe(5)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">5</button>
+          <button type="button" id="finishSrpeBtn-6" aria-pressed="false" onclick="selectSessionFinishSrpe(6)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">6</button>
+          <button type="button" id="finishSrpeBtn-7" aria-pressed="false" onclick="selectSessionFinishSrpe(7)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">7</button>
+          <button type="button" id="finishSrpeBtn-8" aria-pressed="false" onclick="selectSessionFinishSrpe(8)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">8</button>
+          <button type="button" id="finishSrpeBtn-9" aria-pressed="false" onclick="selectSessionFinishSrpe(9)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">9</button>
+          <button type="button" id="finishSrpeBtn-10" aria-pressed="false" onclick="selectSessionFinishSrpe(10)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">10</button>
+        </div>
+        <p id="finishSrpeLoadPreview" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: toque no sRPE e duração ou confirme direto</p>
+      </div>
+
+      <div class="space-y-1">
+        <label for="finishSessionNotesInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Observações (opcional)</label>
+        <input type="text" id="finishSessionNotesInput" enterkeyhint="done" value="" placeholder="Ex.: Treino fluido, boa energia" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2.5 rounded-xl border border-white/10 focus:outline-none" />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeSessionFinishModal()" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Cancelar</button>
+        <button type="button" id="confirmSessionFinishBtn" autofocus onclick="confirmSessionFinishSubmit()" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Confirmar e Enviar</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- NATIVE DIALOG: READINESS BOTTOM SHEET (4 SISTEMAS DO MOTOR EVOLUTIVO) -->
   <dialog id="readinessBottomSheet" closedby="any" aria-labelledby="readinessSheetTitle" class="readiness-sheet">
     <div class="w-full max-w-lg bg-iosCard border border-white/15 rounded-t-3xl sm:rounded-3xl p-4 pb-safe space-y-3 shadow-2xl overflow-y-auto max-h-[85dvh]">
@@ -1009,7 +1086,7 @@
       <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
         <div>
           <span class="text-[11px] font-bold uppercase tracking-wider text-ringExercise flex items-center gap-1">
-            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Motor Evolutivo v2.1.0
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Motor Evolutivo v3.0.0
           </span>
           <h2 id="readinessSheetTitle" class="text-sm font-bold text-white mt-0.5">Prontidão Integrada (4 Sistemas)</h2>
           <div id="readinessSheetProfileSummary" class="text-[11px] font-mono text-zinc-400 mt-0.5">177 cm • 40 anos • Z2 134–147 bpm</div>

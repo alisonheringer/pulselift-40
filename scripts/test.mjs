@@ -563,9 +563,11 @@ test('Dashboard SVG: adaptive X-axis (<= 390px) and interactive tooltip markup',
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
   const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const bentoSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'bento.js'), 'utf8');
+  const svgSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'svg-engine.js'), 'utf8');
   const dashSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'dashboard.js'), 'utf8');
   const sandbox = { window: { innerWidth: 390 }, document: { getElementById: () => null }, console };
-  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${dashSrc}`, sandbox);
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${bentoSrc}\n${svgSrc}\n${dashSrc}`, sandbox);
 
   const narrowBioCfg = cloneRealm(sandbox.computeChartLayoutConfig(8, 390, true));
   assert.equal(narrowBioCfg.isNarrow, true);
@@ -939,6 +941,118 @@ test('Physiology Engine 2.0: EWMA, FFMI, Karvonen, ACSM VO2, Z2 EF, relative 3rd
   }));
   assert.equal(vagalFatigued.vagalDropBpm, 17);
   assert.notEqual(vagalFatigued.tier, 'verde', 'HRR60 drop < 18 bpm must cap tier below verde');
+});
+
+// 16. Wave 3 SVG Engine 2.0 & Bento Cockpit OLED unit tests
+test('SVG Engine 2.0 & Bento Cockpit: monotonic splines, 84d heatmap, 6-axis radar, dual lenses, drill-down', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const bentoSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'bento.js'), 'utf8');
+  const svgSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'svg-engine.js'), 'utf8');
+  const dashSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'dashboard.js'), 'utf8');
+  const sandbox = { window: { innerWidth: 390 }, document: { getElementById: () => null }, console };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${bentoSrc}\n${svgSrc}\n${dashSrc}`, sandbox);
+
+  // Fritsch-Carlson monotonic cubic spline: zero overshoot on flat-peak-flat step
+  const stepPts = [
+    { x: 0, y: 100 },
+    { x: 50, y: 100 },
+    { x: 100, y: 20 },
+    { x: 150, y: 20 },
+    { x: 200, y: 80 }
+  ];
+  const tangents = cloneRealm(sandbox.computeMonotonicTangents(stepPts));
+  assert.equal(tangents.length, 5);
+  assert.equal(tangents[0], 0, 'Flat initial segment must have zero tangent');
+  assert.equal(tangents[1], 0, 'Corner before step must clamp tangent to 0 (no overshoot)');
+  assert.equal(tangents[2], 0, 'Peak corner must clamp tangent to 0 (no overshoot)');
+  assert.equal(tangents[3], 0, 'Flat plateau end must clamp tangent to 0 (no overshoot)');
+
+  const splineD = sandbox.buildMonotonicSplinePath(stepPts);
+  assert.ok(splineD.startsWith('M 0.0 100.0 C '), 'Monotonic spline must emit cubic Bezier C commands');
+  const areaD = sandbox.buildMonotonicAreaPath(stepPts, 140);
+  assert.ok(areaD.endsWith('L 200.0 140.0 L 0.0 140.0 Z'), 'Monotonic area path must close cleanly to baseline');
+
+  // 12-week Consistency Heatmap (84 days exact)
+  const hm = cloneRealm(sandbox.computeConsistencyHeatmapData({
+    hypertrophySessions: [{ dateISO: '2026-11-09' }, { dateISO: '2026-11-11' }],
+    hiitSessions: [{ dateISO: '2026-11-10' }],
+    z2Sessions: [{ dateISO: '2026-11-11' }],
+    bioHistory: [{ date: '2026-11-08' }]
+  }, new Date('2026-11-11T12:00:00')));
+  assert.equal(hm.days.length, 84, 'Consistency heatmap must have exactly 84 days (12 weeks)');
+  assert.equal(hm.activeDays, 3, 'Expected 3 active workout days (09/11, 10/11, 11/11)');
+  const comboDay = hm.days.find(d => d.iso === '2026-11-11');
+  const bioOnlyDay = hm.days.find(d => d.iso === '2026-11-08');
+  assert.equal(comboDay.level, 3, 'Double-modality day must hit max level 3');
+  assert.equal(bioOnlyDay.level, 1, 'Bio-only day must register level 1');
+
+  // 6-Axis Biomechanical Radar
+  assert.equal(sandbox.classifyMachineAxis('Chest press'), 'push_h');
+  assert.equal(sandbox.classifyMachineAxis('Shoulder press'), 'push_v');
+  assert.equal(sandbox.classifyMachineAxis('Lat machine'), 'pull_v');
+  assert.equal(sandbox.classifyMachineAxis('Low row'), 'pull_h');
+  assert.equal(sandbox.classifyMachineAxis('Leg press'), 'quad');
+  assert.equal(sandbox.classifyMachineAxis('Leg curl'), 'hip');
+  const radarData = cloneRealm(sandbox.computeBiomechanicalRadarData([
+    {
+      dateISO: '2026-11-11',
+      sets: [
+        { machine: 'Chest press', weight: 55, reps: 10 },
+        { machine: 'Shoulder press', weight: 30, reps: 10 },
+        { machine: 'Lat machine', weight: 55, reps: 10 },
+        { machine: 'Low row', weight: 70, reps: 10 },
+        { machine: 'Leg press', weight: 80, reps: 12 },
+        { machine: 'Leg press', weight: 80, reps: 12 },
+        { machine: 'Leg curl', weight: 35, reps: 10 }
+      ]
+    }
+  ]));
+  assert.equal(radarData.axes.length, 6);
+  assert.equal(radarData.totalSets, 7);
+  assert.equal(radarData.strongest.key, 'quad');
+  const radarHtml = sandbox.buildBiomechanicalRadarSVG(radarData);
+  assert.ok(radarHtml.includes('<polygon') && radarHtml.includes('pl40RadarGrad'), 'Radar SVG must render gradient polygon');
+
+  // Dual Lenses SVGs (Zone 2 EF + Bio kg EWMA)
+  const z2Svg = sandbox.buildZone2LensChartSVG(
+    [
+      { label: '08/11', ef: 1.24, fc: 138, speed: 10.2 },
+      { label: '12/11', ef: 1.28, fc: 136, speed: 10.5 }
+    ],
+    { z2Min: 134, z2Max: 147 },
+    'Vazio',
+    { chartId: 'cardio', viewportWidth: 390 }
+  );
+  assert.ok(z2Svg.includes('pl40GradZ2Ef') && z2Svg.includes(' C '), 'Zone 2 lens SVG must render monotonic EF spline and OLED gradient');
+
+  const bioKgSvg = sandbox.buildBioKgEwmaChartSVG(
+    [
+      { label: '01/11', muscleKg: 22.1, fatKg: 25.4, ewmaMuscleKg: 22.1 },
+      { label: '03/11', muscleKg: 22.4, fatKg: 25.1, ewmaMuscleKg: 22.18 },
+      { label: '05/11', muscleKg: 22.6, fatKg: 24.9, ewmaMuscleKg: 22.29 },
+      { label: '07/11', muscleKg: 22.8, fatKg: 24.8, ewmaMuscleKg: 22.42 },
+      { label: '09/11', muscleKg: 23.2, fatKg: 24.7, ewmaMuscleKg: 22.61 },
+      { label: '10/11', muscleKg: 23.1, fatKg: 24.6, ewmaMuscleKg: 22.73 },
+      { label: '11/11', muscleKg: 23.2, fatKg: 24.7, ewmaMuscleKg: 22.85 }
+    ],
+    'Vazio',
+    { chartId: 'bio', viewportWidth: 390 }
+  );
+  assert.ok(bioKgSvg.includes('pl40GradBioEwma') && bioKgSvg.includes('rotate(-35 '), 'Bio kg+EWMA SVG must render EWMA spline and rotated dates on 390px');
+
+  // Per-machine Drill-Down series
+  const drillSeries = cloneRealm(sandbox.buildMachineDrilldownSeries([
+    { dateISO: '2026-11-11', sets: [{ machine: 'Leg press', weight: 85, reps: 10 }, { machine: 'Leg press', weight: 85, reps: 12 }] },
+    { dateISO: '2026-11-09', sets: [{ machine: 'Leg press', weight: 80, reps: 12 }] }
+  ], 'Leg press'));
+  assert.equal(drillSeries.length, 2);
+  assert.equal(drillSeries[0].dateISO, '2026-11-09');
+  assert.equal(drillSeries[1].dateISO, '2026-11-11');
+  assert.equal(drillSeries[1].isPR, true);
+  assert.equal(drillSeries[1].peak1RM, 119);
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

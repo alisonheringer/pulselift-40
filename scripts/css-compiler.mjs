@@ -263,6 +263,10 @@ function compileUtilityDeclaration(rawBase) {
     'pointer-events-auto': 'pointer-events: auto;',
     'select-none': 'user-select: none; -webkit-user-select: none;',
     'cursor-pointer': 'cursor: pointer;',
+    'cursor-ew-resize': 'cursor: ew-resize;',
+    'touch-pan-y': 'touch-action: pan-y;',
+    'touch-none': 'touch-action: none;',
+    'aspect-square': 'aspect-ratio: 1 / 1;',
     'appearance-none': 'appearance: none; -webkit-appearance: none;',
     'outline-none': 'outline: 2px solid transparent; outline-offset: 2px;',
     'antialiased': '-webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;',
@@ -431,6 +435,9 @@ function compileUtilityDeclaration(rawBase) {
   if (u.startsWith('rounded-')) {
     const rest = u.slice('rounded-'.length);
     if (RADII[rest]) return { decl: `border-radius: ${RADII[rest]};` };
+    if (rest.startsWith('[') && rest.endsWith(']')) {
+      return { decl: `border-radius: ${rest.slice(1, -1)};` };
+    }
     const sideMatch = rest.match(/^(t|b|l|r)-(.+)$/);
     if (sideMatch && RADII[sideMatch[2]]) {
       const r = RADII[sideMatch[2]];
@@ -646,7 +653,12 @@ export function compileUtilitiesCSS(srcDir) {
     'pb-safe',
     'chart-hit-target',
     'chart-scrubber-line',
+    'chart-active-dot',
+    'chart-surface',
     'chart-tooltip',
+    'heatmap-cell',
+    'bento-card',
+    'machine-pill-strip',
     'modal-scroll-body',
     'pr-glow-pulse',
     'readiness-sheet'

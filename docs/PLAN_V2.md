@@ -70,10 +70,10 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 - [x] Aceite: novos testes unitários matemáticos em `scripts/test.mjs` (ASCII puro) + `npm run verify` 100% verde.
 
 ### Onda 3 — Bento Cockpit OLED & Motor SVG 2.0 (`src/charts/`)
-- [ ] Bento Grid Superior no Dashboard: Anel Radial do Score `0–100`, Matriz de Consistência 12 semanas (84 dias) e Radar Biomecânico de 6 eixos (`Empurrar Horiz.`, `Empurrar Vert.`, `Puxar Vert.`, `Puxar Horiz.`, `Joelho/Quad.`, `Quadril/Posterior`).
-- [ ] Motor SVG 2.0: splines cúbicas monotônicas (Fritsch–Carlson), preenchimento gradiente OLED, *Touch Scrubbing* 1:1 via `setPointerCapture` + *Live Readout Header*.
-- [ ] Lente Dupla no Cardio (`4x4` vs `Zona 2`) e na Bioimpedância (`%` vs `kg + Visceral + RM`) + Inspector Drill-Down por Máquina na Hipertrofia.
-- [ ] Aceite: testes SVG/DOM em `scripts/test.mjs` + E2E validando scrubbing, lentes duplas, drill-down e teto de 2 alertas/categoria.
+- [x] Bento Grid Superior no Dashboard: Anel Radial do Score `0–100`, Matriz de Consistência 12 semanas (84 dias) e Radar Biomecânico de 6 eixos (`Empurrar Horiz.`, `Empurrar Vert.`, `Puxar Vert.`, `Puxar Horiz.`, `Joelho/Quad.`, `Quadril/Posterior`).
+- [x] Motor SVG 2.0: splines cúbicas monotônicas (Fritsch–Carlson), preenchimento gradiente OLED, *Touch Scrubbing* 1:1 via `setPointerCapture` + *Live Readout Header*.
+- [x] Lente Dupla no Cardio (`4x4` vs `Zona 2`) e na Bioimpedância (`%` vs `kg + Visceral + RM`) + Inspector Drill-Down por Máquina na Hipertrofia.
+- [x] Aceite: testes SVG/DOM em `scripts/test.mjs` + E2E validando scrubbing, lentes duplas, drill-down e teto de 2 alertas/categoria.
 
 ### Onda 4 — Catálogo Biomecânico, Micro-Celebração PR, Cloud KPIs & Auditoria Final
 - [ ] Tags anatômicas editáveis, badge de PR atual e atalho 1-toque para o gráfico na Aba 5 (`src/ui/catalog.js`).

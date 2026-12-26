@@ -291,13 +291,17 @@ async function run() {
       const wdEl = document.getElementById('workoutDate');
       if (wdEl) wdEl.value = '2026-11-11';
       dashboardData.hypertrophySessions = [
-        { dateISO: '2026-11-07', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
-        { dateISO: '2026-11-09', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
-        { dateISO: '2026-11-11', tonnage: 6980, reps: 145, setsCount: 14, peak1RM: 113.3, avg1RM: 64.5, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] }
+        { dateISO: '2026-11-07', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 80, reps: 12 }, { machine: 'Chest press', weight: 55, reps: 10 }] },
+        { dateISO: '2026-11-09', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 85, reps: 10 }, { machine: 'Lat machine', weight: 55, reps: 10 }] },
+        { dateISO: '2026-11-11', tonnage: 6980, reps: 145, setsCount: 14, peak1RM: 113.3, avg1RM: 64.5, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 85, reps: 12 }, { machine: 'Leg curl', weight: 35, reps: 10 }, { machine: 'Shoulder press', weight: 30, reps: 10 }] }
       ];
       dashboardData.hiitSessions = [
         { dateISO: '2026-11-05', speedTiro: 11.0, speedDesc: 6.5, fcMedia: 144, fcFinal: 170, hrr60: 137, dropBpm: 33 },
         { dateISO: '2026-11-10', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 142, dropBpm: 30 }
+      ];
+      dashboardData.z2Sessions = [
+        { dateISO: '2026-11-06', dist: 5.0, speed: 10.2, fc: 139, fcMax: 146 },
+        { dateISO: '2026-11-11', dist: 5.0, speed: 10.5, fc: 137, fcMax: 143 }
       ];
       dashboardData.bioHistory = [
         { date: '2026-11-01', weight: 76.1, bmi: 24.3, fat: 33.4, muscle: 29.1, rm: 1550, age: 35, visceral: 5 },
@@ -310,6 +314,12 @@ async function run() {
       ];
       switchTab('dashboard', false);
       setDashboardPeriod('30d', false);
+
+      // Wave 3 Bento Cockpit assertions (Score ring, 84-day Heatmap, 6-axis Radar)
+      results.bentoScoreRendered = Boolean(document.querySelector('#dashBentoScore svg circle.ring-circle'));
+      results.heatmapCellCount = document.querySelectorAll('#dashBentoHeatmap [data-heatmap-cell]').length;
+      results.radarPolygonRendered = Boolean(document.querySelector('#dashBentoRadar svg polygon[fill="url(#pl40RadarGrad)"]'));
+
       const hipHit = document.querySelector('#dashChartHipertrofia .chart-hit-target[data-idx="2"]');
       const cardioHit = document.querySelector('#dashChartCardio .chart-hit-target[data-idx="1"]');
       const bioHit = document.querySelector('#dashChartBio .chart-hit-target[data-idx="5"]');
@@ -323,9 +333,40 @@ async function run() {
       results.cardioTooltipActive = Boolean(cardioTip && !cardioTip.classList.contains('hidden') && cardioTip.textContent.includes('11,5'));
       results.bioTooltipActive = Boolean(bioTip && !bioTip.classList.contains('hidden') && bioTip.textContent.includes('10/11') && bioTip.textContent.includes('30,1%'));
       results.bioRotatedOn390 = document.getElementById('dashChartBio').innerHTML.includes('rotate(-35 ');
+      results.hipLiveReadoutUpdated = Boolean(document.getElementById('dashHipLiveReadout')?.textContent.includes('11/11'));
+
+      // 1:1 Pointer scrubbing check on Hipertrofia chart
+      const hipChartBox = document.getElementById('dashChartHipertrofia');
+      if (hipChartBox) {
+        const rect = hipChartBox.getBoundingClientRect();
+        hipChartBox.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: rect.left + rect.width * 0.15, clientY: rect.top + 40 }));
+        hipChartBox.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: rect.left + rect.width * 0.5, clientY: rect.top + 40 }));
+        hipChartBox.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: rect.left + rect.width * 0.5, clientY: rect.top + 40 }));
+      }
+      results.scrubbingUpdatedReadout = Boolean(document.getElementById('dashHipLiveReadout')?.textContent.includes('09/11'));
+
       const hipAlertsBox = document.getElementById('dashAlertsHipertrofia');
       results.stagnationAlertShown = Boolean(hipAlertsBox && hipAlertsBox.textContent.includes('Estagna') && hipAlertsBox.textContent.includes('Arm curl'));
       results.hipAlertsCount = hipAlertsBox ? hipAlertsBox.children.length : 0;
+
+      // Per-machine Drill-Down check
+      setDashboardMachineFilter('Leg press');
+      results.drilldownActive = Boolean(document.getElementById('dashHipCardTitle')?.textContent.includes('Leg press') && document.getElementById('dashHipMainVal')?.textContent.includes('85 kg'));
+      results.drilldownAlertsCount = document.getElementById('dashAlertsHipertrofia')?.children.length || 0;
+      setDashboardMachineFilter('');
+
+      // Cardio Dual Lens (4x4 -> Zona 2 EF)
+      setDashboardCardioLens('z2');
+      results.cardioZ2LensActive = Boolean(document.getElementById('dashCardioMainVal')?.textContent.includes('EF') && document.getElementById('dashChartCardio')?.innerHTML.includes('pl40GradZ2Ef'));
+      results.cardioZ2AlertsCount = document.getElementById('dashAlertsCardio')?.children.length || 0;
+      setDashboardCardioLens('4x4');
+
+      // Bio Dual Lens (% -> kg + EWMA)
+      setDashboardBioLens('kg');
+      results.bioKgLensActive = Boolean(document.getElementById('dashBioMainVal')?.textContent.includes('kg') && document.getElementById('dashChartBio')?.innerHTML.includes('pl40GradBioEwma'));
+      results.bioKgAlertsCount = document.getElementById('dashAlertsBio')?.children.length || 0;
+      setDashboardBioLens('pct');
+
       setDashboardPeriod('6m', false);
       setDashboardPeriod('12m', false);
       results.dashOverflow = document.documentElement.scrollWidth <= window.innerWidth;
@@ -378,12 +419,23 @@ async function run() {
     assert.equal(flowCheck.bioFfmiShown, true, 'Bio summary strip must display FFMI');
     assert.equal(flowCheck.bioOverflow, true, 'Zero overflow on Impedancia');
     assert.equal(flowCheck.dashOverflow, true, 'Zero overflow on Dashboard');
+    assert.equal(flowCheck.bentoScoreRendered, true, 'Bento Score Radial Ring must render');
+    assert.equal(flowCheck.heatmapCellCount, 84, 'Bento Consistency Heatmap must render 84 days');
+    assert.equal(flowCheck.radarPolygonRendered, true, 'Bento 6-Axis Biomechanical Radar must render');
     assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
     assert.equal(flowCheck.cardioTooltipActive, true, 'Cardio SVG tooltip must open with 11,5 km/h');
     assert.equal(flowCheck.bioTooltipActive, true, 'Bio SVG tooltip must open with 10/11 and 30,1%');
     assert.equal(flowCheck.bioRotatedOn390, true, 'Bio X-axis labels must rotate on 390px with >6 points');
+    assert.equal(flowCheck.hipLiveReadoutUpdated, true, 'Live Readout Header must update on chart selection');
+    assert.equal(flowCheck.scrubbingUpdatedReadout, true, '1:1 Pointer scrubbing must update Live Readout Header');
     assert.equal(flowCheck.stagnationAlertShown, true, 'Stagnation alert for Arm curl must appear after 3 flat sessions');
     assert.ok(flowCheck.hipAlertsCount <= 2, `Hipertrofia must show at most 2 alerts, got ${flowCheck.hipAlertsCount}`);
+    assert.equal(flowCheck.drilldownActive, true, 'Per-machine drill-down must switch Hipertrofia chart to Leg press');
+    assert.ok(flowCheck.drilldownAlertsCount <= 2, 'Drill-down must show at most 2 alerts');
+    assert.equal(flowCheck.cardioZ2LensActive, true, 'Cardio Dual Lens must toggle to Zona 2 EF spline');
+    assert.ok(flowCheck.cardioZ2AlertsCount <= 2, 'Cardio Zona 2 lens must show at most 2 alerts');
+    assert.equal(flowCheck.bioKgLensActive, true, 'Bio Dual Lens must toggle to kg + EWMA spline');
+    assert.ok(flowCheck.bioKgAlertsCount <= 2, 'Bio kg+EWMA lens must show at most 2 alerts');
     assert.equal(flowCheck.catalogHasNew, true, 'Catalog CRUD added new exercise');
     assert.equal(flowCheck.profileSavedHeight, true, 'Saving local profile must persist heightCm');
     assert.equal(flowCheck.profileZ2Updated, true, 'Saving local profile must recalculate Karvonen Z2 target');
@@ -402,6 +454,9 @@ async function run() {
     });
     await new Promise(r => setTimeout(r, 300));
     const deskCheck = await cdp.evalJS(`(() => {
+      switchTab('dashboard', false);
+      const bentoCols = getComputedStyle(document.getElementById('dashBentoCockpit')).gridTemplateColumns.split(' ').length;
+      const dashDeskOverflow = document.documentElement.scrollWidth <= window.innerWidth;
       switchTab('hipertrofia', false);
       const desktopMetricsGrid = document.getElementById('metricTonnageProjected')?.closest('.md\\\\:grid');
       const mobileSummaryCol = document.getElementById('mobileBisetsText')?.closest('.md\\\\:hidden');
@@ -410,10 +465,14 @@ async function run() {
         innerW: window.innerWidth,
         headerPos: getComputedStyle(document.querySelector('header')).position,
         desktopGridDisplay: desktopMetricsGrid ? getComputedStyle(desktopMetricsGrid).display : '',
-        mobileColDisplay: mobileSummaryCol ? getComputedStyle(mobileSummaryCol).display : ''
+        mobileColDisplay: mobileSummaryCol ? getComputedStyle(mobileSummaryCol).display : '',
+        bentoCols,
+        dashDeskOverflow
       };
     })()`);
     assert.ok(deskCheck.scrollW <= deskCheck.innerW, `Desktop overflow: ${deskCheck.scrollW} > ${deskCheck.innerW}`);
+    assert.equal(deskCheck.dashDeskOverflow, true, 'Desktop Dashboard must have zero horizontal overflow');
+    assert.equal(deskCheck.bentoCols, 12, `Desktop Bento Cockpit must use 12-col grid, got ${deskCheck.bentoCols}`);
     assert.ok(deskCheck.headerPos === 'relative' || deskCheck.headerPos === 'static');
     assert.equal(deskCheck.desktopGridDisplay, 'grid', `Desktop md:grid metrics panel must be visible, got ${deskCheck.desktopGridDisplay}`);
     assert.equal(deskCheck.mobileColDisplay, 'none', `Mobile md:hidden panel must be hidden on desktop, got ${deskCheck.mobileColDisplay}`);

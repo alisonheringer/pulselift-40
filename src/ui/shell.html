@@ -613,14 +613,22 @@
         </div>
       </div>
 
-      <!-- CARTÃO 1: HIPERTROFIA -->
+      <!-- BENTO COCKPIT SUPERIOR OLED: SCORE RADIAL + HEATMAP 12 SEM + RADAR 6 EIXOS -->
+      <div id="dashBentoCockpit" class="grid grid-cols-1 md:grid-cols-12 gap-3">
+        <div id="dashBentoScore" class="md:col-span-4"></div>
+        <div id="dashBentoHeatmap" class="md:col-span-4"></div>
+        <div id="dashBentoRadar" class="md:col-span-4"></div>
+      </div>
+
+      <!-- CARTÃO 1: HIPERTROFIA + INSPECTOR DRILL-DOWN POR MÁQUINA -->
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
-          <div>
+          <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-ringMove flex items-center gap-1">
-              <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i> Hipertrofia • Evolução de Volume e Força
+              <i data-lucide="dumbbell" class="w-3.5 h-3.5 shrink-0"></i>
+              <span id="dashHipCardTitle" class="truncate">Hipertrofia • Evolução de Volume e Força</span>
             </span>
-            <div class="flex items-baseline gap-2 mt-0.5">
+            <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
               <h3 id="dashHipMainVal" class="text-lg sm:text-xl font-extrabold font-mono text-white tabular-nums">6.980 kg</h3>
               <span id="dashHipSubVal" class="text-[11px] font-mono text-zinc-400">1RM Pico: 113,3 kg</span>
             </div>
@@ -628,72 +636,123 @@
           <span id="dashHipDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-1 rounded-lg bg-white/5 text-zinc-300 border border-white/10 shrink-0">vs. 30d ant.</span>
         </div>
 
-        <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 px-0.5">
-          <div class="flex items-center gap-3">
+        <!-- Seletor Drill-Down por Máquina -->
+        <div id="dashHipMachinePills" class="machine-pill-strip flex items-center gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Filtrar gráfico por máquina"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400 px-0.5">
+          <div id="dashHipLegend" class="flex items-center gap-3">
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Tonelagem (kg)</span>
-            <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringStand inline-block"></span>Linha: 1RM Pico (kg)</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringStand inline-block"></span>Spline: 1RM Pico (kg)</span>
           </div>
           <span id="dashHipAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartHipertrofia" class="relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/40 border border-white/5 text-[10px] font-mono">
+          <span class="text-[9px] uppercase tracking-wider text-zinc-500 shrink-0">Leitura 1:1</span>
+          <span id="dashHipLiveReadout" class="text-zinc-400 truncate text-right tabular-nums">Arraste no gráfico para inspecionar</span>
+        </div>
+
+        <div id="dashChartHipertrofia" class="chart-surface touch-pan-y select-none relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsHipertrofia" class="space-y-1.5"></div>
       </div>
 
-      <!-- CARTÃO 2: 4x4 NORUEGUÊS & ZONA 2 -->
+      <!-- CARTÃO 2: 4x4 NORUEGUÊS & ZONA 2 (LENTE DUPLA) -->
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
-          <div>
+          <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-ringExercise flex items-center gap-1">
-              <i data-lucide="heart-pulse" class="w-3.5 h-3.5"></i> 4x4 &amp; Zona 2 • Condicionamento Cardíaco
+              <i data-lucide="heart-pulse" class="w-3.5 h-3.5 shrink-0"></i>
+              <span id="dashCardioCardTitle" class="truncate">4x4 &amp; Zona 2 • Condicionamento Cardíaco</span>
             </span>
-            <div class="flex items-baseline gap-2 mt-0.5">
+            <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
               <h3 id="dashCardioMainVal" class="text-lg sm:text-xl font-extrabold font-mono text-white tabular-nums">11,7 km/h</h3>
               <span id="dashCardioSubVal" class="text-[11px] font-mono text-zinc-400">Queda HRR60: 30 bpm</span>
             </div>
           </div>
-          <span id="dashCardioDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-1 rounded-lg bg-white/5 text-zinc-300 border border-white/10 shrink-0">vs. 30d ant.</span>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Lente do gráfico de cardio">
+              <button type="button" id="dashCardioLens-4x4" onclick="setDashboardCardioLens('4x4')" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringExercise">4x4</button>
+              <button type="button" id="dashCardioLens-z2" onclick="setDashboardCardioLens('z2')" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Zona 2 (EF)</button>
+            </div>
+            <span id="dashCardioDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
+          </div>
         </div>
 
-        <div class="flex items-center justify-between text-[10px] font-mono text-zinc-400 px-0.5">
-          <div class="flex items-center gap-3">
-            <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Linha: Vel. 4x4 (km/h)</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400 px-0.5">
+          <div id="dashCardioLegend" class="flex items-center gap-3">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Spline: Vel. 4x4 (km/h)</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringStand/60 inline-block"></span>Coluna: Queda HRR60 (bpm)</span>
           </div>
           <span id="dashCardioAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartCardio" class="relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/40 border border-white/5 text-[10px] font-mono">
+          <span class="text-[9px] uppercase tracking-wider text-zinc-500 shrink-0">Leitura 1:1</span>
+          <span id="dashCardioLiveReadout" class="text-zinc-400 truncate text-right tabular-nums">Arraste no gráfico para inspecionar</span>
+        </div>
+
+        <div id="dashChartCardio" class="chart-surface touch-pan-y select-none relative w-full h-48 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsCardio" class="space-y-1.5"></div>
       </div>
 
-      <!-- CARTÃO 3: IMPEDÂNCIA (RECOMPOSIÇÃO CORPORAL: 2 COLUNAS % + 1 LINHA PESO) -->
+      <!-- CARTÃO 3: IMPEDÂNCIA (LENTE DUPLA: % COMPOSIÇÃO vs KG + EWMA + VISCERAL/RM) -->
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
-          <div>
+          <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-iosEmerald flex items-center gap-1">
-              <i data-lucide="scale" class="w-3.5 h-3.5"></i> Impedância • Recomposição Corporal
+              <i data-lucide="scale" class="w-3.5 h-3.5 shrink-0"></i>
+              <span id="dashBioCardTitle" class="truncate">Impedância • Recomposição Corporal</span>
             </span>
-            <div class="flex items-baseline gap-2 mt-0.5">
+            <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
               <h3 id="dashBioMainVal" class="text-lg sm:text-xl font-extrabold font-mono text-iosEmerald tabular-nums">30,0% Músculo</h3>
               <span id="dashBioSubVal" class="text-[11px] font-mono text-zinc-400">Gordura: 32,0% • 77,4 kg</span>
             </div>
           </div>
-          <span id="dashBioDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-1 rounded-lg bg-white/5 text-zinc-300 border border-white/10 shrink-0">vs. 30d ant.</span>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Lente do gráfico de impedância">
+              <button type="button" id="dashBioLens-pct" onclick="setDashboardBioLens('pct')" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald">% Comp.</button>
+              <button type="button" id="dashBioLens-kg" onclick="setDashboardBioLens('kg')" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">kg + EWMA</button>
+            </div>
+            <span id="dashBioDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
+          </div>
+        </div>
+
+        <div id="dashBioTelemetryStrip" class="grid grid-cols-4 gap-1.5 bg-black/40 rounded-xl p-1.5 border border-white/5 text-center">
+          <div>
+            <span class="text-[8px] uppercase text-zinc-500 block">EWMA Músc.</span>
+            <strong id="dashBioEwmaVal" class="text-[10px] font-mono font-bold text-ringStand tabular-nums">—</strong>
+          </div>
+          <div class="border-l border-white/10">
+            <span class="text-[8px] uppercase text-zinc-500 block">Visceral</span>
+            <strong id="dashBioVisceralVal" class="text-[10px] font-mono font-bold text-white tabular-nums">—</strong>
+          </div>
+          <div class="border-l border-white/10">
+            <span class="text-[8px] uppercase text-zinc-500 block">RM (kcal)</span>
+            <strong id="dashBioRmVal" class="text-[10px] font-mono font-bold text-white tabular-nums">—</strong>
+          </div>
+          <div class="border-l border-white/10">
+            <span class="text-[8px] uppercase text-zinc-500 block">FFMI / M:F</span>
+            <strong id="dashBioFfmiMfVal" class="text-[10px] font-mono font-bold text-iosEmerald tabular-nums">—</strong>
+          </div>
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-zinc-400 px-0.5">
-          <div class="flex items-center gap-3">
+          <div id="dashBioLegend" class="flex items-center gap-3">
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-iosEmerald inline-block"></span>Coluna: Músculo (%)</span>
             <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Gordura (%)</span>
-            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-ringStand inline-block"></span>Linha: Peso (kg)</span>
+            <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-ringStand inline-block"></span>Spline: Peso (kg)</span>
           </div>
           <span id="dashBioAxisLabel">Visão Diária</span>
         </div>
 
-        <div id="dashChartBio" class="relative w-full h-52 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
+        <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg bg-black/40 border border-white/5 text-[10px] font-mono">
+          <span class="text-[9px] uppercase tracking-wider text-zinc-500 shrink-0">Leitura 1:1</span>
+          <span id="dashBioLiveReadout" class="text-zinc-400 truncate text-right tabular-nums">Arraste no gráfico para inspecionar</span>
+        </div>
+
+        <div id="dashChartBio" class="chart-surface touch-pan-y select-none relative w-full h-52 bg-black/50 rounded-xl border border-white/5 p-2 flex items-center justify-center overflow-hidden"></div>
 
         <div id="dashAlertsBio" class="space-y-1.5"></div>
       </div>

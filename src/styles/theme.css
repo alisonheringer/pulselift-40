@@ -127,13 +127,37 @@ input[type=number] {
   transform: rotate(-90deg);
   transform-origin: 50% 50%;
 }
+.chart-surface {
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chart-surface {
+    cursor: ew-resize;
+  }
+  .heatmap-cell:hover {
+    transform: scale(1.18);
+  }
+}
 .chart-hit-target {
   cursor: pointer;
   outline: none;
 }
-.chart-scrubber-line {
+.chart-scrubber-line,
+.chart-active-dot {
   pointer-events: none;
-  transition: opacity 0.15s ease;
+  transition: opacity 0.14s ease;
+}
+.machine-pill-strip {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.machine-pill-strip::-webkit-scrollbar {
+  display: none;
+}
+.bento-card {
+  min-width: 0;
 }
 .chart-tooltip {
   position: absolute;

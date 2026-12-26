@@ -23,6 +23,8 @@ const JS_MODULES = [
   'src/ui/cardio.js',
   'src/ui/bio.js',
   'src/ui/catalog.js',
+  'src/charts/bento.js',
+  'src/charts/svg-engine.js',
   'src/charts/dashboard.js',
   'src/core/bootstrap.js'
 ];

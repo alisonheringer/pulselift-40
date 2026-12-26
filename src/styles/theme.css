@@ -73,6 +73,10 @@ nav button {
 #bisetsContainer {
   min-height: 760px;
 }
+.defer-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 380px;
+}
 dialog:modal {
   overscroll-behavior: contain;
 }

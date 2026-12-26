@@ -551,3 +551,60 @@ function computeMotorReadinessScore(input) {
     stagnatedCount
   };
 }
+
+function computeDeloadSetTarget(weight, reps) {
+  const w = Math.max(0, Math.round(Number(weight) || 0));
+  const r = Math.max(1, Math.round(Number(reps) || 10));
+  let nextW = w;
+  if (w >= 15) {
+    nextW = Math.max(5, Math.floor((w * 0.9) / 5) * 5);
+    if (nextW === w) nextW = Math.max(5, w - 5);
+  }
+  const nextR = nextW < w ? Math.max(8, Math.min(r, 10)) : Math.max(6, r - 2);
+  return { weight: nextW, reps: nextR };
+}
+
+function computeDeloadRecommendation(readiness) {
+  if (!readiness || typeof readiness !== 'object') {
+    return { active: false, tone: 'emerald', reason: '', shortLabel: '' };
+  }
+  const lowVagal = readiness.vagalDropBpm !== null && readiness.vagalDropBpm !== undefined && Number(readiness.vagalDropBpm) < 18;
+  const active = Boolean(readiness.tier === 'protecao' || lowVagal || Number(readiness.score) < 68);
+  if (!active) {
+    return { active: false, tone: 'emerald', reason: '', shortLabel: '' };
+  }
+  const tone = readiness.tier === 'protecao' ? 'red' : 'amber';
+  const reason = lowVagal
+    ? `HRR60 em alerta (${readiness.vagalDropBpm} bpm < 18): deload -10% em placas de 5 kg preserva o SNC.`
+    : `Motor em ${readiness.label} (${readiness.score}/100): deload opcional -10% em placas de 5 kg.`;
+  return {
+    active: true,
+    tone,
+    reason,
+    shortLabel: 'Deload -10% (5 kg)'
+  };
+}
+
+function detectZone2Surface(notes) {
+  const s = String(notes || '').toLowerCase();
+  if (/\b(rua|outdoor|asfalto|parque|estrada|externa|ar livre)\b/i.test(s)) {
+    return 'rua';
+  }
+  return 'esteira';
+}
+
+function formatZone2NotesWithSurface(notes, surface) {
+  const cleaned = String(notes || '')
+    .replace(/^\s*\[(rua|esteira\s*1%)\]\s*/i, '')
+    .trim();
+  if (surface === 'rua') {
+    if (!cleaned || /^zona 2 karvonen limpa/i.test(cleaned)) {
+      return '[Rua] Corrida na rua';
+    }
+    return detectZone2Surface(cleaned) === 'rua' ? cleaned : `[Rua] ${cleaned}`;
+  }
+  if (!cleaned || /^corrida na rua$/i.test(cleaned)) {
+    return 'Zona 2 Karvonen limpa';
+  }
+  return cleaned.replace(/\b(corrida na rua|na rua)\b/gi, 'Esteira 1%').trim();
+}

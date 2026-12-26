@@ -174,6 +174,7 @@ function updateMotorReadinessUI() {
   }
 
   renderReadinessBottomSheetContent(readiness);
+  if (typeof updateDeloadBannerUI === 'function') updateDeloadBannerUI(readiness);
   return readiness;
 }
 

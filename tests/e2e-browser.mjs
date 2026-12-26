@@ -13,17 +13,23 @@ const ROOT = path.resolve(__dirname, '..');
 const DIST_DIR = path.join(ROOT, 'dist');
 
 const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH || '',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-];
+  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+].filter(Boolean);
 
 function findBrowserBinary() {
   for (const p of CHROME_CANDIDATES) {
     if (fs.existsSync(p)) return p;
   }
-  throw new Error('No Chrome/Edge binary found for E2E test.');
+  throw new Error('No Chrome/Edge/Chromium binary found for E2E test.');
 }
 
 function getFreePort() {
@@ -42,7 +48,8 @@ function startStaticServer(port) {
     '.html': 'text/html; charset=utf-8',
     '.js': 'application/javascript; charset=utf-8',
     '.webmanifest': 'application/manifest+json; charset=utf-8',
-    '.svg': 'image/svg+xml'
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png'
   };
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
@@ -180,6 +187,27 @@ async function run() {
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
     await cdp.send('Network.enable');
+    await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `
+        window.__pl40Cwv = { cls: 0, lcp: 0, fcp: 0 };
+        try {
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (!entry.hadRecentInput) window.__pl40Cwv.cls += entry.value;
+            }
+          }).observe({ type: 'layout-shift', buffered: true });
+          new PerformanceObserver((list) => {
+            const entries = list.getEntries();
+            if (entries.length) window.__pl40Cwv.lcp = entries[entries.length - 1].startTime;
+          }).observe({ type: 'largest-contentful-paint', buffered: true });
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (entry.name === 'first-contentful-paint') window.__pl40Cwv.fcp = entry.startTime;
+            }
+          }).observe({ type: 'paint', buffered: true });
+        } catch (e) {}
+      `
+    });
 
     // 1. Mobile viewport 390x844
     await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -211,7 +239,23 @@ async function run() {
         w0,
         setsRendered: document.querySelectorAll('#bisetsContainer > div').length,
         unconvertedIcons,
-        svgIcons
+        svgIcons,
+        cwv: window.__pl40Cwv || { cls: 0, lcp: 0, fcp: 0 },
+        a11y: (() => {
+          const unnamedButtons = [...document.querySelectorAll('button')].filter(b => !(b.textContent || '').trim() && !b.getAttribute('aria-label') && !b.getAttribute('title')).length;
+          const unlabeledInputs = [...document.querySelectorAll('input,select,textarea')].filter(el => {
+            if (el.type === 'hidden') return false;
+            const id = el.id;
+            const hasLbl = id && document.querySelector('label[for="' + id + '"]');
+            return !hasLbl && !el.getAttribute('aria-label') && !el.getAttribute('aria-labelledby');
+          }).length;
+          const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+          const duplicateIds = ids.length - new Set(ids).size;
+          const h1Count = document.querySelectorAll('h1').length;
+          const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') || '';
+          const appleTouchHref = document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') || '';
+          return { unnamedButtons, unlabeledInputs, duplicateIds, h1Count, metaDescLen: metaDesc.length, appleTouchHref };
+        })()
       };
     })()`);
 
@@ -222,7 +266,15 @@ async function run() {
     assert.ok(mobileInit.svgIcons >= 20, `Expected >= 20 inline SVG icons rendered, got ${mobileInit.svgIcons}`);
     assert.ok(mobileInit.scrollW <= mobileInit.innerW, `Mobile horizontal overflow: ${mobileInit.scrollW} > ${mobileInit.innerW}`);
     assert.ok(mobileInit.setsRendered >= 7, `Expected >= 7 sets rendered, got ${mobileInit.setsRendered}`);
-    console.log(`[PASS] E2E Mobile 390x844 Zero-CDN render (${mobileInit.setsRendered} sets, ${mobileInit.svgIcons} inline SVGs, header=${mobileInit.headerPos}, overflow=0)`);
+    assert.ok(mobileInit.cwv.cls <= 0.05, `Mobile CLS regression: ${mobileInit.cwv.cls}`);
+    assert.ok(mobileInit.cwv.lcp <= 2000, `Mobile LCP regression: ${mobileInit.cwv.lcp}ms`);
+    assert.equal(mobileInit.a11y.unnamedButtons, 0, `Unnamed buttons found: ${mobileInit.a11y.unnamedButtons}`);
+    assert.equal(mobileInit.a11y.unlabeledInputs, 0, `Unlabeled inputs found: ${mobileInit.a11y.unlabeledInputs}`);
+    assert.equal(mobileInit.a11y.duplicateIds, 0, `Duplicate IDs found: ${mobileInit.a11y.duplicateIds}`);
+    assert.ok(mobileInit.a11y.h1Count >= 1, 'Page must have at least one <h1>');
+    assert.ok(mobileInit.a11y.metaDescLen >= 20, 'Page must have a valid meta description');
+    assert.ok(mobileInit.a11y.appleTouchHref.endsWith('.png'), `apple-touch-icon must be PNG for iOS, got ${mobileInit.a11y.appleTouchHref}`);
+    console.log(`[PASS] E2E Mobile 390x844 Zero-CDN + CWV/A11y (CLS=${mobileInit.cwv.cls.toFixed(4)}, LCP=${Math.round(mobileInit.cwv.lcp)}ms, ${mobileInit.svgIcons} SVGs, 0 a11y gaps)`);
 
     // 2. Stepper +5 kg + Set 1 completion (auto-collapse) + reload persistence
     const afterStep = await cdp.evalJS(`(() => {
@@ -275,8 +327,12 @@ async function run() {
       updateHiitAnalysis();
       results.hiitVo2Shown = Boolean(document.getElementById('hiitVo2Badge')?.textContent.includes('VO2'));
       switchCardioMode('z2', false);
-      updateZ2Analysis();
+      setZone2Surface('rua', false);
+      results.z2RuaTagged = Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
       results.z2PayloadCols = buildPayloadForTarget('z2').rows[0].length;
+      setZone2Surface('esteira', false);
+      results.z2EsteiraRestored = !Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
+      updateZ2Analysis();
       results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('m/bpm'));
       results.z2Overflow = document.documentElement.scrollWidth <= window.innerWidth;
 
@@ -300,8 +356,8 @@ async function run() {
         { dateISO: '2026-11-10', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 142, dropBpm: 30 }
       ];
       dashboardData.z2Sessions = [
-        { dateISO: '2026-11-06', dist: 5.0, speed: 10.2, fc: 139, fcMax: 146 },
-        { dateISO: '2026-11-11', dist: 5.0, speed: 10.5, fc: 137, fcMax: 143 }
+        { dateISO: '2026-11-06', dist: 5.0, speed: 10.2, fc: 139, fcMax: 146, notes: 'Esteira 1%' },
+        { dateISO: '2026-11-11', dist: 5.0, speed: 10.1, fc: 168, fcMax: 180, notes: 'Corrida na rua.' }
       ];
       dashboardData.bioHistory = [
         { date: '2026-11-01', weight: 76.1, bmi: 24.3, fat: 33.4, muscle: 29.1, rm: 1550, age: 35, visceral: 5 },
@@ -355,9 +411,13 @@ async function run() {
       results.drilldownAlertsCount = document.getElementById('dashAlertsHipertrofia')?.children.length || 0;
       setDashboardMachineFilter('');
 
-      // Cardio Dual Lens (4x4 -> Zona 2 EF)
+      // Cardio Dual Lens (4x4 -> Zona 2 EF + Esteira/Rua surface filter)
       setDashboardCardioLens('z2');
       results.cardioZ2LensActive = Boolean(document.getElementById('dashCardioMainVal')?.textContent.includes('EF') && document.getElementById('dashChartCardio')?.innerHTML.includes('pl40GradZ2Ef'));
+      results.cardioZ2SurfacePillsVisible = !document.getElementById('dashZ2SurfacePills')?.classList.contains('hidden');
+      setDashboardZ2SurfaceFilter('esteira');
+      results.cardioZ2EsteiraFiltered = Boolean(document.getElementById('dashCardioSubVal')?.textContent.includes('Esteira 1%'));
+      setDashboardZ2SurfaceFilter('all');
       results.cardioZ2AlertsCount = document.getElementById('dashAlertsCardio')?.children.length || 0;
       setDashboardCardioLens('4x4');
 
@@ -403,9 +463,19 @@ async function run() {
       const bisetText = document.getElementById('bisetsContainer')?.textContent || '';
       results.noForbiddenCardLabels = !bisetText.includes('1RM:') && !bisetText.includes('Vol:') && !bisetText.includes('Volume Par:');
 
-      // Modal open + Local Profile save + JSON backup round-trip + Escape close
+      // Smart Deload 5kg banner when HRR60 drops < 18
+      dashboardData.hiitSessions.push({ dateISO: '2026-11-14', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 155, dropBpm: 17 });
+      updateMotorReadinessUI();
+      results.deloadBannerShown = !document.getElementById('hypertrophyDeloadBanner')?.classList.contains('hidden');
+      appState.sets.forEach(s => { s.completed = false; });
+      const beforeDeloadW = appState.sets[0]?.weight || 0;
+      applySmartDeloadSession();
+      results.deloadApplied5kg = appState.sets.every(s => (Number(s.weight) || 0) % 5 === 0) && (beforeDeloadW < 15 || appState.sets[0].weight < beforeDeloadW);
+
+      // Modal open + Remote Maintenance button + Local Profile save + JSON backup round-trip + Escape close
       openSheetsConfigModal();
       const wasOpen = !document.getElementById('sheetsConfigModal').classList.contains('hidden');
+      results.hasRemoteFixBtn = Boolean(document.getElementById('btnFixSheetFormulas'));
       document.getElementById('profileHeightInput').value = '180';
       document.getElementById('profileRestingHrInput').value = '55';
       document.getElementById('profileMaxHrInput').value = '185';
@@ -438,6 +508,8 @@ async function run() {
     assert.equal(flowCheck.sheetScoreValid, true, 'Readiness Bottom Sheet must display numeric 0-100 score');
     assert.equal(flowCheck.sheetClosed, true, 'Readiness Bottom Sheet must close cleanly');
     assert.equal(flowCheck.hiitVo2Shown, true, '4x4 card must render operational VO2 badge');
+    assert.equal(flowCheck.z2RuaTagged, true, 'Zona 2 Rua pill must tag [Rua] in notes');
+    assert.equal(flowCheck.z2EsteiraRestored, true, 'Zona 2 Esteira pill must clear [Rua] tag');
     assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 must export 7 columns in live browser');
     assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display EF in m/bpm');
     assert.equal(flowCheck.z2Overflow, true, 'Zero overflow on Cardio/Zona 2');
@@ -459,6 +531,8 @@ async function run() {
     assert.equal(flowCheck.drilldownActive, true, 'Per-machine drill-down must switch Hipertrofia chart to Leg press');
     assert.ok(flowCheck.drilldownAlertsCount <= 2, 'Drill-down must show at most 2 alerts');
     assert.equal(flowCheck.cardioZ2LensActive, true, 'Cardio Dual Lens must toggle to Zona 2 EF spline');
+    assert.equal(flowCheck.cardioZ2SurfacePillsVisible, true, 'Zona 2 surface filter pills must appear when outdoor run exists');
+    assert.equal(flowCheck.cardioZ2EsteiraFiltered, true, 'Zona 2 Esteira 1% filter must isolate treadmill runs');
     assert.ok(flowCheck.cardioZ2AlertsCount <= 2, 'Cardio Zona 2 lens must show at most 2 alerts');
     assert.equal(flowCheck.bioKgLensActive, true, 'Bio Dual Lens must toggle to kg + EWMA spline');
     assert.ok(flowCheck.bioKgAlertsCount <= 2, 'Bio kg+EWMA lens must show at most 2 alerts');
@@ -468,6 +542,9 @@ async function run() {
     assert.equal(flowCheck.catalogOneTapChart, true, 'Catalog 1-tap Chart button must jump to Dashboard drill-down');
     assert.equal(flowCheck.prGlowTriggered, true, 'Exceeding machine historical PR must trigger OLED PR Glow & badge');
     assert.equal(flowCheck.noForbiddenCardLabels, true, 'Exercise cards must never show forbidden 1RM:/Vol:/Volume Par: labels');
+    assert.equal(flowCheck.deloadBannerShown, true, 'Smart Deload banner must appear when HRR60 < 18');
+    assert.equal(flowCheck.deloadApplied5kg, true, 'Smart Deload must reduce loads strictly in 5kg plate multiples');
+    assert.equal(flowCheck.hasRemoteFixBtn, true, 'Sheets Config Modal must include remote formula repair button');
     assert.equal(flowCheck.profileSavedHeight, true, 'Saving local profile must persist heightCm');
     assert.equal(flowCheck.profileZ2Updated, true, 'Saving local profile must recalculate Karvonen Z2 target');
     assert.equal(flowCheck.backupNoToken, true, 'Exported JSON backup must exclude API_TOKEN');

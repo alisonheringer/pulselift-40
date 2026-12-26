@@ -206,6 +206,48 @@ function updatePresetButtonsUI(presetKey) {
   });
 }
 
+function updateDeloadBannerUI(readiness) {
+  const banner = document.getElementById('hypertrophyDeloadBanner');
+  const reasonEl = document.getElementById('hypertrophyDeloadReason');
+  if (!banner || typeof computeDeloadRecommendation !== 'function') return;
+  const rec = computeDeloadRecommendation(readiness);
+  if (!rec.active) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.className = rec.tone === 'red'
+    ? 'bg-ringMove/15 border border-ringMove/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2'
+    : 'bg-iosAmber/15 border border-iosAmber/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2';
+  if (reasonEl) reasonEl.textContent = rec.reason;
+}
+
+function executeSmartDeload() {
+  if (typeof computeDeloadSetTarget !== 'function') return;
+  appState.sets.forEach(s => {
+    const next = computeDeloadSetTarget(s.weight, s.reps);
+    s.weight = next.weight;
+    s.reps = next.reps;
+    s.badge = 'Deload';
+  });
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  showToast('Deload (-10% em placas de 5 kg) aplicado na sessão!');
+}
+
+function applySmartDeloadSession() {
+  if (hasOngoingWorkoutProgress()) {
+    openSessionProtectModal(
+      'Aplicar Deload na Sessão?',
+      'Os pesos serão reduzidos em ~10% (placas de 5 em 5 kg) para proteger recuperação neuromuscular.',
+      () => executeSmartDeload(),
+      { confirmLabel: 'Aplicar Deload', confirmClass: 'px-4 py-2 rounded-xl bg-iosAmber text-black text-xs font-extrabold' }
+    );
+    return;
+  }
+  executeSmartDeload();
+}
+
 function addCustomBiset() {
   const currentSetNums = getUniqueSetNumbers();
   const nextSetNum = currentSetNums.length > 0 ? Math.max(...currentSetNums) + 1 : 1;

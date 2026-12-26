@@ -67,10 +67,55 @@ function copyTextToClipboard(text) {
   }
 }
 
+let pendingSwRegistration = null;
+let swReloadingOnUpdate = false;
+
+function showSwUpdateBanner(registration) {
+  pendingSwRegistration = registration || pendingSwRegistration;
+  const banner = document.getElementById('swUpdateBanner');
+  if (banner) banner.classList.remove('hidden');
+}
+
+function dismissSwUpdateBanner() {
+  const banner = document.getElementById('swUpdateBanner');
+  if (banner) banner.classList.add('hidden');
+}
+
+function applyPendingPwaUpdate() {
+  try {
+    const waiting = pendingSwRegistration && pendingSwRegistration.waiting;
+    if (waiting) {
+      waiting.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  } catch (e) {
+    window.location.reload();
+  }
+}
+
 function registerPwaServiceWorker() {
   try {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (swReloadingOnUpdate) return;
+        swReloadingOnUpdate = true;
+        window.location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) {
+          showSwUpdateBanner(reg);
+        }
+        reg.addEventListener('updatefound', () => {
+          const installing = reg.installing;
+          if (!installing) return;
+          installing.addEventListener('statechange', () => {
+            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+              showSwUpdateBanner(reg);
+            }
+          });
+        });
+      }).catch(() => {});
     }
   } catch (e) {}
 }

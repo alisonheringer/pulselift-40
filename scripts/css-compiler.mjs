@@ -658,6 +658,7 @@ export function compileUtilitiesCSS(srcDir) {
     'chart-tooltip',
     'heatmap-cell',
     'bento-card',
+    'defer-below-fold',
     'machine-pill-strip',
     'modal-scroll-body',
     'pr-glow-pulse',

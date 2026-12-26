@@ -85,7 +85,7 @@ test('Governance: scripts/test.mjs is pure ASCII', () => {
 
 // 2. Governance: src/ file ceiling (<= 1300 lines per file)
 test('Governance: every file in src/ is <= 1300 lines', () => {
-  const srcFiles = walkFiles(path.join(ROOT, 'src'));
+  const srcFiles = walkFiles(path.join(ROOT, 'src')).filter(f => !/\.(png|jpg|jpeg|webp|ico)$/i.test(f));
   assert.ok(srcFiles.length >= 10, `Expected modular src/ files, found ${srcFiles.length}`);
   for (const file of srcFiles) {
     const lines = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n').split('\n').length;
@@ -508,9 +508,9 @@ test('Apps Script: Code.gs doPost/doGet lock, idempotency, validation, 7-col Zon
   assert.equal(dashFormulas.C23, '=IFERROR(SUM(C11:C22), 0)');
   assert.equal(dashValues.P5, 'MASSA MAGRA (KG)');
   assert.equal(treinosFormulas.B6, '=IFERROR(SUM(G10:G), 0)');
-  assert.equal(treinosFormulas.T6, '=IFERROR(SUM(T10:T), 0)');
-  assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(V10:V), "-")');
-  assert.ok(treinosFormulas.X6.includes('S10:S*1000'), 'Treinos X6 must compute Zona 2 EF average');
+  assert.equal(treinosFormulas.T6, '=IFERROR(SUM(FILTER(T10:T, ISNUMBER(R10:R), T10:T>0)), 0)');
+  assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(FILTER(V10:V, ISNUMBER(R10:R), V10:V>0)), "-")');
+  assert.ok(treinosFormulas.Y6.includes('S10:S*1000'), 'Treinos Y6 must compute Zona 2 EF average');
 });
 
 // 9. PWA, Zero-CDN, Mobile-Native, iOS Safe Area, UTF-8 hash codec, and WCAG checks
@@ -1144,6 +1144,160 @@ test('Wave 4: Biomechanical catalog overrides, PR detection, haptic guard, and P
   assert.ok(distHtml.includes('@keyframes pl40PrGlow'), 'Missing @keyframes pl40PrGlow in dist/index.html');
   assert.ok(distHtml.includes('.pr-glow-pulse'), 'Missing .pr-glow-pulse class in dist/index.html');
   assert.ok(distHtml.includes('.pr-record-row'), 'Missing .pr-record-row class in dist/index.html');
+});
+
+// 18. v2.1 Smart Deload (5kg plates), Z2 Surface Filter, Cloud Prefs, Remote Maintenance & Zero Unused Icons
+test('v2.1: Deload 5kg math, Z2 surface tag, cloud prefs sync, Apps Script maintenance & PWA PNG icons', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const syncCfgSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'sync-config.js'), 'utf8');
+
+  const store = {};
+  const sandbox = {
+    window: { innerWidth: 390, name: '', location: { protocol: 'file:', hash: '' } },
+    document: { getElementById: () => null },
+    navigator: { onLine: false },
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); }
+    },
+    showToast: () => {},
+    safeCreateIcons: () => {},
+    renderDashboard: () => {},
+    renderCatalogList: () => {},
+    updatePresetHeaderCards: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    console
+  };
+  vm.runInNewContext(
+    `${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${syncCfgSrc}\nthis.__getAppState = () => appState; this.__getCatalog = () => MACHINE_CATALOG;`,
+    sandbox
+  );
+
+  // Deload strict 5kg plate rounding
+  const d85 = cloneRealm(sandbox.computeDeloadSetTarget(85, 12));
+  assert.equal(d85.weight, 75);
+  assert.equal(d85.weight % 5, 0);
+  assert.equal(d85.reps, 10);
+
+  const d40 = cloneRealm(sandbox.computeDeloadSetTarget(40, 12));
+  assert.equal(d40.weight, 35);
+  assert.equal(d40.weight % 5, 0);
+
+  const d10 = cloneRealm(sandbox.computeDeloadSetTarget(10, 12));
+  assert.equal(d10.weight, 10);
+  assert.equal(d10.reps, 10);
+
+  assert.equal(sandbox.computeDeloadRecommendation({ tier: 'verde', score: 86, vagalDropBpm: 30 }).active, false);
+  assert.equal(sandbox.computeDeloadRecommendation({ tier: 'amarelo', score: 72, vagalDropBpm: 16, label: 'Amarelo' }).active, true);
+  assert.equal(sandbox.computeDeloadRecommendation({ tier: 'protecao', score: 50, vagalDropBpm: 22, label: 'Protecao' }).active, true);
+
+  // Zone 2 surface detection & formatting
+  assert.equal(sandbox.detectZone2Surface('Corrida na rua.'), 'rua');
+  assert.equal(sandbox.detectZone2Surface('Zona 2 Karvonen limpa'), 'esteira');
+  assert.equal(sandbox.detectZone2Surface(sandbox.formatZone2NotesWithSurface('Zona 2 Karvonen limpa', 'rua')), 'rua');
+  assert.equal(sandbox.detectZone2Surface(sandbox.formatZone2NotesWithSurface('[Rua] Corrida na rua', 'esteira')), 'esteira');
+
+  // Cloud preferences payload & timestamp merge (never leaks API_TOKEN)
+  sandbox.__getAppState().sheetsApiToken = 'top-secret-token-v21';
+  const prefsOut = cloneRealm(sandbox.buildCloudPrefsPayload(2000));
+  assert.ok(!JSON.stringify(prefsOut).includes('top-secret-token-v21'), 'Cloud prefs must never contain API_TOKEN');
+  assert.equal(prefsOut.updatedAt, 2000);
+
+  const applied = sandbox.applyCloudPreferencesIfNewer({
+    version: 1,
+    updatedAt: 5000,
+    userProfile: { heightCm: 181, birthYear: 1985, restingHr: 54, maxHr: 186 },
+    machineAxisOverrides: { 'leg press': 'quad' },
+    catalog: ['Leg press', 'Remada Cloud v21']
+  });
+  assert.equal(applied, true, 'Newer cloud prefs must be applied');
+  assert.equal(sandbox.__getAppState().userProfile.heightCm, 181);
+  assert.ok(sandbox.__getCatalog().includes('Remada Cloud v21'));
+  const ignoredStale = sandbox.applyCloudPreferencesIfNewer({ version: 1, updatedAt: 4000, userProfile: { heightCm: 160 } });
+  assert.equal(ignoredStale, false, 'Older cloud prefs must not overwrite newer local prefs');
+
+  // Apps Script savePrefs, fixFormulas & userPrefs in doGet
+  const gasCode = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8');
+  const propsMap = { API_TOKEN: 'unit-tok' };
+  const formulaWrites = {};
+  const makeRange = (sheetName, a1) => ({
+    setValue: (v) => { formulaWrites[`${sheetName}!${a1}:val`] = v; },
+    setFormula: (f) => { formulaWrites[`${sheetName}!${a1}`] = f; },
+    getValues: () => [[]],
+    getDisplayValues: () => [[]],
+    setValues: () => {},
+    setNumberFormat: () => {}
+  });
+  const fakeSheet = (name) => ({
+    getLastRow: () => 12,
+    getRange: (a1) => makeRange(name, a1)
+  });
+  const gasSandbox = {
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => (k in propsMap ? propsMap[k] : null),
+        setProperty: (k, v) => { propsMap[k] = String(v); }
+      })
+    },
+    LockService: { getScriptLock: () => ({ waitLock: () => {}, releaseLock: () => {} }) },
+    CacheService: { getScriptCache: () => ({ get: () => null, put: () => {} }) },
+    ContentService: {
+      MimeType: { JSON: 'JSON' },
+      createTextOutput: (txt) => ({ setMimeType: () => ({ getContent: () => txt }) })
+    },
+    SpreadsheetApp: {
+      openById: () => ({
+        getSheetByName: (n) => fakeSheet(n),
+        getSheets: () => [fakeSheet('Pagina1')]
+      })
+    },
+    console
+  };
+  vm.runInNewContext(gasCode, gasSandbox);
+
+  // Unauthorized blocked
+  const unauthFix = JSON.parse(gasSandbox.doPost({ postData: { contents: JSON.stringify({ action: 'fixFormulas', token: 'wrong' }) } }).getContent());
+  assert.equal(unauthFix.code, 'UNAUTHORIZED');
+
+  // Authorized fixFormulas updates Dashboard H11:I22 + Treinos ISNUMBER filter
+  const okFix = JSON.parse(gasSandbox.doPost({ postData: { contents: JSON.stringify({ action: 'fixFormulas', token: 'unit-tok' }) } }).getContent());
+  assert.equal(okFix.status, 'ok');
+  assert.ok(formulaWrites['Treinos!R6'].includes('ISNUMBER(R10:R)'), 'Treinos!R6 must filter out non-date Referencia row');
+  assert.ok(formulaWrites['Dashboard!H11'].includes('>=14'), 'Dashboard!H11 must use v2.0 <40kg->14r / >=40kg->12r double progression');
+  assert.ok(formulaWrites['Dashboard!R6'].includes('ISNUMBER(Treinos!R10:R)'), 'Dashboard!R6 must filter out non-date Referencia row');
+
+  // Authorized savePrefs + doGet?action=sync round-trip
+  const saveRes = JSON.parse(gasSandbox.doPost({
+    postData: { contents: JSON.stringify({ action: 'savePrefs', token: 'unit-tok', prefs: { updatedAt: 9999, userProfile: { heightCm: 179 } } }) }
+  }).getContent());
+  assert.equal(saveRes.status, 'ok');
+  assert.equal(saveRes.saved, true);
+  const syncGet = JSON.parse(gasSandbox.doGet({ parameter: { action: 'sync', token: 'unit-tok' } }).getContent());
+  assert.equal(syncGet.status, 'ok');
+  assert.equal(syncGet.userPrefs.userProfile.heightCm, 179);
+
+  // Zero unused icons in src/data/icons.js
+  const iconsSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'icons.js'), 'utf8');
+  const iconKeys = [...iconsSrc.matchAll(/^\s*'([a-z0-9-]+)':/gm)].map(m => m[1]);
+  const allSrcText = walkFiles(path.join(ROOT, 'src'))
+    .filter(f => /\.(html|js)$/.test(f) && !f.endsWith('icons.js'))
+    .map(f => fs.readFileSync(f, 'utf8'))
+    .join('\n');
+  const unused = iconKeys.filter(k => !allSrcText.includes(k));
+  assert.deepEqual(unused, [], `Unused icons found in src/data/icons.js: ${unused.join(', ')}`);
+
+  // PWA PNG icons present in dist/ & manifest.webmanifest
+  for (const asset of ['icon-180.png', 'icon-192.png', 'icon-512.png']) {
+    const p = path.join(ROOT, 'dist', asset);
+    assert.ok(fs.existsSync(p) && fs.statSync(p).size > 500, `Missing PWA icon in dist/: ${asset}`);
+  }
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'dist', 'manifest.webmanifest'), 'utf8'));
+  assert.ok(manifest.icons.some(ic => ic.sizes === '192x192' && ic.type === 'image/png'), 'Manifest must include 192x192 PNG');
+  assert.ok(manifest.icons.some(ic => ic.sizes === '512x512' && ic.type === 'image/png'), 'Manifest must include 512x512 PNG');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

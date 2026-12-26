@@ -31,6 +31,11 @@ function setDashboardCardioLens(lensKey) {
   renderDashboard();
 }
 
+function setDashboardZ2SurfaceFilter(filterKey) {
+  appState.dashboardZ2SurfaceFilter = filterKey === 'esteira' ? 'esteira' : 'all';
+  renderDashboard();
+}
+
 function setDashboardBioLens(lensKey) {
   appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : 'pct';
   renderDashboard();
@@ -460,14 +465,41 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   const cardioChartEl = document.getElementById('dashChartCardio');
   const cardioLegendEl = document.getElementById('dashCardioLegend');
   const cardioAlertsEl = document.getElementById('dashAlertsCardio');
+  const surfacePillsEl = document.getElementById('dashZ2SurfacePills');
 
   if (lens === 'z2') {
     setTxt('dashCardioCardTitle', `Zona 2 • Eficiência Mitocondrial (${zones.z2Min}–${zones.z2Max} bpm)`);
-    const z2Source = z2Curr.length > 0 ? z2Curr : (dashboardData.z2Sessions || []);
+    const z2Raw = z2Curr.length > 0 ? z2Curr : (dashboardData.z2Sessions || []);
+    const hasOutdoor = z2Raw.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
+    const surfFilter = appState.dashboardZ2SurfaceFilter === 'esteira' ? 'esteira' : 'all';
+
+    if (surfacePillsEl) {
+      if (hasOutdoor) {
+        surfacePillsEl.classList.remove('hidden');
+        const allBtn = document.getElementById('dashZ2SurfBtn-all');
+        const estBtn = document.getElementById('dashZ2SurfBtn-esteira');
+        if (allBtn && estBtn) {
+          allBtn.className = surfFilter === 'all'
+            ? 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-white'
+            : 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+          estBtn.className = surfFilter === 'esteira'
+            ? 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+            : 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+        }
+      } else {
+        surfacePillsEl.classList.add('hidden');
+      }
+    }
+
+    const z2Source = (surfFilter === 'esteira' && hasOutdoor)
+      ? z2Raw.filter(r => typeof detectZone2Surface !== 'function' || detectZone2Surface(r.notes) !== 'rua')
+      : z2Raw;
+
     const z2Buckets = bucketizeRecords(z2Source, 'dateISO', periodKey).map(b => {
       const avgSpd = b.records.reduce((a, r) => a + (Number(r.speed) || 0), 0) / b.records.length;
       const avgFc = b.records.reduce((a, r) => a + (Number(r.fc) || 0), 0) / b.records.length;
       const avgFcMax = b.records.reduce((a, r) => a + (Number(r.fcMax) || Number(r.fc) || 0), 0) / b.records.length;
+      const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
       const evalZ2 = computeZone2Efficiency(avgSpd, avgFc, avgFcMax, getUserProfile());
       return {
         label: b.label,
@@ -475,20 +507,21 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         fc: Math.round(avgFc),
         fcMax: Math.round(avgFcMax),
         ef: evalZ2.ef,
-        drift: evalZ2.drift
+        drift: evalZ2.drift,
+        surfaceLabel: outdoorBucket ? 'Rua' : 'Esteira 1%'
       };
     });
 
     const latestZ2 = z2Buckets.length > 0 ? z2Buckets[z2Buckets.length - 1] : null;
     setTxt('dashCardioMainVal', latestZ2 ? `EF ${latestZ2.ef.toFixed(2).replace('.', ',')} m/bpm` : 'Sem registros Z2');
-    setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm (Alvo ${zones.z2Min}–${zones.z2Max})` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
+    setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm • ${latestZ2.surfaceLabel}` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
 
     if (z2Buckets.length >= 2) {
       const diffEf = z2Buckets[z2Buckets.length - 1].ef - z2Buckets[0].ef;
       const sign = diffEf >= 0 ? '+' : '';
       setTxt('dashCardioDeltaBadge', `${sign}${diffEf.toFixed(2).replace('.', ',')} EF no período`);
     } else {
-      setTxt('dashCardioDeltaBadge', `${z2Curr.length}x Z2 no período`);
+      setTxt('dashCardioDeltaBadge', `${z2Source.length}x Z2 no período`);
     }
 
     if (cardioLegendEl) {
@@ -506,7 +539,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         { chartId: 'cardio' }
       );
       const entries = z2Buckets.map((pt, idx) => ({
-        title: pt.label,
+        title: `${pt.label} • ${pt.surfaceLabel}`,
         ratioX: (idx + 0.5) / Math.max(1, z2Buckets.length),
         rows: [
           { label: 'EF Zona 2', value: `${pt.ef.toFixed(2).replace('.', ',')} m/bpm`, color: '#A4FF00' },
@@ -547,6 +580,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   }
 
   // --- LENTE PADRÃO: 4x4 NORUEGUÊS ---
+  if (surfacePillsEl) surfacePillsEl.classList.add('hidden');
   setTxt('dashCardioCardTitle', '4x4 & Zona 2 • Condicionamento Cardíaco');
   if (cardioLegendEl) {
     cardioLegendEl.innerHTML = `

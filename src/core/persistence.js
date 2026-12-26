@@ -27,8 +27,10 @@ let appState = {
   activeTab: 'hipertrofia',
   activePreset: 'suggested',
   cardioMode: '4x4',
+  z2Surface: 'esteira',
   dashboardPeriod: '30d',
   dashboardCardioLens: '4x4',
+  dashboardZ2SurfaceFilter: 'all',
   dashboardBioLens: 'pct',
   dashboardSelectedMachine: '',
   collapsedBisets: {},
@@ -519,6 +521,7 @@ function applyConfigBackupObject(data) {
     renderBisets();
   }
   syncState(true);
+  if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
 }
 
 function exportConfigBackupJSON() {

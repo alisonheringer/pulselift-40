@@ -95,49 +95,6 @@ function applyNewLastWorkoutData(dateFullStr, setsArray, sourceLabel = 'Planilha
   }
 }
 
-function parseGvizDateCell(cell) {
-  if (!cell) return null;
-  const rawVal = cell.v !== undefined && cell.v !== null ? String(cell.v).trim() : '';
-  const formatted = cell.f !== undefined && cell.f !== null ? String(cell.f).trim() : '';
-  const iso = normalizeToISODate(rawVal) || normalizeToISODate(formatted);
-  if (!iso) return null;
-  const [yyyy, mm, dd] = iso.split('-');
-  return {
-    iso,
-    full: `${dd}/${mm}/${yyyy}`,
-    short: `${dd}/${mm}`,
-    sortKey: Number(`${yyyy}${mm}${dd}`)
-  };
-}
-
-async function fetchGvizTableSafe(sheetName, rangeStr) {
-  if (!SPREADSHEET_ID) throw new Error('SPREADSHEET_ID not configured');
-  const urlsToTry = [
-    `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&range=${encodeURIComponent(rangeStr)}&_=${Date.now()}`
-  ];
-  if (sheetName === 'Página1') {
-    urlsToTry.push(`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&gid=0&range=${encodeURIComponent(rangeStr)}&_=${Date.now()}`);
-  }
-
-  for (const url of urlsToTry) {
-    for (const credMode of ['same-origin', 'omit']) {
-      try {
-        const res = await fetch(url, { method: 'GET', credentials: credMode });
-        if (!res.ok) continue;
-        const text = await res.text();
-        const startIdx = text.indexOf('{');
-        const endIdx = text.lastIndexOf('}');
-        if (startIdx === -1 || endIdx === -1) continue;
-        const json = JSON.parse(text.substring(startIdx, endIdx + 1));
-        if (json && json.table && Array.isArray(json.table.rows) && json.table.rows.length > 0) {
-          return json.table.rows;
-        }
-      } catch (e) {}
-    }
-  }
-  throw new Error('Empty gviz rows');
-}
-
 let lastSyncErrorCode = '';
 
 function resolveInitialWebhookUrl(defaultUrl, savedUrl, lastCiUrl) {
@@ -356,6 +313,9 @@ async function syncFromGoogleSheets(manualNotify = false) {
             if (data.lastDate && Array.isArray(data.lastSets) && data.lastSets.length > 0) {
               applyNewLastWorkoutData(data.lastDate, data.lastSets, 'Apps Script', false);
             }
+            if (data.userPrefs && typeof applyCloudPreferencesIfNewer === 'function') {
+              applyCloudPreferencesIfNewer(data.userPrefs);
+            }
             updatedFromCloud = true;
             syncSource = 'Apps Script';
           }
@@ -548,59 +508,6 @@ async function syncFromGoogleSheets(manualNotify = false) {
   } else if (!updatedFromCloud && syncErrorCode === 'UNAUTHORIZED') {
     showToast(syncErrorMessage || 'Informe seu API_TOKEN no ícone da nuvem.');
   }
-}
-
-function importPastedSheetRows() {
-  const ta = document.getElementById('pasteSheetRowsInput');
-  const raw = (ta?.value || '').trim();
-  if (!raw) {
-    showToast('Cole as linhas copiadas da planilha primeiro.');
-    return;
-  }
-
-  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-  const groupedByDate = {};
-  let lastDetectedDate = '';
-
-  lines.forEach((line, idx) => {
-    const cols = line.split('\t').map(c => c.trim());
-    if (cols.length >= 5) {
-      const dtStr = cols[0] || lastDetectedDate || formatDateBR(document.getElementById('workoutDate')?.value || getLocalISODate());
-      lastDetectedDate = dtStr;
-      const orderStr = cols[1];
-      const machine = cols[2];
-      const weight = parseFloat(cols[3].replace(',', '.'));
-      const reps = parseInt(cols[4], 10);
-      const parsedBiset = parseSetNumberFromOrderText(orderStr) || Math.ceil((idx + 1) / 2);
-      if (machine && !isNaN(weight) && !isNaN(reps)) {
-        if (!groupedByDate[dtStr]) groupedByDate[dtStr] = [];
-        groupedByDate[dtStr].push({ order: orderStr, biset: parsedBiset, machine, weight: Math.round(weight), reps });
-      }
-    } else if (cols.length >= 3) {
-      const dtStr = lastDetectedDate || formatDateBR(document.getElementById('workoutDate')?.value || getLocalISODate());
-      const machine = cols[0];
-      const weight = parseFloat(cols[1].replace(',', '.'));
-      const reps = parseInt(cols[2], 10);
-      if (machine && !isNaN(weight) && !isNaN(reps)) {
-        if (!groupedByDate[dtStr]) groupedByDate[dtStr] = [];
-        groupedByDate[dtStr].push({ biset: Math.ceil((idx + 1) / 2), machine, weight: Math.round(weight), reps });
-      }
-    }
-  });
-
-  const dateKeys = Object.keys(groupedByDate);
-  if (dateKeys.length === 0) {
-    showToast('Não foi possível identificar séries válidas no texto colado.');
-    return;
-  }
-
-  dateKeys.forEach(dKey => {
-    applyNewLastWorkoutData(dKey, groupedByDate[dKey], 'Importação Manual', false);
-  });
-
-  showToast(`${dateKeys.length} dia(s) de treino importado(s) para o histórico!`);
-  if (ta) ta.value = '';
-  closeSheetsConfigModal();
 }
 
 async function submitToSheets(target, bypassPartialCheck = false) {
@@ -933,113 +840,4 @@ function buildPayloadForTarget(target) {
   }
 
   return { error: 'Destino desconhecido.' };
-}
-
-function openSheetsConfigModal() {
-  const webhookInput = document.getElementById('sheetsWebhookInput');
-  const tokenInput = document.getElementById('sheetsTokenInput');
-  const autoBadge = document.getElementById('sheetsAutoUrlBadge');
-  const effectiveUrl = appState.sheetsWebhookUrl || DEFAULT_WEBHOOK_URL || '';
-  if (webhookInput) webhookInput.value = effectiveUrl;
-  if (tokenInput) tokenInput.value = appState.sheetsApiToken || '';
-  if (autoBadge) {
-    const isAuto = Boolean(DEFAULT_WEBHOOK_URL && effectiveUrl === DEFAULT_WEBHOOK_URL);
-    autoBadge.classList.toggle('hidden', !isAuto);
-  }
-  if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
-  updateSheetsConnectorIndicator();
-  const modal = document.getElementById('sheetsConfigModal');
-  if (modal) modal.classList.remove('hidden');
-}
-
-function closeSheetsConfigModal() {
-  const modal = document.getElementById('sheetsConfigModal');
-  if (modal) modal.classList.add('hidden');
-}
-
-function saveSheetsWebhookUrl() {
-  const input = document.getElementById('sheetsWebhookInput');
-  const tokenInput = document.getElementById('sheetsTokenInput');
-  let url = (input?.value || '').trim();
-  const token = (tokenInput?.value || '').trim();
-  if (!url && DEFAULT_WEBHOOK_URL) {
-    url = DEFAULT_WEBHOOK_URL;
-  }
-  appState.sheetsWebhookUrl = url;
-  appState.sheetsApiToken = token;
-  lastSyncErrorCode = '';
-  safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, url);
-  safeSetStorage(SHEETS_TOKEN_STORAGE_KEY, token);
-  if (DEFAULT_WEBHOOK_URL) {
-    safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
-  }
-
-  // Persist local anthropometric & cardiac profile if present in modal
-  const hEl = document.getElementById('profileHeightInput');
-  const bEl = document.getElementById('profileBirthYearInput');
-  const rEl = document.getElementById('profileRestingHrInput');
-  const mEl = document.getElementById('profileMaxHrInput');
-  if (hEl || bEl || rEl || mEl) {
-    const prevProfile = getUserProfile();
-    appState.userProfile = sanitizeUserProfile({
-      heightCm: hEl ? hEl.value : prevProfile.heightCm,
-      birthYear: bEl ? bEl.value : prevProfile.birthYear,
-      restingHr: rEl ? rEl.value : prevProfile.restingHr,
-      maxHr: mEl ? mEl.value : prevProfile.maxHr
-    });
-    safeSetStorage(USER_PROFILE_STORAGE_KEY, JSON.stringify(appState.userProfile));
-    if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
-    if (typeof updateZ2Analysis === 'function') updateZ2Analysis();
-    if (typeof updateBioAnalysis === 'function') updateBioAnalysis();
-    syncState(true);
-  }
-
-  updateSheetsConnectorIndicator();
-  closeSheetsConfigModal();
-  showToast(url ? 'Conexão e perfil fisiológico salvos!' : 'Perfil salvo (URL do Sheets removida).');
-  if (url && navigator.onLine) {
-    if (isSyncInProgress) {
-      setTimeout(() => syncFromGoogleSheets(true), 400);
-    } else {
-      syncFromGoogleSheets(true);
-    }
-  }
-}
-
-function updateSheetsConnectorIndicator() {
-  const dot = document.getElementById('sheetsStatusDot');
-  const badge = document.getElementById('pendingSyncBadge');
-  const box = document.getElementById('pendingQueueBox');
-  const boxTxt = document.getElementById('pendingQueueText');
-  const queue = getPendingSyncQueue();
-
-  if (badge) {
-    if (queue.length > 0) {
-      badge.textContent = String(queue.length);
-      badge.classList.remove('hidden');
-    } else {
-      badge.classList.add('hidden');
-    }
-  }
-  if (box && boxTxt) {
-    if (queue.length > 0) {
-      box.classList.remove('hidden');
-      boxTxt.textContent = `${queue.length} envio(s) guardado(s) aguardando internet.`;
-    } else {
-      box.classList.add('hidden');
-    }
-  }
-
-  if (!dot) return;
-  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://') && !lastSyncErrorCode) {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse';
-  } else {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-iosAmber';
-  }
-}
-
-function copyAppsScriptCode() {
-  const scriptCode = __INJECT_APPS_SCRIPT_JSON__;
-  copyTextToClipboard(scriptCode);
-  showToast('Script Completo (SCHEMA_PL40 v2 + LockService + Idempotência) copiado!');
 }

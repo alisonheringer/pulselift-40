@@ -4,6 +4,7 @@ function saveCatalog() {
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(sanitizeMachineAxisOverrides(appState.machineAxisOverrides)));
   }
   syncState();
+  if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
 }
 
 function getMachineBestPR(machineName) {

@@ -18,6 +18,7 @@ const JS_MODULES = [
   'src/core/utils.js',
   'src/core/physiology.js',
   'src/core/persistence.js',
+  'src/core/sync-config.js',
   'src/core/sync.js',
   'src/ui/hypertrophy.js',
   'src/ui/cardio.js',
@@ -56,6 +57,38 @@ function resolveBuildWebhookUrl() {
   return '';
 }
 
+function compactCss(cssText) {
+  return cssText
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+    .join('\n')
+    .replace(/\s*\{\s*/g, '{')
+    .replace(/\s*\}\s*/g, '}\n')
+    .replace(/;\s*/g, ';')
+    .trim();
+}
+
+function compactHtmlShell(shellText) {
+  return shellText
+    .split('\n')
+    .map(line => {
+      if (line === '  </script>' || line.includes('/* __INJECT_CSS__ */') || line.includes('/* __INJECT_JS__ */')) {
+        return line;
+      }
+      return line.trim();
+    })
+    .filter(line => line.length > 0)
+    .join('\n');
+}
+
+function compactJsModule(jsText) {
+  return jsText
+    .replace(/\n{3,}/g, '\n\n')
+    .trimEnd();
+}
+
 function build() {
   const shell = readChecked('src/ui/shell.html');
   const css = readChecked('src/styles/theme.css');
@@ -75,11 +108,8 @@ function build() {
     throw new Error(`CSS compiler found unsupported utility classes: ${compiledUtils.unknown.join(', ')}`);
   }
 
-  const combinedCss = `${compiledUtils.css}\n\n/* === CUSTOM THEME: src/styles/theme.css === */\n${css.content.trimEnd()}`;
-  const bundledCss = combinedCss
-    .split('\n')
-    .map(line => (line.length ? '    ' + line : ''))
-    .join('\n');
+  const combinedCss = `${compiledUtils.css}\n${css.content.trimEnd()}`;
+  const bundledCss = compactCss(combinedCss);
 
   const bundledJs = jsParts
     .map(part => {
@@ -93,17 +123,12 @@ function build() {
           () => `const DEFAULT_WEBHOOK_URL = ${JSON.stringify(buildWebhookUrl)};`
         );
       }
-      const indented = resolvedContent
-        .trimEnd()
-        .split('\n')
-        .map(line => (line.length ? '    ' + line : ''))
-        .join('\n');
-      return `    // === MODULE: ${part.relPath} ===\n${indented}`;
+      return `// === MODULE: ${part.relPath} ===\n${compactJsModule(resolvedContent)}`;
     })
-    .join('\n\n');
+    .join('\n');
 
   const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
-  let output = shell.content
+  let output = compactHtmlShell(shell.content)
     .replace('/* __INJECT_CSS__ */', () => bundledCss)
     .replace('/* __INJECT_JS__ */', () => bundledJs);
 
@@ -113,7 +138,7 @@ function build() {
   fs.writeFileSync(DIST_HTML, output, 'utf8');
 
   const pwaDir = path.join(ROOT, 'src', 'pwa');
-  const pwaAssets = ['manifest.webmanifest', 'sw.js', 'icon.svg'];
+  const pwaAssets = ['manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
   for (const asset of pwaAssets) {
     const srcAsset = path.join(pwaDir, asset);
     if (fs.existsSync(srcAsset)) {

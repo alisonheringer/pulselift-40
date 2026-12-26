@@ -98,6 +98,34 @@ function updateHiitAnalysis() {
   if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
 }
 
+function setZone2Surface(surface, shouldSync = true) {
+  const clean = surface === 'rua' ? 'rua' : 'esteira';
+  appState.z2Surface = clean;
+
+  const btnEst = document.getElementById('z2SurfaceBtn-esteira');
+  const btnRua = document.getElementById('z2SurfaceBtn-rua');
+  if (btnEst && btnRua) {
+    btnEst.className = clean === 'esteira'
+      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btnRua.className = clean === 'rua'
+      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
+      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+  }
+
+  const notesEl = document.getElementById('z2Notes');
+  if (notesEl && typeof formatZone2NotesWithSurface === 'function') {
+    notesEl.value = formatZone2NotesWithSurface(notesEl.value, clean);
+  }
+  const subEl = document.getElementById('z2SurfaceSubLabel');
+  if (subEl) {
+    subEl.textContent = clean === 'rua' ? 'Corrida na Rua' : 'Esteira 1%';
+  }
+
+  updateZ2Analysis();
+  if (shouldSync) syncState();
+}
+
 function updateZ2Analysis() {
   const dist = parseFloat(document.getElementById('z2Dist')?.value) || 5.0;
   const speed = parseFloat(document.getElementById('z2Speed')?.value) || 10.4;
@@ -105,6 +133,24 @@ function updateZ2Analysis() {
   const rawFcMax = document.getElementById('z2FcMax')?.value;
   const fcMax = rawFcMax !== undefined && rawFcMax !== '' ? parseInt(rawFcMax, 10) : null;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
+  const notesVal = document.getElementById('z2Notes')?.value || '';
+  const detectedSurface = typeof detectZone2Surface === 'function' ? detectZone2Surface(notesVal) : (appState.z2Surface || 'esteira');
+  appState.z2Surface = detectedSurface;
+
+  const btnEst = document.getElementById('z2SurfaceBtn-esteira');
+  const btnRua = document.getElementById('z2SurfaceBtn-rua');
+  if (btnEst && btnRua) {
+    btnEst.className = detectedSurface === 'esteira'
+      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btnRua.className = detectedSurface === 'rua'
+      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
+      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+  }
+  const subEl = document.getElementById('z2SurfaceSubLabel');
+  if (subEl) {
+    subEl.textContent = detectedSurface === 'rua' ? 'Corrida na Rua' : 'Esteira 1%';
+  }
 
   const paceEl = document.getElementById('z2CalcPace');
   const timeEl = document.getElementById('z2TotalTime');

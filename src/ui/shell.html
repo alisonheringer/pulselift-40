@@ -12,7 +12,7 @@
   <meta name="description" content="PulseLift 40 — Motor Evolutivo 2.0 offline-first para hipertrofia, 4x4 Norueguês, Zona 2 e bioimpedância." />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
   <title>PulseLift 40 • Motor Evolutivo</title>
   <style>
 /* __INJECT_CSS__ */
@@ -68,6 +68,22 @@
     </div>
   </header>
 
+  <!-- DISCRETE PWA UPDATE BANNER (HIDDEN UNTIL NEW SERVICE WORKER IS WAITING) -->
+  <div id="swUpdateBanner" class="hidden max-w-3xl mx-auto px-2.5 pt-2">
+    <div class="bg-iosBlue/15 border border-iosBlue/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-iosBlue shrink-0"></i>
+        <span class="text-zinc-100 font-semibold truncate">Nova versão do PulseLift 40 pronta.</span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button type="button" onclick="applyPendingPwaUpdate()" class="px-2.5 py-1 rounded-lg bg-iosBlue text-white text-[11px] font-bold active:scale-[0.97] transition-ui">Atualizar</button>
+        <button type="button" onclick="dismissSwUpdateBanner()" aria-label="Dispensar aviso de atualização" class="p-1 text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MAIN CONTAINER -->
   <main class="max-w-3xl mx-auto px-2 pt-2.5 pb-10 space-y-2.5">
 
@@ -105,6 +121,15 @@
           </button>
 
         </div>
+      </div>
+
+      <!-- SMART DELOAD RECOMMENDATION BAR (HIDDEN WHEN MOTOR IS GREEN) -->
+      <div id="hypertrophyDeloadBanner" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="shield-alert" class="w-4 h-4 text-iosAmber shrink-0"></i>
+          <span id="hypertrophyDeloadReason" class="text-[11px] text-zinc-100 font-medium truncate">Motor em alerta: deload -10% em placas de 5 kg disponível.</span>
+        </div>
+        <button type="button" id="btnApplySmartDeload" onclick="applySmartDeloadSession()" class="px-2.5 py-1.5 rounded-lg bg-iosAmber text-black text-[10px] font-extrabold shrink-0 active:scale-[0.97] transition-ui">Aplicar Deload</button>
       </div>
 
       <!-- APPLE FITNESS ACTIVITY RINGS & COMPACT TELEMETRY SUMMARY -->
@@ -344,12 +369,18 @@
       <!-- MODULE 2B: ZONA 2 -->
       <div id="cardioModule-z2" class="hidden space-y-3">
         <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-3">
-          <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+          <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 flex-wrap">
             <div>
               <h3 class="text-sm font-bold text-white">Corrida Zona 2 (5 km)</h3>
-              <p class="text-[11px] text-zinc-400">Meta Karvonen: <strong id="z2KarvonenRangeText">134 a 147 bpm</strong> (Esteira 1%).</p>
+              <p class="text-[11px] text-zinc-400">Meta Karvonen: <strong id="z2KarvonenRangeText">134 a 147 bpm</strong> (<span id="z2SurfaceSubLabel">Esteira 1%</span>).</p>
             </div>
-            <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateZ2Analysis()" />
+            <div class="flex items-center gap-1.5">
+              <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="group" aria-label="Superfície da corrida Zona 2">
+                <button type="button" id="z2SurfaceBtn-esteira" onclick="setZone2Surface('esteira')" class="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand">Esteira 1%</button>
+                <button type="button" id="z2SurfaceBtn-rua" onclick="setZone2Surface('rua')" class="px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Rua</button>
+              </div>
+              <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateZ2Analysis()" />
+            </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
@@ -659,7 +690,7 @@
       </div>
 
       <!-- CARTÃO 2: 4x4 NORUEGUÊS & ZONA 2 (LENTE DUPLA) -->
-      <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
+      <div class="defer-below-fold bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
           <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-ringExercise flex items-center gap-1">
@@ -677,6 +708,14 @@
               <button type="button" id="dashCardioLens-z2" onclick="setDashboardCardioLens('z2')" class="px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Zona 2 (EF)</button>
             </div>
             <span id="dashCardioDeltaBadge" class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
+          </div>
+        </div>
+
+        <div id="dashZ2SurfacePills" class="hidden flex items-center justify-between gap-2 px-1">
+          <span class="text-[10px] font-mono text-zinc-400">Filtro de superfície Zona 2:</span>
+          <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="group" aria-label="Filtrar corridas Zona 2 por superfície">
+            <button type="button" id="dashZ2SurfBtn-all" onclick="setDashboardZ2SurfaceFilter('all')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-white">Todas</button>
+            <button type="button" id="dashZ2SurfBtn-esteira" onclick="setDashboardZ2SurfaceFilter('esteira')" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Só Esteira 1%</button>
           </div>
         </div>
 
@@ -699,7 +738,7 @@
       </div>
 
       <!-- CARTÃO 3: IMPEDÂNCIA (LENTE DUPLA: % COMPOSIÇÃO vs KG + EWMA + VISCERAL/RM) -->
-      <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
+      <div class="defer-below-fold bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
           <div class="min-w-0">
             <span class="text-[10px] font-bold uppercase tracking-wider text-iosEmerald flex items-center gap-1">
@@ -870,14 +909,19 @@
       </div>
 
       <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[10px] font-bold text-ringStand uppercase">Script Completo (Histórico Completo doGet + doPost)</span>
-          <button onclick="copyAppsScriptCode()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white flex items-center gap-1">
-            <i data-lucide="copy" class="w-3 h-3"></i> Copiar Script
-          </button>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[10px] font-bold text-ringStand uppercase">Apps Script &amp; Manutenção Cloud</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnFixSheetFormulas" onclick="runRemoteSheetFormulaFix()" class="px-2 py-1 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[10px] font-bold text-iosEmerald flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i> Reparar Fórmulas
+            </button>
+            <button type="button" onclick="copyAppsScriptCode()" class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3"></i> Copiar Script
+            </button>
+          </div>
         </div>
         <p class="text-[10px] text-zinc-400 leading-relaxed">
-          O aplicativo sincroniza automaticamente ao abrir, ao concluir treinos/impedância ou pelo botão manual ↻ (via protocolo `gviz` e `doGet`). Copie o script acima caso queira atualizar seu Apps Script com suporte completo a Hipertrofia, 4x4, Zona 2 e Impedância.
+          Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻. Use "Reparar Fórmulas" para atualizar os KPIs da planilha remotamente.
         </p>
       </div>
 

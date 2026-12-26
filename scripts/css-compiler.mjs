@@ -648,7 +648,8 @@ export function compileUtilitiesCSS(srcDir) {
     'chart-scrubber-line',
     'chart-tooltip',
     'modal-scroll-body',
-    'pr-glow-pulse'
+    'pr-glow-pulse',
+    'readiness-sheet'
   ]);
 
   for (const fullToken of tokens) {
@@ -660,7 +661,7 @@ export function compileUtilitiesCSS(srcDir) {
     const compiled = compileUtilityDeclaration(baseUtility);
     if (!compiled) {
       // Ignore obvious non-CSS words accidentally captured from JS strings
-      if (/^(?:bg|text|border|p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|w|h|min-|max-|flex|grid|gap-|space-|rounded|shadow|font-|tracking-|leading-|hover:|focus:|active:|sm:|md:|lg:|xl:|transition|duration|scale|translate|opacity|z-|inset|top-|bottom-|left-|right-)/.test(fullToken)) {
+      if (/^(?:bg-|text-|border-|p-|px-|py-|pt-|pb-|pl-|pr-|m-|mx-|my-|mt-|mb-|ml-|mr-|w-|h-|min-|max-|flex-|grid-|gap-|space-|rounded-|shadow-|font-|tracking-|leading-|hover:|focus:|active:|sm:|md:|lg:|xl:|transition-|duration-|scale-|translate-|opacity-|z-|inset-|top-|bottom-|left-|right-)/.test(fullToken)) {
         unknown.push(fullToken);
       }
       continue;

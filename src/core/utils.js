@@ -72,10 +72,11 @@ function buildRequestId(target, sheet, startCol, rows) {
 function computeProgressionStep(w, r) {
   const weight = parseInt(w, 10) || 0;
   const reps = parseInt(r, 10) || 0;
-  if (reps >= 12) {
+  const repTarget = weight < 40 ? 14 : 12;
+  if (reps >= repTarget) {
     return { weight: weight + 5, reps: 10, badge: '+5 kg' };
-  } else if (reps >= 8 && reps <= 10) {
-    const nextR = Math.min(12, reps + 2);
+  } else if (reps >= 8 && reps <= repTarget - 2) {
+    const nextR = Math.min(repTarget, reps + 2);
     const diff = nextR - reps;
     return { weight: weight, reps: nextR, badge: `+${diff} rep${diff > 1 ? 's' : ''}` };
   } else {
@@ -262,6 +263,7 @@ function detectMachineStagnation(hypertrophySessions, minConsecutive = 3) {
     if (!anyGain) {
       const first = recent[0];
       const last = recent[recent.length - 1];
+      const targetReps = last.weight < 40 ? 14 : 12;
       stagnated.push({
         machine: last.displayName,
         sessionsCount: minConsecutive,
@@ -269,7 +271,7 @@ function detectMachineStagnation(hypertrophySessions, minConsecutive = 3) {
         lastReps: last.reps,
         sinceDateISO: first.dateISO,
         lastDateISO: last.dateISO,
-        actionHint: last.reps >= 12 ? 'subir +5 kg (10 reps)' : 'buscar +1 rep ou descanso extra'
+        actionHint: last.reps >= targetReps ? 'subir +5 kg (10 reps)' : 'buscar +1 rep ou descanso extra'
       });
     }
   });

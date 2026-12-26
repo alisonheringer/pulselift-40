@@ -17,6 +17,7 @@ let appState = {
   sets: [],
   sheetsWebhookUrl: DEFAULT_WEBHOOK_URL,
   sheetsApiToken: '',
+  userProfile: { ...DEFAULT_USER_PROFILE },
   bioDirty: false,
   hiitDirty: false,
   updatedAt: Date.now()
@@ -120,6 +121,7 @@ function syncState(immediateDeep = false) {
     customBaseSets: appState.customBaseSets || DEFAULT_BASE_SETS,
     sets: appState.sets || [],
     catalog: MACHINE_CATALOG,
+    userProfile: getUserProfile(),
     bioDirty: Boolean(appState.bioDirty),
     hiitDirty: Boolean(appState.hiitDirty),
     forms: collectFormValues()
@@ -357,11 +359,12 @@ async function flushPendingSyncQueue(silent = false) {
 function buildConfigBackupPayload() {
   return {
     app: 'PulseLift40',
-    backupVersion: 1,
+    backupVersion: 2,
     schemaVersion: SCHEMA_PL40.version,
     exportedAt: new Date().toISOString(),
     catalog: [...(MACHINE_CATALOG || DEFAULT_MACHINE_CATALOG)],
     customBaseSets: JSON.parse(JSON.stringify(appState.customBaseSets || DEFAULT_BASE_SETS)),
+    userProfile: getUserProfile(),
     settings: {
       activePreset: appState.activePreset || 'suggested',
       cardioMode: appState.cardioMode || '4x4',
@@ -416,7 +419,11 @@ function parseAndValidateConfigBackup(rawText) {
     });
   }
 
-  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0) {
+  const rawProfile = (parsed.userProfile && typeof parsed.userProfile === 'object')
+    ? sanitizeUserProfile(parsed.userProfile)
+    : null;
+
+  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile) {
     return { ok: false, error: 'Backup vazio: nenhum exercício ou treino Base encontrado.' };
   }
 
@@ -432,6 +439,7 @@ function parseAndValidateConfigBackup(rawText) {
     data: {
       catalog: cleanCatalog,
       customBaseSets: cleanBaseSets,
+      userProfile: rawProfile,
       settings: {
         activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
         cardioMode: validCardio.includes(rawSettings.cardioMode) ? rawSettings.cardioMode : null,
@@ -451,6 +459,11 @@ function applyConfigBackupObject(data) {
   if (Array.isArray(data.customBaseSets) && data.customBaseSets.length > 0) {
     appState.customBaseSets = JSON.parse(JSON.stringify(data.customBaseSets));
   }
+  if (data.userProfile && typeof data.userProfile === 'object') {
+    appState.userProfile = sanitizeUserProfile(data.userProfile);
+    safeSetStorage(USER_PROFILE_STORAGE_KEY, JSON.stringify(appState.userProfile));
+    if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
+  }
   if (data.settings) {
     if (data.settings.sheetsWebhookUrl) {
       appState.sheetsWebhookUrl = data.settings.sheetsWebhookUrl;
@@ -469,6 +482,9 @@ function applyConfigBackupObject(data) {
   if (typeof renderCatalogList === 'function') renderCatalogList();
   if (typeof updatePresetHeaderCards === 'function') updatePresetHeaderCards();
   if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
+  if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
+  if (typeof updateZ2Analysis === 'function') updateZ2Analysis();
+  if (typeof updateBioAnalysis === 'function') updateBioAnalysis();
   if (appState.activePreset === 'base' && typeof hasOngoingWorkoutProgress === 'function' && !hasOngoingWorkoutProgress()) {
     applySessionPresetData('base', false);
   } else if (typeof renderBisets === 'function') {

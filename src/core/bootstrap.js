@@ -115,6 +115,15 @@ window.addEventListener('DOMContentLoaded', async () => {
     const tokenInput = document.getElementById('sheetsTokenInput');
     if (tokenInput) tokenInput.value = savedToken;
 
+    const savedProfile = safeGetStorage(USER_PROFILE_STORAGE_KEY);
+    if (savedProfile) {
+      try {
+        appState.userProfile = sanitizeUserProfile(JSON.parse(savedProfile));
+      } catch (e) {
+        appState.userProfile = { ...DEFAULT_USER_PROFILE };
+      }
+    }
+
     const savedCatalog = safeGetStorage('pulselift40_catalog_v1');
     if (savedCatalog) {
       try {
@@ -145,6 +154,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (Array.isArray(bestSnapshot.catalog) && bestSnapshot.catalog.length > 0) {
         MACHINE_CATALOG = bestSnapshot.catalog;
       }
+      if (!savedProfile && bestSnapshot.userProfile) {
+        appState.userProfile = sanitizeUserProfile(bestSnapshot.userProfile);
+      }
       appState.sets = bestSnapshot.sets;
       normalizeSetsOrder();
       applyFormValues(bestSnapshot.forms);
@@ -171,12 +183,28 @@ window.addEventListener('DOMContentLoaded', async () => {
     updateHiitAnalysis();
     updateZ2Analysis();
     updateBioAnalysis();
+    updateMotorReadinessUI();
     updateSheetsConnectorIndicator();
     syncState(true);
     requestWakeLock();
     registerPwaServiceWorker();
     renderDashboard();
     safeCreateIcons();
+
+    // Progressive-enhancement light-dismiss fallback for <dialog closedby="any"> (Safari)
+    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+      const isOutsideDialog = (evt, dlg) => {
+        const r = dlg.getBoundingClientRect();
+        return evt.clientX < r.left || evt.clientX > r.right || evt.clientY < r.top || evt.clientY > r.bottom;
+      };
+      document.querySelectorAll('dialog[closedby="any"]').forEach(dlg => {
+        let pressedOutside = false;
+        dlg.addEventListener('pointerdown', (evt) => { pressedOutside = isOutsideDialog(evt, dlg); });
+        dlg.addEventListener('pointerup', (evt) => {
+          if (pressedOutside && isOutsideDialog(evt, dlg)) dlg.close();
+        });
+      });
+    }
 
     if (navigator.onLine) {
       flushPendingSyncQueue(true);
@@ -236,5 +264,6 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeSheetsConfigModal();
     closeSessionProtectModal();
+    closeReadinessBottomSheet();
   }
 });

@@ -16,6 +16,7 @@ const JS_MODULES = [
   'src/data/schema.js',
   'src/data/icons.js',
   'src/core/utils.js',
+  'src/core/physiology.js',
   'src/core/persistence.js',
   'src/core/sync.js',
   'src/ui/hypertrophy.js',

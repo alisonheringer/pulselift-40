@@ -577,10 +577,13 @@ function updateSummaryMetrics() {
     const tonRatio = projectedTon > 0 ? Math.min(1, completedTon / projectedTon) : 0;
     ringTonEl.style.strokeDashoffset = c2 - (c2 * tonRatio);
   }
+  const relStrength = typeof computeRelativeStrengthIndex === 'function'
+    ? computeRelativeStrengthIndex(appState.sets, dashboardData.hypertrophySessions, LAST_WORKOUT_SETS)
+    : { indexPct: Math.min(100, (peak1RM / 120) * 100), ratio: Math.min(1, peak1RM / 120), prCount: 0 };
+
   if (ring1RMEl) {
     const c3 = 150.80;
-    const rmRatio = Math.min(1, peak1RM / 120);
-    ring1RMEl.style.strokeDashoffset = c3 - (c3 * rmRatio);
+    ring1RMEl.style.strokeDashoffset = c3 - (c3 * relStrength.ratio);
   }
 
   const setTxt = (id, txt) => {
@@ -608,5 +611,16 @@ function updateSummaryMetrics() {
 
   setTxt('metricPeak1RM', peak1RM.toFixed(1).replace('.', ','));
   setTxt('metricPeakMachine', `Pico: ${peakMachine}`);
+  const relBadgeEl = document.getElementById('metricRelStrengthBadge');
+  if (relBadgeEl) {
+    const idxPct = relStrength.indexPct || 0;
+    if (idxPct > 100.2) {
+      relBadgeEl.textContent = `+${(idxPct - 100).toFixed(1).replace('.', ',')}% PR`;
+      relBadgeEl.className = 'text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-ringStand/20 text-ringStand';
+    } else {
+      relBadgeEl.textContent = `${Math.round(idxPct)}% ref.`;
+      relBadgeEl.className = 'text-[9px] font-mono px-1 py-0.5 rounded bg-white/5 text-zinc-400';
+    }
+  }
   updatePresetHeaderCards();
 }

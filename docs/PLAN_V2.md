@@ -64,10 +64,10 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 - [x] Aceite: `npm run verify` + `npm run test:e2e` 100% offline sem requisições externas, zero overflow em `390x844` e `1280x800`.
 
 ### Onda 2 — Synapse Physiology Engine & Perfil Local
-- [ ] Pré-voo B.2: testar leitura `gsheets readonly` na planilha `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`).
-- [ ] Criar `src/core/physiology.js` (EWMA, FFMI, Razão M/F, Score 0–100 + Bottom Sheet, Dupla Progressão `<40 kg` vs `>=40 kg`, 3º Anel relativo, VO2 operacional ACSM 1%, EF Zona 2 + Cartão de Decisão).
-- [ ] Adicionar Perfil Antropométrico/Cardíaco no modal de configuração e no Backup JSON (sem `API_TOKEN`).
-- [ ] Aceite: novos testes unitários matemáticos em `scripts/test.mjs` (ASCII puro) + `npm run verify` 100% verde.
+- [x] Pré-voo B.2: testar leitura `gsheets readonly` na planilha `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`).
+- [x] Criar `src/core/physiology.js` (EWMA, FFMI, Razão M/F, Score 0–100 + Bottom Sheet, Dupla Progressão `<40 kg` vs `>=40 kg`, 3º Anel relativo, VO2 operacional ACSM 1%, EF Zona 2 + Cartão de Decisão).
+- [x] Adicionar Perfil Antropométrico/Cardíaco no modal de configuração e no Backup JSON (sem `API_TOKEN`).
+- [x] Aceite: novos testes unitários matemáticos em `scripts/test.mjs` (ASCII puro) + `npm run verify` 100% verde.
 
 ### Onda 3 — Bento Cockpit OLED & Motor SVG 2.0 (`src/charts/`)
 - [ ] Bento Grid Superior no Dashboard: Anel Radial do Score `0–100`, Matriz de Consistência 12 semanas (84 dias) e Radar Biomecânico de 6 eixos (`Empurrar Horiz.`, `Empurrar Vert.`, `Puxar Vert.`, `Puxar Horiz.`, `Joelho/Quad.`, `Quadril/Posterior`).

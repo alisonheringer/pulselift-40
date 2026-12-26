@@ -72,6 +72,7 @@ const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
 const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';
 const SHEETS_TOKEN_STORAGE_KEY = 'pulselift40_sheets_token';
+const USER_PROFILE_STORAGE_KEY = 'pulselift40_user_profile_v1';
 const SNAPSHOT_STORAGE_KEY = 'pulselift40_snapshot_v5';
 const CLOUD_HISTORY_CACHE_KEY = 'pulselift40_cloud_history_v3';
 const PENDING_QUEUE_KEY = 'pulselift40_pending_queue_v1';

@@ -526,6 +526,7 @@ async function syncFromGoogleSheets(manualNotify = false) {
   lastSyncErrorCode = updatedFromCloud ? '' : syncErrorCode;
   applyBioAutoFill(false);
   applyHiitAutoSuggestion(false);
+  if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
   saveCloudHistoryCache();
   renderDashboard();
   updateRecurringSyncStatusUI(syncSource, updatedFromCloud ? '' : syncErrorMessage);
@@ -945,6 +946,7 @@ function openSheetsConfigModal() {
     const isAuto = Boolean(DEFAULT_WEBHOOK_URL && effectiveUrl === DEFAULT_WEBHOOK_URL);
     autoBadge.classList.toggle('hidden', !isAuto);
   }
+  if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
   updateSheetsConnectorIndicator();
   const modal = document.getElementById('sheetsConfigModal');
   if (modal) modal.classList.remove('hidden');
@@ -971,9 +973,30 @@ function saveSheetsWebhookUrl() {
   if (DEFAULT_WEBHOOK_URL) {
     safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
   }
+
+  // Persist local anthropometric & cardiac profile if present in modal
+  const hEl = document.getElementById('profileHeightInput');
+  const bEl = document.getElementById('profileBirthYearInput');
+  const rEl = document.getElementById('profileRestingHrInput');
+  const mEl = document.getElementById('profileMaxHrInput');
+  if (hEl || bEl || rEl || mEl) {
+    const prevProfile = getUserProfile();
+    appState.userProfile = sanitizeUserProfile({
+      heightCm: hEl ? hEl.value : prevProfile.heightCm,
+      birthYear: bEl ? bEl.value : prevProfile.birthYear,
+      restingHr: rEl ? rEl.value : prevProfile.restingHr,
+      maxHr: mEl ? mEl.value : prevProfile.maxHr
+    });
+    safeSetStorage(USER_PROFILE_STORAGE_KEY, JSON.stringify(appState.userProfile));
+    if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
+    if (typeof updateZ2Analysis === 'function') updateZ2Analysis();
+    if (typeof updateBioAnalysis === 'function') updateBioAnalysis();
+    syncState(true);
+  }
+
   updateSheetsConnectorIndicator();
   closeSheetsConfigModal();
-  showToast(url ? 'Conexão direta com Google Sheets salva!' : 'URL removida.');
+  showToast(url ? 'Conexão e perfil fisiológico salvos!' : 'Perfil salvo (URL do Sheets removida).');
   if (url && navigator.onLine) {
     if (isSyncInProgress) {
       setTimeout(() => syncFromGoogleSheets(true), 400);

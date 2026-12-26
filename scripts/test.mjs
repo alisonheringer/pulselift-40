@@ -197,6 +197,7 @@ test('Refactor parity: all 96 functions from legacy monolith exist in dist/index
 test('Unit tests: progression, BRT local date, Zone 2 metrics, and 4 payload contracts', () => {
   const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
   const syncSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'sync.js'), 'utf8')
     .replace('__INJECT_APPS_SCRIPT_JSON__', '""');
@@ -231,13 +232,17 @@ test('Unit tests: progression, BRT local date, Zone 2 metrics, and 4 payload con
     document: { getElementById: (id) => fakeInputs[id] || null },
     console
   };
-  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}\n${syncSrc}`, sandbox);
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${syncSrc}`, sandbox);
 
-  // Progression rules (5 kg jumps only)
+  // Calibrated double progression rules (5 kg plates strictly: >=40 kg jumps at 12 reps; <40 kg consolidates 14 reps)
   assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 12)), { weight: 45, reps: 10, badge: '+5 kg' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 11)), { weight: 40, reps: 12, badge: '+1 rep' });
   assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 8)), { weight: 30, reps: 10, badge: '+2 reps' });
   assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 10)), { weight: 30, reps: 12, badge: '+2 reps' });
-  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 11)), { weight: 30, reps: 12, badge: '+1 rep' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 11)), { weight: 30, reps: 13, badge: '+2 reps' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 12)), { weight: 30, reps: 14, badge: '+2 reps' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 13)), { weight: 30, reps: 14, badge: '+1 rep' });
+  assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 14)), { weight: 35, reps: 10, badge: '+5 kg' });
   assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(30, 7)), { weight: 30, reps: 8, badge: '+1 rep' });
 
   // Local BRT date (23:30 local must stay on same calendar day)
@@ -542,9 +547,10 @@ test('PWA, Zero-CDN, Mobile-Native, iOS Safari, UTF-8 codec, and WCAG checks', (
   // Test UTF-8 round-trip of encodeSnapshotToHash / decodeSnapshotFromHash
   const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
   const sandbox = { window: {}, console, TextEncoder, TextDecoder, btoa, atob };
-  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}`, sandbox);
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}`, sandbox);
   const sample = { title: 'Hipertrofia \u2022 Sugest\u00e3o \u2022 P\u00e1gina1', sets: [{ machine: 'Supino', weight: 40, reps: 10 }] };
   const encoded = sandbox.encodeSnapshotToHash(sample);
   assert.ok(encoded.length > 10, 'Encoded hash snapshot should be non-empty');
@@ -555,10 +561,11 @@ test('PWA, Zero-CDN, Mobile-Native, iOS Safari, UTF-8 codec, and WCAG checks', (
 test('Dashboard SVG: adaptive X-axis (<= 390px) and interactive tooltip markup', () => {
   const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
   const dashSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'dashboard.js'), 'utf8');
   const sandbox = { window: { innerWidth: 390 }, document: { getElementById: () => null }, console };
-  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}\n${dashSrc}`, sandbox);
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${dashSrc}`, sandbox);
 
   const narrowBioCfg = cloneRealm(sandbox.computeChartLayoutConfig(8, 390, true));
   assert.equal(narrowBioCfg.isNarrow, true);
@@ -656,17 +663,19 @@ test('Hypertrophy analytics: detectMachineStagnation covers plateau, load jump, 
   assert.equal(flagged[1].lastDateISO, '2026-11-13');
 });
 
-// 12. 1-click JSON backup & restore validation (never exports API_TOKEN)
-test('Backup & restore JSON: sanitizes inputs, rejects invalid payloads, and excludes API_TOKEN', () => {
+// 12. 1-click JSON backup & restore validation (never exports API_TOKEN, includes userProfile)
+test('Backup & restore JSON: sanitizes inputs, preserves userProfile, and excludes API_TOKEN', () => {
   const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
   const sandbox = { window: {}, document: { getElementById: () => null }, console };
-  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${persistSrc}`, sandbox);
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}`, sandbox);
 
   vm.runInNewContext(`
     appState.sheetsApiToken = 'top-secret-token-xyz';
     appState.sheetsWebhookUrl = 'https://script.google.com/macros/s/example-valid/exec';
+    appState.userProfile = { heightCm: 180, birthYear: 1984, restingHr: 55, maxHr: 184 };
     MACHINE_CATALOG = ['Arm curl', 'Supino custom'];
     appState.customBaseSets = [{ serie: 1, biset: 1, axis: 'Superior', machine: 'Supino custom', weight: 60, reps: 10, badge: '' }];
   `, sandbox);
@@ -677,16 +686,19 @@ test('Backup & restore JSON: sanitizes inputs, rejects invalid payloads, and exc
   assert.ok(!exportedJson.includes('top-secret-token-xyz'), 'Backup JSON must NEVER export API_TOKEN');
   assert.equal(exported.catalog.length, 2);
   assert.equal(exported.customBaseSets[0].weight, 60);
+  assert.equal(exported.userProfile.heightCm, 180);
+  assert.equal(exported.userProfile.restingHr, 55);
 
   // Reject malformed JSON and wrong app marker
   assert.equal(sandbox.parseAndValidateConfigBackup('{broken').ok, false);
   assert.equal(sandbox.parseAndValidateConfigBackup('{"app":"Other"}').ok, false);
 
-  // Sanitize unsafe webhook URL and duplicate machines
+  // Sanitize unsafe webhook URL, duplicate machines, and userProfile bounds
   const messy = JSON.stringify({
     app: 'PulseLift40',
     catalog: ['  Leg press  ', 'leg press', '', 'Remada'],
     customBaseSets: [{ biset: 1, axis: 'Inferior', machine: 'Leg press', weight: 90, reps: 12 }],
+    userProfile: { heightCm: 178, birthYear: 1985, restingHr: 56, maxHr: 186 },
     settings: { activePreset: 'base', cardioMode: 'z2', dashboardPeriod: '6m', sheetsWebhookUrl: 'javascript:alert(1)' }
   });
   const validated = cloneRealm(sandbox.parseAndValidateConfigBackup(messy));
@@ -694,12 +706,15 @@ test('Backup & restore JSON: sanitizes inputs, rejects invalid payloads, and exc
   assert.deepEqual(validated.data.catalog, ['Leg press', 'Remada']);
   assert.equal(validated.data.settings.sheetsWebhookUrl, '', 'Non-HTTPS webhook URL must be stripped');
   assert.equal(validated.data.settings.dashboardPeriod, '6m');
+  assert.equal(validated.data.userProfile.heightCm, 178);
+  assert.equal(validated.data.userProfile.maxHr, 186);
 
   // Apply restored backup and verify state update
   sandbox.applyConfigBackupObject(validated.data);
-  const after = cloneRealm(vm.runInNewContext('({ catalog: MACHINE_CATALOG, baseW: appState.customBaseSets[0].weight })', sandbox));
+  const after = cloneRealm(vm.runInNewContext('({ catalog: MACHINE_CATALOG, baseW: appState.customBaseSets[0].weight, height: appState.userProfile.heightCm })', sandbox));
   assert.deepEqual(after.catalog, ['Leg press', 'Remada']);
   assert.equal(after.baseW, 90);
+  assert.equal(after.height, 178);
 });
 
 // 13. CI/CD workflow verification for GitHub Pages and automatic Apps Script deploy
@@ -735,6 +750,7 @@ test('Auto webhook URL resolution, sync error reporting, and doGet error handlin
 
   const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
   const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
   const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
   const syncSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'sync.js'), 'utf8')
     .replace('__INJECT_APPS_SCRIPT_JSON__', '""');
@@ -779,7 +795,7 @@ test('Auto webhook URL resolution, sync error reporting, and doGet error handlin
     setTimeout,
     clearTimeout
   };
-  vm.runInNewContext([schemaSrc, utilsSrc, persistSrc, syncSrc].join('\n'), sandbox);
+  vm.runInNewContext([schemaSrc, utilsSrc, physioSrc, persistSrc, syncSrc].join('\n'), sandbox);
 
   // Case 1: Brand new device picks up CI URL automatically
   const r1 = cloneRealm(sandbox.resolveInitialWebhookUrl('https://script.google.com/macros/s/AKfycb12345678901234567890/exec', '', ''));
@@ -820,6 +836,109 @@ test('Auto webhook URL resolution, sync error reporting, and doGet error handlin
   assert.ok(elements.dashSyncPulseDot.className.includes('bg-iosAmber'), 'Dashboard sync dot must turn amber on sync error');
   assert.ok(syncSrc.includes('if (syncErrorMessage)'), 'syncFromGoogleSheets must surface syncErrorMessage to user');
   assert.ok(syncSrc.includes("syncErrorCode === 'UNAUTHORIZED'"), 'syncFromGoogleSheets must detect UNAUTHORIZED specifically');
+});
+
+// 15. Wave 2 Synapse Physiology Engine unit tests (EWMA, FFMI, Karvonen, VO2, Z2 EF, 3rd Ring, Readiness 0-100)
+test('Physiology Engine 2.0: EWMA, FFMI, Karvonen, ACSM VO2, Z2 EF, relative 3rd ring, and Readiness 0-100', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}`, sandbox);
+
+  // Default profile preserves exact 177 cm, Karvonen 134-147 bpm, and 4x4 157-176 bpm
+  const defZones = cloneRealm(sandbox.computeKarvonenZones());
+  assert.equal(defZones.heightCm, 177);
+  assert.equal(defZones.z2Min, 134);
+  assert.equal(defZones.z2Max, 147);
+  assert.equal(defZones.hiitMin, 157);
+  assert.equal(defZones.hiitMax, 176);
+
+  // EWMA (alpha = 0.25): first value unchanged, subsequent smoothed
+  const ewma = cloneRealm(sandbox.computeEWMA([22.0, 23.0, 22.2, 22.6], 0.25));
+  assert.equal(ewma[0], 22.0);
+  assert.equal(ewma[1], 22.25);
+  assert.equal(ewma[2], 22.24);
+  assert.equal(ewma[3], 22.33);
+
+  // FFMI & Muscle/Fat ratio
+  const ffmi = cloneRealm(sandbox.computeFFMI(77.4, 32.0, 177));
+  assert.equal(ffmi.leanMassKg, 52.63);
+  assert.equal(ffmi.ffmi, 16.8);
+  assert.equal(sandbox.computeMuscleToFatRatio(30.0, 32.0), 0.94);
+
+  // ACSM Operational VO2 at 1% incline (11.5 km/h, 172 bpm)
+  const vo2 = cloneRealm(sandbox.computeOperationalVO2(11.5, 172));
+  assert.ok(vo2.vo2Interval > 43.0 && vo2.vo2Interval < 44.2, `Unexpected VO2 interval: ${vo2.vo2Interval}`);
+  assert.ok(vo2.vo2MaxEst > 47.0 && vo2.vo2MaxEst < 49.5, `Unexpected VO2max est: ${vo2.vo2MaxEst}`);
+
+  // Zone 2 Efficiency Factor & Decision Card
+  const z2Good = cloneRealm(sandbox.computeZone2Efficiency(10.4, 136, 143));
+  assert.equal(z2Good.ef, 1.27);
+  assert.equal(z2Good.drift, 7);
+  assert.equal(z2Good.status, 'progress');
+  assert.equal(z2Good.suggestedNextSpeed, 10.6);
+
+  const z2High = cloneRealm(sandbox.computeZone2Efficiency(10.2, 168, 180));
+  assert.equal(z2High.status, 'above');
+  assert.equal(z2High.inZone, false);
+
+  const z2Drift = cloneRealm(sandbox.computeZone2Efficiency(10.4, 140, 156));
+  assert.equal(z2Drift.status, 'drift');
+  assert.equal(z2Drift.drift, 16);
+
+  // Relative 3rd Ring (Superacao Index against historical peak of exact scheduled machines)
+  const histSessions = [
+    {
+      dateISO: '2026-11-25',
+      sets: [
+        { machine: 'Leg press', weight: 90, reps: 12 }, // 1RM = 126
+        { machine: 'Arm curl', weight: 25, reps: 10 }   // 1RM = 33.33
+      ]
+    }
+  ];
+  const curMatching = [
+    { machine: 'Leg press', weight: 90, reps: 12 },
+    { machine: 'Arm curl', weight: 25, reps: 10 }
+  ];
+  const relEqual = cloneRealm(sandbox.computeRelativeStrengthIndex(curMatching, histSessions, []));
+  assert.equal(relEqual.indexPct, 100);
+  assert.equal(relEqual.ratio, 1);
+
+  const curPR = [
+    { machine: 'Leg press', weight: 95, reps: 10 }, // 126.67 > 126
+    { machine: 'Arm curl', weight: 25, reps: 12 }   // 35.0 > 33.33
+  ];
+  const relPR = cloneRealm(sandbox.computeRelativeStrengthIndex(curPR, histSessions, []));
+  assert.ok(relPR.indexPct > 100, `Expected >100% on PR circuit, got ${relPR.indexPct}`);
+  assert.equal(relPR.ratio, 1);
+  assert.equal(relPR.prCount, 2);
+
+  // Integrated Motor Readiness Score (0-100 across 4 systems) + Vagal fatigue safety override (<18 bpm)
+  const greenState = cloneRealm(sandbox.computeMotorReadinessScore({
+    bioHistory: [
+      { date: '2026-02-24', weight: 75.6, fat: 33.5, muscle: 28.9, visceral: 5 },
+      { date: '2026-11-09', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }
+    ],
+    hiitSessions: [{ dateISO: '2026-11-10', speedTiro: 11.5, fcFinal: 170, hrr60: 138, dropBpm: 32 }],
+    z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136, fcMax: 143 }],
+    hypertrophySessions: [
+      { dateISO: '2026-11-09', tonnage: 6400, sets: [{ machine: 'Leg press', weight: 80, reps: 12 }] },
+      { dateISO: '2026-11-11', tonnage: 6980, sets: [{ machine: 'Leg press', weight: 85, reps: 10 }] }
+    ]
+  }));
+  assert.equal(greenState.systems.length, 4);
+  assert.ok(greenState.score >= 80 && greenState.score <= 100, `Expected green score >=80, got ${greenState.score}`);
+  assert.equal(greenState.tier, 'verde');
+
+  const vagalFatigued = cloneRealm(sandbox.computeMotorReadinessScore({
+    bioHistory: [{ date: '2026-11-09', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }],
+    hiitSessions: [{ dateISO: '2026-11-14', speedTiro: 11.5, fcFinal: 172, hrr60: 155, dropBpm: 17 }],
+    z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136, fcMax: 143 }],
+    hypertrophySessions: [{ dateISO: '2026-11-11', tonnage: 6980, sets: [{ machine: 'Leg press', weight: 85, reps: 10 }] }]
+  }));
+  assert.equal(vagalFatigued.vagalDropBpm, 17);
+  assert.notEqual(vagalFatigued.tier, 'verde', 'HRR60 drop < 18 bpm must cap tier below verde');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

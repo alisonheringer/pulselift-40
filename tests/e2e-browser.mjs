@@ -256,20 +256,35 @@ async function run() {
     assert.equal(afterReload.collapsed1, true, 'Collapsed state must survive page reload');
     console.log('[PASS] E2E Persistence survived full page reload');
 
-    // 3. Navigate all 5 tabs + Zona 2 7-col payload + Bio + Dashboard + Catalog + Modal Escape
+    // 3. Navigate all 5 tabs + Zona 2 7-col payload + Bio + Dashboard + Catalog + Modal Escape + Readiness Sheet + Profile
     const flowCheck = await cdp.evalJS(`(() => {
       const results = {};
-      // Tab 2: Cardio -> Zona 2
+      // Readiness Bottom Sheet (native <dialog closedby="any">) from clickable header status pill
+      const badgeBtn = document.getElementById('motorStatusBadge');
+      if (badgeBtn) badgeBtn.click();
+      const sheetDlg = document.getElementById('readinessBottomSheet');
+      results.sheetOpened = Boolean(sheetDlg && sheetDlg.open);
+      results.sheetSystemsCount = document.querySelectorAll('#readinessSheetSystems > div').length;
+      results.sheetScoreValid = Number(document.getElementById('readinessSheetScore')?.textContent) >= 0;
+      closeReadinessBottomSheet();
+      results.sheetClosed = Boolean(sheetDlg && !sheetDlg.open);
+
+      // Tab 2: Cardio -> 4x4 VO2 + Zona 2 Decision Card & EF
       switchTab('cardio', false);
+      switchCardioMode('4x4', false);
+      updateHiitAnalysis();
+      results.hiitVo2Shown = Boolean(document.getElementById('hiitVo2Badge')?.textContent.includes('VO2'));
       switchCardioMode('z2', false);
       updateZ2Analysis();
       results.z2PayloadCols = buildPayloadForTarget('z2').rows[0].length;
+      results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('m/bpm'));
       results.z2Overflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 3: Impedancia
+      // Tab 3: Impedancia (EWMA, FFMI, M/F)
       switchTab('impedancia', false);
       updateBioAnalysis();
       results.bioMuscleKg = document.getElementById('bioCalcMuscleKg')?.textContent;
+      results.bioFfmiShown = Number((document.getElementById('bioFfmiVal')?.textContent || '0').replace(',', '.')) > 10;
       results.bioOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
       // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + 3-session stagnation on 390x844
@@ -322,29 +337,45 @@ async function run() {
       addCatalogExercise();
       results.catalogHasNew = MACHINE_CATALOG.includes('Supino articulado E2E');
 
-      // Modal open + JSON backup round-trip + Escape close
+      // Modal open + Local Profile save + JSON backup round-trip + Escape close
       openSheetsConfigModal();
       const wasOpen = !document.getElementById('sheetsConfigModal').classList.contains('hidden');
+      document.getElementById('profileHeightInput').value = '180';
+      document.getElementById('profileRestingHrInput').value = '55';
+      document.getElementById('profileMaxHrInput').value = '185';
+      saveSheetsWebhookUrl();
+      results.profileSavedHeight = appState.userProfile?.heightCm === 180;
+      results.profileZ2Updated = Boolean(document.getElementById('z2KarvonenRangeText')?.textContent.includes('133 a 146'));
+      openSheetsConfigModal();
       appState.sheetsApiToken = 'e2e-secret-token';
       const exportedBackup = buildConfigBackupPayload();
       results.backupNoToken = !JSON.stringify(exportedBackup).includes('e2e-secret-token');
+      results.backupHasProfile = exportedBackup.userProfile?.heightCm === 180;
       const backupValidation = parseAndValidateConfigBackup(JSON.stringify({
         app: 'PulseLift40',
         catalog: ['Arm curl', 'Remada Restaurada E2E'],
         customBaseSets: [{ biset: 1, axis: 'Superior', machine: 'Remada Restaurada E2E', weight: 65, reps: 10 }],
+        userProfile: { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185 },
         settings: { dashboardPeriod: '6m' }
       }));
       if (backupValidation.ok) applyConfigBackupObject(backupValidation.data);
-      results.backupRestored = MACHINE_CATALOG.includes('Remada Restaurada E2E') && appState.customBaseSets[0]?.weight === 65;
+      results.backupRestored = MACHINE_CATALOG.includes('Remada Restaurada E2E') && appState.customBaseSets[0]?.weight === 65 && appState.userProfile?.heightCm === 177;
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       const isClosedAfterEsc = document.getElementById('sheetsConfigModal').classList.contains('hidden');
       results.modalEsc = wasOpen && isClosedAfterEsc;
       return results;
     })()`);
 
+    assert.equal(flowCheck.sheetOpened, true, 'Clicking header motor pill must open Readiness Bottom Sheet dialog');
+    assert.equal(flowCheck.sheetSystemsCount, 4, 'Readiness Bottom Sheet must render 4 physiological systems');
+    assert.equal(flowCheck.sheetScoreValid, true, 'Readiness Bottom Sheet must display numeric 0-100 score');
+    assert.equal(flowCheck.sheetClosed, true, 'Readiness Bottom Sheet must close cleanly');
+    assert.equal(flowCheck.hiitVo2Shown, true, '4x4 card must render operational VO2 badge');
     assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 must export 7 columns in live browser');
+    assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display EF in m/bpm');
     assert.equal(flowCheck.z2Overflow, true, 'Zero overflow on Cardio/Zona 2');
     assert.ok(flowCheck.bioMuscleKg && flowCheck.bioMuscleKg.includes('kg'), 'Bio muscle kg rendered');
+    assert.equal(flowCheck.bioFfmiShown, true, 'Bio summary strip must display FFMI');
     assert.equal(flowCheck.bioOverflow, true, 'Zero overflow on Impedancia');
     assert.equal(flowCheck.dashOverflow, true, 'Zero overflow on Dashboard');
     assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
@@ -354,10 +385,13 @@ async function run() {
     assert.equal(flowCheck.stagnationAlertShown, true, 'Stagnation alert for Arm curl must appear after 3 flat sessions');
     assert.ok(flowCheck.hipAlertsCount <= 2, `Hipertrofia must show at most 2 alerts, got ${flowCheck.hipAlertsCount}`);
     assert.equal(flowCheck.catalogHasNew, true, 'Catalog CRUD added new exercise');
+    assert.equal(flowCheck.profileSavedHeight, true, 'Saving local profile must persist heightCm');
+    assert.equal(flowCheck.profileZ2Updated, true, 'Saving local profile must recalculate Karvonen Z2 target');
     assert.equal(flowCheck.backupNoToken, true, 'Exported JSON backup must exclude API_TOKEN');
-    assert.equal(flowCheck.backupRestored, true, 'Restored JSON backup must update catalog and Base sets');
+    assert.equal(flowCheck.backupHasProfile, true, 'Exported JSON backup must include userProfile');
+    assert.equal(flowCheck.backupRestored, true, 'Restored JSON backup must update catalog, Base sets, and userProfile');
     assert.equal(flowCheck.modalEsc, true, 'Escape key closes open modal');
-    console.log('[PASS] E2E All 5 tabs, Zona 2 (7 cols), Bio, Dashboard (30d/6m/12m), CRUD, and Escape modal');
+    console.log('[PASS] E2E Readiness Sheet, Local Profile, VO2/Z2 EF, Bio EWMA/FFMI, 5 tabs, Dashboard, CRUD & Backup');
 
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {

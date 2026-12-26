@@ -661,6 +661,7 @@ export function compileUtilitiesCSS(srcDir) {
     'machine-pill-strip',
     'modal-scroll-body',
     'pr-glow-pulse',
+    'pr-record-row',
     'readiness-sheet'
   ]);
 

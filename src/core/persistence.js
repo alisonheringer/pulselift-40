@@ -7,6 +7,22 @@ const inFlightSubmissions = {};
 let lastSubmittedHash = '';
 let lastSubmittedAt = 0;
 
+const MACHINE_AXIS_STORAGE_KEY = 'pulselift40_machine_axes_v1';
+const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'quad', 'hip', 'core'];
+
+function sanitizeMachineAxisOverrides(raw) {
+  const clean = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  Object.keys(raw).slice(0, 120).forEach(k => {
+    const key = String(k || '').trim().toLowerCase().slice(0, 80);
+    const val = String(raw[k] || '').trim().toLowerCase();
+    if (key && VALID_MACHINE_AXIS_KEYS.includes(val)) {
+      clean[key] = val;
+    }
+  });
+  return clean;
+}
+
 let appState = {
   activeTab: 'hipertrofia',
   activePreset: 'suggested',
@@ -21,6 +37,7 @@ let appState = {
   sheetsWebhookUrl: DEFAULT_WEBHOOK_URL,
   sheetsApiToken: '',
   userProfile: { ...DEFAULT_USER_PROFILE },
+  machineAxisOverrides: {},
   bioDirty: false,
   hiitDirty: false,
   updatedAt: Date.now()
@@ -125,6 +142,7 @@ function syncState(immediateDeep = false) {
     sets: appState.sets || [],
     catalog: MACHINE_CATALOG,
     userProfile: getUserProfile(),
+    machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides),
     bioDirty: Boolean(appState.bioDirty),
     hiitDirty: Boolean(appState.hiitDirty),
     forms: collectFormValues()
@@ -368,6 +386,7 @@ function buildConfigBackupPayload() {
     catalog: [...(MACHINE_CATALOG || DEFAULT_MACHINE_CATALOG)],
     customBaseSets: JSON.parse(JSON.stringify(appState.customBaseSets || DEFAULT_BASE_SETS)),
     userProfile: getUserProfile(),
+    machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides),
     settings: {
       activePreset: appState.activePreset || 'suggested',
       cardioMode: appState.cardioMode || '4x4',
@@ -425,8 +444,9 @@ function parseAndValidateConfigBackup(rawText) {
   const rawProfile = (parsed.userProfile && typeof parsed.userProfile === 'object')
     ? sanitizeUserProfile(parsed.userProfile)
     : null;
+  const cleanAxisOverrides = sanitizeMachineAxisOverrides(parsed.machineAxisOverrides);
 
-  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile) {
+  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile && Object.keys(cleanAxisOverrides).length === 0) {
     return { ok: false, error: 'Backup vazio: nenhum exercício ou treino Base encontrado.' };
   }
 
@@ -443,6 +463,7 @@ function parseAndValidateConfigBackup(rawText) {
       catalog: cleanCatalog,
       customBaseSets: cleanBaseSets,
       userProfile: rawProfile,
+      machineAxisOverrides: cleanAxisOverrides,
       settings: {
         activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
         cardioMode: validCardio.includes(rawSettings.cardioMode) ? rawSettings.cardioMode : null,
@@ -466,6 +487,10 @@ function applyConfigBackupObject(data) {
     appState.userProfile = sanitizeUserProfile(data.userProfile);
     safeSetStorage(USER_PROFILE_STORAGE_KEY, JSON.stringify(appState.userProfile));
     if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
+  }
+  if (data.machineAxisOverrides && typeof data.machineAxisOverrides === 'object') {
+    appState.machineAxisOverrides = sanitizeMachineAxisOverrides(data.machineAxisOverrides);
+    safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(appState.machineAxisOverrides));
   }
   if (data.settings) {
     if (data.settings.sheetsWebhookUrl) {

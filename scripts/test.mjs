@@ -470,16 +470,28 @@ test('Apps Script: Code.gs doPost/doGet lock, idempotency, validation, 7-col Zon
   assert.equal(syncRes.allBio.length, 1);
   assert.equal(syncRes.allBio[0].weight, 76.4);
 
-  // F. fixSheetFormulasOnce updates Dashboard + Treinos KPI ranges to open intervals
+  // F. fixSheetFormulasOnce updates Dashboard + Treinos KPI ranges (including v2.0 mirrored KPIs)
   const dashFormulas = {};
+  const dashValues = {};
   const treinosFormulas = {};
+  const treinosValues = {};
   const formulaMockSS = {
     getSheetByName: (name) => {
       if (name === 'Dashboard') {
-        return { getRange: (a1) => ({ setFormula: (f) => { dashFormulas[a1] = f; } }) };
+        return {
+          getRange: (a1) => ({
+            setFormula: (f) => { dashFormulas[a1] = f; },
+            setValue: (v) => { dashValues[a1] = v; }
+          })
+        };
       }
       if (name === 'Treinos') {
-        return { getRange: (a1) => ({ setFormula: (f) => { treinosFormulas[a1] = f; } }) };
+        return {
+          getRange: (a1) => ({
+            setFormula: (f) => { treinosFormulas[a1] = f; },
+            setValue: (v) => { treinosValues[a1] = v; }
+          })
+        };
       }
       return null;
     }
@@ -489,10 +501,16 @@ test('Apps Script: Code.gs doPost/doGet lock, idempotency, validation, 7-col Zon
   assert.equal(fixRes.status, 'ok');
   assert.equal(dashFormulas.B6, "=INDEX('P\u00e1gina1'!B2:B, COUNTA('P\u00e1gina1'!B2:B))");
   assert.equal(dashFormulas.J6, '=IFERROR(MAX(Treinos!H10:H), 0)');
+  assert.equal(dashFormulas.P6, '=IFERROR(ROUND(B6*(F6/100), 2), 0)');
+  assert.ok(dashFormulas.R6.includes('Treinos!S10:S*1000'), 'Dashboard R6 must compute Zona 2 EF');
+  assert.equal(dashFormulas.T6, '=IFERROR(COUNTIF(G11:G22, ">0"), 0)');
   assert.equal(dashFormulas.C11, '=COUNTIF(Treinos!$D$10:$D, B11)');
+  assert.equal(dashFormulas.C23, '=IFERROR(SUM(C11:C22), 0)');
+  assert.equal(dashValues.P5, 'MASSA MAGRA (KG)');
   assert.equal(treinosFormulas.B6, '=IFERROR(SUM(G10:G), 0)');
   assert.equal(treinosFormulas.T6, '=IFERROR(SUM(T10:T), 0)');
   assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(V10:V), "-")');
+  assert.ok(treinosFormulas.X6.includes('S10:S*1000'), 'Treinos X6 must compute Zona 2 EF average');
 });
 
 // 9. PWA, Zero-CDN, Mobile-Native, iOS Safe Area, UTF-8 hash codec, and WCAG checks
@@ -1053,6 +1071,79 @@ test('SVG Engine 2.0 & Bento Cockpit: monotonic splines, 84d heatmap, 6-axis rad
   assert.equal(drillSeries[1].dateISO, '2026-11-11');
   assert.equal(drillSeries[1].isPR, true);
   assert.equal(drillSeries[1].peak1RM, 119);
+});
+
+// 17. Wave 4 Biomechanical Catalog, PR Glow OLED & Haptic Guard
+test('Wave 4: Biomechanical catalog overrides, PR detection, haptic guard, and PR Glow CSS', () => {
+  const schemaSrc = fs.readFileSync(path.join(ROOT, 'src', 'data', 'schema.js'), 'utf8');
+  const utilsSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'utils.js'), 'utf8');
+  const physioSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'physiology.js'), 'utf8');
+  const persistSrc = fs.readFileSync(path.join(ROOT, 'src', 'core', 'persistence.js'), 'utf8');
+  const bentoSrc = fs.readFileSync(path.join(ROOT, 'src', 'charts', 'bento.js'), 'utf8');
+  const catalogSrc = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'catalog.js'), 'utf8');
+  const hypSrc = fs.readFileSync(path.join(ROOT, 'src', 'ui', 'hypertrophy.js'), 'utf8');
+
+  const vibrateCalls = [];
+  const store = {};
+  const sandbox = {
+    window: { innerWidth: 390, name: '', location: { protocol: 'file:', hash: '' } },
+    document: { getElementById: () => null },
+    navigator: { vibrate: (ms) => vibrateCalls.push(ms) },
+    localStorage: {
+      getItem: (k) => (k in store ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); }
+    },
+    showToast: () => {},
+    safeCreateIcons: () => {},
+    renderDashboard: () => {},
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    console
+  };
+  vm.runInNewContext(
+    `${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${bentoSrc}\n${catalogSrc}\n${hypSrc}\nthis.__getAppState = () => appState; this.__getDashboardData = () => dashboardData;`,
+    sandbox
+  );
+
+  // Editable biomechanical axis override updates classifyMachineAxis + 6-Axis Radar + Backup JSON
+  assert.equal(sandbox.classifyMachineAxis('Maquina Custom X'), null);
+  sandbox.setMachineAxisTag('Maquina Custom X', 'pull_v');
+  assert.equal(sandbox.classifyMachineAxis('Maquina Custom X'), 'pull_v');
+
+  const radar = cloneRealm(sandbox.computeBiomechanicalRadarData([
+    { dateISO: '2026-11-11', sets: [{ machine: 'Maquina Custom X', weight: 60, reps: 10 }] }
+  ]));
+  const pullVAxis = radar.axes.find(a => a.key === 'pull_v');
+  assert.equal(pullVAxis.sets, 1, 'Custom axis override must feed directly into 6-Axis Radar');
+
+  sandbox.__getAppState().sheetsApiToken = 'secret-never-export';
+  const backup = cloneRealm(sandbox.buildConfigBackupPayload());
+  assert.equal(backup.machineAxisOverrides['maquina custom x'], 'pull_v');
+  assert.ok(!JSON.stringify(backup).includes('secret-never-export'), 'Backup JSON must never include API_TOKEN');
+  const validated = cloneRealm(sandbox.parseAndValidateConfigBackup(JSON.stringify(backup)));
+  assert.equal(validated.ok, true);
+  assert.equal(validated.data.machineAxisOverrides['maquina custom x'], 'pull_v');
+
+  // Historical PR detection + haptic micro-vibration (10ms)
+  sandbox.__getDashboardData().hypertrophySessions = [
+    { dateISO: '2026-11-09', sets: [{ machine: 'Leg press', weight: 80, reps: 12 }] }
+  ];
+  const bestPr = cloneRealm(sandbox.getMachineBestPR('Leg press'));
+  assert.equal(bestPr.weight, 80);
+  assert.equal(bestPr.reps, 12);
+  assert.equal(bestPr.e1rm, 112);
+
+  assert.equal(sandbox.isSetHistoricalPR({ machine: 'Leg press', weight: 80, reps: 12 }), false);
+  assert.equal(sandbox.isSetHistoricalPR({ machine: 'Leg press', weight: 85, reps: 12 }), true);
+
+  sandbox.triggerPRHaptic();
+  assert.deepEqual(vibrateCalls, [10], 'triggerPRHaptic must invoke navigator.vibrate(10)');
+
+  // Specular PR Glow CSS compiled in dist/index.html + reduced-motion protected
+  const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
+  assert.ok(distHtml.includes('@keyframes pl40PrGlow'), 'Missing @keyframes pl40PrGlow in dist/index.html');
+  assert.ok(distHtml.includes('.pr-glow-pulse'), 'Missing .pr-glow-pulse class in dist/index.html');
+  assert.ok(distHtml.includes('.pr-record-row'), 'Missing .pr-record-row class in dist/index.html');
 });
 
 console.log(`\nSummary: ${passed} passed, ${failed} failed.`);

@@ -9,12 +9,30 @@ const BIOMECHANICAL_AXES = [
   { key: 'hip', label: 'Quadril/Post.', fullName: 'Dominância de Quadril / Posterior', angleDeg: 210 }
 ];
 
+const CATALOG_AXIS_OPTIONS = [
+  ...BIOMECHANICAL_AXES.map(a => ({ key: a.key, label: a.label, fullName: a.fullName })),
+  { key: 'core', label: 'Core', fullName: 'Core / Estabilização' }
+];
+
+function getMachineAxisLabel(axisKey) {
+  const found = CATALOG_AXIS_OPTIONS.find(a => a.key === axisKey);
+  return found ? found.label : 'Auto';
+}
+
 function classifyMachineAxis(machineName) {
-  const raw = String(machineName || '')
-    .toLowerCase()
+  const trimmedKey = String(machineName || '').trim().toLowerCase();
+  if (!trimmedKey) return null;
+
+  if (typeof appState !== 'undefined' && appState && appState.machineAxisOverrides) {
+    const custom = appState.machineAxisOverrides[trimmedKey];
+    if (custom && CATALOG_AXIS_OPTIONS.some(a => a.key === custom)) {
+      return custom;
+    }
+  }
+
+  const raw = trimmedKey
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .trim();
+    .replace(/[\u0300-\u036f]/g, '');
   if (!raw) return null;
 
   if (/(chest press|pectoral|supino|peito|crucifixo|peck deck|fly|flexao|paralela|mergulho|dip)/.test(raw)) {

@@ -28,6 +28,8 @@ function switchTab(tabKey, shouldSync = true) {
 
   if (tabKey === 'dashboard') {
     renderDashboard();
+  } else if (tabKey === 'exercicios') {
+    renderCatalogList();
   }
 
   if (shouldSync) {
@@ -124,6 +126,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
+    const savedAxes = safeGetStorage(MACHINE_AXIS_STORAGE_KEY);
+    if (savedAxes) {
+      try {
+        appState.machineAxisOverrides = sanitizeMachineAxisOverrides(JSON.parse(savedAxes));
+      } catch (e) {
+        appState.machineAxisOverrides = {};
+      }
+    }
+
     const savedCatalog = safeGetStorage('pulselift40_catalog_v1');
     if (savedCatalog) {
       try {
@@ -156,6 +167,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
       if (!savedProfile && bestSnapshot.userProfile) {
         appState.userProfile = sanitizeUserProfile(bestSnapshot.userProfile);
+      }
+      if (!savedAxes && bestSnapshot.machineAxisOverrides) {
+        appState.machineAxisOverrides = sanitizeMachineAxisOverrides(bestSnapshot.machineAxisOverrides);
       }
       appState.sets = bestSnapshot.sets;
       normalizeSetsOrder();

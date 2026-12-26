@@ -8,6 +8,7 @@ html {
   background-color: #000000;
   color: #F5F5F7;
   overflow-x: clip;
+  scrollbar-gutter: stable;
   overscroll-behavior-y: none;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
@@ -68,6 +69,9 @@ nav button {
 .modal-scroll-body,
 #catalogListContainer {
   overscroll-behavior: contain;
+}
+#bisetsContainer {
+  min-height: 760px;
 }
 dialog:modal {
   overscroll-behavior: contain;
@@ -159,6 +163,27 @@ input[type=number] {
 .bento-card {
   min-width: 0;
 }
+@keyframes pl40PrGlow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(0, 245, 234, 0.6), inset 0 0 18px rgba(0, 245, 234, 0.2);
+    border-color: rgba(0, 245, 234, 0.92);
+  }
+  45% {
+    box-shadow: 0 0 22px 2px rgba(0, 245, 234, 0.35), 0 0 10px rgba(48, 209, 88, 0.28), inset 0 0 14px rgba(0, 245, 234, 0.12);
+    border-color: rgba(48, 209, 88, 0.85);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(0, 245, 234, 0), inset 0 0 0 rgba(0, 245, 234, 0);
+    border-color: rgba(0, 245, 234, 0.45);
+  }
+}
+.pr-record-row {
+  border-color: rgba(0, 245, 234, 0.45);
+  box-shadow: 0 0 12px rgba(0, 245, 234, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.pr-glow-pulse {
+  animation: pl40PrGlow 1.35s var(--ease-out) 1;
+}
 .chart-tooltip {
   position: absolute;
   top: 6px;
@@ -171,7 +196,8 @@ input[type=number] {
 }
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
-  .animate-spin {
+  .animate-spin,
+  .pr-glow-pulse {
     animation: none !important;
   }
   .ring-circle {

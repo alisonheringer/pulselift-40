@@ -440,12 +440,30 @@ function fixSheetFormulasOnce() {
 
   var shDash = ss.getSheetByName('Dashboard');
   if (shDash) {
+    var dashLabels = {
+      P5: 'MASSA MAGRA (KG)',
+      R5: 'EF ZONA 2 (M/BPM)',
+      T5: 'PRS ATIVOS'
+    };
+    Object.keys(dashLabels).forEach(function(a1) {
+      var rng = shDash.getRange(a1);
+      if (typeof rng.setValue === 'function') {
+        rng.setValue(dashLabels[a1]);
+        updated.push('Dashboard!' + a1);
+      }
+    });
+
     var dashKpis = {
       B6: "=INDEX('Página1'!B2:B, COUNTA('Página1'!B2:B))",
       D6: "=INDEX('Página1'!D2:D, COUNTA('Página1'!D2:D))",
       F6: "=INDEX('Página1'!E2:E, COUNTA('Página1'!E2:E))",
+      H6: '=IFERROR(SUM(Treinos!G10:G), 0)',
       J6: '=IFERROR(MAX(Treinos!H10:H), 0)',
-      N6: "=INDEX('Página1'!F2:F, COUNTA('Página1'!F2:F))"
+      L6: '=IFERROR(COUNTA(Treinos!D10:D), 0)',
+      N6: "=INDEX('Página1'!F2:F, COUNTA('Página1'!F2:F))",
+      P6: '=IFERROR(ROUND(B6*(F6/100), 2), 0)',
+      R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((Treinos!S10:S>0)*(Treinos!T10:T>0)*(Treinos!V10:V>0), (Treinos!S10:S*1000)/(Treinos!T10:T*Treinos!V10:V), ""))), 2), 0)',
+      T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)'
     };
     Object.keys(dashKpis).forEach(function(a1) {
       shDash.getRange(a1).setFormula(dashKpis[a1]);
@@ -460,10 +478,21 @@ function fixSheetFormulasOnce() {
       shDash.getRange('G' + row).setFormula('=IFERROR(MAXIFS(Treinos!$H$10:$H, Treinos!$D$10:$D, B' + row + '), 0)');
       updated.push('Dashboard!C' + row + ':G' + row);
     }
+
+    shDash.getRange('C23').setFormula('=IFERROR(SUM(C11:C22), 0)');
+    shDash.getRange('F23').setFormula('=IFERROR(SUM(F11:F22), 0)');
+    shDash.getRange('G23').setFormula('=IFERROR(AVERAGE(G11:G22), 0)');
+    updated.push('Dashboard!C23,F23,G23');
   }
 
   var shTreinos = ss.getSheetByName('Treinos');
   if (shTreinos) {
+    var z2EfLbl = shTreinos.getRange('X5');
+    if (typeof z2EfLbl.setValue === 'function') {
+      z2EfLbl.setValue('EF MÉDIA ZONA 2');
+      updated.push('Treinos!X5');
+    }
+
     var treinosKpis = {
       B6: '=IFERROR(SUM(G10:G), 0)',
       D6: '=IFERROR(COUNTA(D10:D), 0)',
@@ -474,7 +503,8 @@ function fixSheetFormulasOnce() {
       O6: '=IFERROR(AVERAGE(O10:O), "-")',
       R6: '=IFERROR(SUM(S10:S), 0)',
       T6: '=IFERROR(SUM(T10:T), 0)',
-      V6: '=IFERROR(AVERAGE(V10:V), "-")'
+      V6: '=IFERROR(AVERAGE(V10:V), "-")',
+      X6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((S10:S>0)*(T10:T>0)*(V10:V>0), (S10:S*1000)/(T10:T*V10:V), ""))), 2), "-")'
     };
     Object.keys(treinosKpis).forEach(function(a1) {
       shTreinos.getRange(a1).setFormula(treinosKpis[a1]);

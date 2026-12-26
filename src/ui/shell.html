@@ -9,6 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="PulseLift 40" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#000000" />
+  <meta name="description" content="PulseLift 40 — Motor Evolutivo 2.0 offline-first para hipertrofia, 4x4 Norueguês, Zona 2 e bioimpedância." />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icon.svg" />
   <link rel="apple-touch-icon" href="./icon.svg" />
@@ -32,7 +33,7 @@
         </div>
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
-            <span class="text-xs font-bold tracking-tight text-white truncate">PulseLift 40</span>
+            <h1 class="text-xs font-bold tracking-tight text-white truncate">PulseLift 40</h1>
             <button type="button" id="motorStatusBadge" onclick="openReadinessBottomSheet()" aria-label="Abrir painel do Motor Evolutivo" title="Toque para ver a decomposição dos 4 sistemas" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]">
               <span class="w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse"></span>
               Verde • 85
@@ -248,7 +249,7 @@
               <h3 class="text-sm font-bold text-white">Protocolo 4x4 Norueguês</h3>
               <p class="text-[11px] text-zinc-400">4 tiros de 4 min (85–95% FCmáx) com 3 min de recuperação.</p>
             </div>
-            <input type="date" id="hiitDate" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateHiitAnalysis()" />
+            <input type="date" id="hiitDate" aria-label="Data do treino 4x4 Norueguês" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateHiitAnalysis()" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -348,7 +349,7 @@
               <h3 class="text-sm font-bold text-white">Corrida Zona 2 (5 km)</h3>
               <p class="text-[11px] text-zinc-400">Meta Karvonen: <strong id="z2KarvonenRangeText">134 a 147 bpm</strong> (Esteira 1%).</p>
             </div>
-            <input type="date" id="z2Date" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateZ2Analysis()" />
+            <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateZ2Analysis()" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
@@ -438,7 +439,7 @@
               <span id="bioAutoFillBadge" class="hidden text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30">Auto-preenchido</span>
             </div>
           </div>
-          <input type="date" id="bioDate" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateBioAnalysis()" />
+          <input type="date" id="bioDate" aria-label="Data da medição de bioimpedância" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-1 border border-white/10" onchange="updateBioAnalysis()" />
         </div>
 
         <!-- Live Composition Summary Pill Strip -->
@@ -865,7 +866,7 @@
         <p class="text-[10px] text-zinc-400">
           Você também pode colar diretamente qualquer bloco de linhas (`Colunas B a F`) da aba `Treinos` para adicionar ao histórico:
         </p>
-        <textarea id="pasteSheetRowsInput" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
+        <textarea id="pasteSheetRowsInput" aria-label="Colar linhas da planilha Google Sheets" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
       </div>
 
       <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
@@ -895,7 +896,7 @@
         <p class="text-[10px] text-zinc-400 leading-relaxed">
           Salva ou restaura seu catálogo de exercícios, treino Base e URL do Sheets em JSON (nunca exporta o API_TOKEN).
         </p>
-        <input type="file" id="configBackupFileInput" accept=".json,application/json" class="hidden" onchange="importConfigBackupFile(this)" />
+        <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" onchange="importConfigBackupFile(this)" />
       </div>
 
       <div id="pendingQueueBox" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl p-2.5 flex items-center justify-between gap-2">

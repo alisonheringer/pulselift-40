@@ -1,3 +1,77 @@
+function getMachineHistoricalPeak1RM(machineName) {
+  const targetKey = String(machineName || '').trim().toLowerCase();
+  if (!targetKey) return 0;
+
+  let peak = 0;
+  const check = (st) => {
+    if (!st) return;
+    if (String(st.machine || '').trim().toLowerCase() !== targetKey) return;
+    const w = Number(st.weight) || 0;
+    const r = Number(st.reps) || 0;
+    if (w <= 0 || r <= 0) return;
+    const e1rm = w * (1 + r / 30);
+    if (e1rm > peak) peak = e1rm;
+  };
+
+  const sessions = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.hypertrophySessions))
+    ? dashboardData.hypertrophySessions
+    : [];
+  sessions.forEach(sess => {
+    (sess && Array.isArray(sess.sets) ? sess.sets : []).forEach(check);
+  });
+
+  if (peak === 0 && typeof LAST_WORKOUT_SETS !== 'undefined' && Array.isArray(LAST_WORKOUT_SETS)) {
+    LAST_WORKOUT_SETS.forEach(check);
+  }
+  return Number(peak.toFixed(2));
+}
+
+function isSetHistoricalPR(setItem) {
+  if (!setItem) return false;
+  const w = Number(setItem.weight) || 0;
+  const r = Number(setItem.reps) || 0;
+  if (w <= 0 || r <= 0) return false;
+  const histPeak = getMachineHistoricalPeak1RM(setItem.machine);
+  if (histPeak <= 0) return false;
+  const current1RM = w * (1 + r / 30);
+  return current1RM > (histPeak + 0.05);
+}
+
+function triggerPRHaptic() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(10);
+    }
+  } catch (e) {}
+}
+
+function refreshSetPRUI(idx, shouldCelebrate) {
+  const s = appState.sets[idx];
+  if (!s) return;
+  const isPR = isSetHistoricalPR(s);
+  const rowEl = document.getElementById(`setRow-${idx}`);
+  const badgeEl = document.getElementById(`setPrBadge-${idx}`);
+
+  if (badgeEl) {
+    badgeEl.classList.toggle('hidden', !isPR);
+  }
+  if (rowEl) {
+    rowEl.classList.toggle('pr-record-row', isPR);
+    rowEl.setAttribute('data-pr-active', isPR ? 'true' : 'false');
+    if (shouldCelebrate && isPR) {
+      rowEl.classList.remove('pr-glow-pulse');
+      void rowEl.offsetWidth;
+      rowEl.classList.add('pr-glow-pulse');
+    } else if (!isPR) {
+      rowEl.classList.remove('pr-glow-pulse');
+    }
+  }
+  if (shouldCelebrate && isPR) {
+    triggerPRHaptic();
+    showToast(`Novo PR em ${s.machine}: ${s.weight}kg×${s.reps}!`);
+  }
+}
+
 function updatePresetHeaderCards() {
   const baseTon = computeTotalTonnage(appState.customBaseSets);
   const lastTon = computeTotalTonnage(LAST_WORKOUT_SETS);
@@ -323,9 +397,11 @@ function renderBisets() {
     let rowsHTML = '';
     group.forEach((s, pairIdx) => {
       const isLastExerciseInSet = (pairIdx === group.length - 1);
+      const isPR = isSetHistoricalPR(s);
       const progressionPill = s.badge
         ? `<span class="text-[9px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
         : '';
+      const prPill = `<span id="setPrBadge-${s.index}" data-pr-badge class="${isPR ? '' : 'hidden '}text-[9px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/20 text-ringStand border border-ringStand/40">★ PR</span>`;
 
       const catalogPool = MACHINE_CATALOG.includes(s.machine)
         ? MACHINE_CATALOG
@@ -347,11 +423,11 @@ function renderBisets() {
         : '';
 
       rowsHTML += `
-        <div class="p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} border space-y-1.5">
+        <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} ${isPR ? 'pr-record-row' : ''} border space-y-1.5">
           
           <div class="flex items-start justify-between gap-1.5">
             <div class="relative flex-1 min-w-0">
-              <select onchange="updateSetMachine(${s.index}, this.value)" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-1.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
+              <select onchange="updateSetMachine(${s.index}, this.value)" aria-label="Máquina da série ${s.serie} do Set ${bisetNum}" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-1.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
                 ${machineOptions}
               </select>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
@@ -361,7 +437,10 @@ function renderBisets() {
                 <span class="text-[10px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
                   Últ: ${s.lastW}kg×${s.lastR}
                 </span>
-                ${progressionPill}
+                <div class="flex items-center gap-1">
+                  ${prPill}
+                  ${progressionPill}
+                </div>
               </div>
               <button onclick="removeExerciseFromSet(${s.index})" class="w-6 h-6 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -375,7 +454,7 @@ function renderBisets() {
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
                 <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
                 <div class="flex-1 min-w-[34px] text-center px-0.5">
-                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${s.weight}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${s.weight}" aria-label="Carga em kg para ${escapeHtml(s.machine)}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
                 </div>
                 <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
@@ -384,7 +463,7 @@ function renderBisets() {
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
                 <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
                 <div class="flex-1 min-w-[28px] text-center px-0.5">
-                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${s.reps}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${s.reps}" aria-label="Repetições para ${escapeHtml(s.machine)}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
                 </div>
                 <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
@@ -460,6 +539,7 @@ function updateSetMachine(idx, newMachine) {
 
 function adjustWeight(idx, delta) {
   if (!appState.sets[idx]) return;
+  const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const nextVal = Math.max(0, (parseInt(appState.sets[idx].weight, 10) || 0) + delta);
   appState.sets[idx].weight = nextVal;
   const inputEl = document.getElementById(`weightInput-${idx}`);
@@ -468,24 +548,28 @@ function adjustWeight(idx, delta) {
   } else {
     renderBisets();
   }
+  refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
   syncState();
 }
 
 function setExactWeight(idx, val) {
   if (!appState.sets[idx]) return;
+  const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const parsed = Math.max(0, parseInt(val, 10) || 0);
   appState.sets[idx].weight = parsed;
   const inputEl = document.getElementById(`weightInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
     inputEl.value = parsed;
   }
+  refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
   syncState();
 }
 
 function adjustReps(idx, delta) {
   if (!appState.sets[idx]) return;
+  const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const nextVal = Math.max(1, (parseInt(appState.sets[idx].reps, 10) || 1) + delta);
   appState.sets[idx].reps = nextVal;
   const inputEl = document.getElementById(`repsInput-${idx}`);
@@ -494,18 +578,21 @@ function adjustReps(idx, delta) {
   } else {
     renderBisets();
   }
+  refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
   syncState();
 }
 
 function setExactReps(idx, val) {
   if (!appState.sets[idx]) return;
+  const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const parsed = Math.max(1, parseInt(val, 10) || 1);
   appState.sets[idx].reps = parsed;
   const inputEl = document.getElementById(`repsInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
     inputEl.value = parsed;
   }
+  refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
   syncState();
 }
@@ -514,10 +601,14 @@ function toggleBisetCompleted(bisetNum) {
   const targetSets = appState.sets.filter(s => s.biset === Number(bisetNum));
   const currentlyAllDone = targetSets.every(s => s.completed);
   const newStatus = !currentlyAllDone;
+  const prMachines = [];
 
   appState.sets.forEach(s => {
     if (s.biset === Number(bisetNum)) {
       s.completed = newStatus;
+      if (newStatus && isSetHistoricalPR(s)) {
+        prMachines.push(s.machine);
+      }
     }
   });
 
@@ -526,6 +617,11 @@ function toggleBisetCompleted(bisetNum) {
   renderBisets();
   updateSummaryMetrics();
   syncState();
+
+  if (newStatus && prMachines.length > 0) {
+    triggerPRHaptic();
+    showToast(`Set ${bisetNum} concluído com PR em ${prMachines.join(' + ')}!`);
+  }
 }
 
 function toggleAllBisets() {

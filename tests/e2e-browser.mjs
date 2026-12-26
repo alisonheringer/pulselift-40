@@ -371,12 +371,37 @@ async function run() {
       setDashboardPeriod('12m', false);
       results.dashOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 5: Exercicios CRUD
+      // Tab 5: Exercicios CRUD + Biomechanical Tags + PR Badge + 1-Tap Chart Jump
       switchTab('exercicios', false);
+      const legPrText = document.querySelector('[data-catalog-machine="Leg press"] [data-catalog-pr]')?.textContent || '';
+      results.catalogShowsPR = legPrText.includes('85kg') && legPrText.includes('12');
       const inp = document.getElementById('newExerciseInput');
       inp.value = 'Supino articulado E2E';
       addCatalogExercise();
       results.catalogHasNew = MACHINE_CATALOG.includes('Supino articulado E2E');
+      setMachineAxisTag('Supino articulado E2E', 'push_h');
+      results.catalogAxisOverrideWorks = classifyMachineAxis('Supino articulado E2E') === 'push_h';
+      const legIdx = MACHINE_CATALOG.indexOf('Leg press');
+      openCatalogMachineChart(legIdx);
+      results.catalogOneTapChart = appState.activeTab === 'dashboard' && Boolean(document.getElementById('dashHipCardTitle')?.textContent.includes('Leg press'));
+      setDashboardMachineFilter('');
+
+      // Tab 1: PR Glow OLED micro-celebration check (exceeding machine historical PR without forbidden labels)
+      switchTab('hipertrofia', false);
+      const legSetIdx = appState.sets.findIndex(s => s.machine === 'Leg press');
+      if (legSetIdx >= 0) {
+        appState.sets[legSetIdx].completed = false;
+        appState.collapsedBisets[appState.sets[legSetIdx].biset] = false;
+        appState.sets[legSetIdx].weight = 80;
+        appState.sets[legSetIdx].reps = 10;
+        renderBisets();
+        adjustWeight(legSetIdx, 15);
+        const prRow = document.getElementById('setRow-' + legSetIdx);
+        const prBadge = document.getElementById('setPrBadge-' + legSetIdx);
+        results.prGlowTriggered = Boolean(prRow && prRow.classList.contains('pr-glow-pulse') && prRow.classList.contains('pr-record-row') && prBadge && !prBadge.classList.contains('hidden'));
+      }
+      const bisetText = document.getElementById('bisetsContainer')?.textContent || '';
+      results.noForbiddenCardLabels = !bisetText.includes('1RM:') && !bisetText.includes('Vol:') && !bisetText.includes('Volume Par:');
 
       // Modal open + Local Profile save + JSON backup round-trip + Escape close
       openSheetsConfigModal();
@@ -392,6 +417,7 @@ async function run() {
       const exportedBackup = buildConfigBackupPayload();
       results.backupNoToken = !JSON.stringify(exportedBackup).includes('e2e-secret-token');
       results.backupHasProfile = exportedBackup.userProfile?.heightCm === 180;
+      results.backupHasAxisOverrides = exportedBackup.machineAxisOverrides?.['supino articulado e2e'] === 'push_h';
       const backupValidation = parseAndValidateConfigBackup(JSON.stringify({
         app: 'PulseLift40',
         catalog: ['Arm curl', 'Remada Restaurada E2E'],
@@ -436,11 +462,17 @@ async function run() {
     assert.ok(flowCheck.cardioZ2AlertsCount <= 2, 'Cardio Zona 2 lens must show at most 2 alerts');
     assert.equal(flowCheck.bioKgLensActive, true, 'Bio Dual Lens must toggle to kg + EWMA spline');
     assert.ok(flowCheck.bioKgAlertsCount <= 2, 'Bio kg+EWMA lens must show at most 2 alerts');
+    assert.equal(flowCheck.catalogShowsPR, true, 'Catalog must display historical PR badge for Leg press');
     assert.equal(flowCheck.catalogHasNew, true, 'Catalog CRUD added new exercise');
+    assert.equal(flowCheck.catalogAxisOverrideWorks, true, 'Catalog editable axis tag must update classifyMachineAxis');
+    assert.equal(flowCheck.catalogOneTapChart, true, 'Catalog 1-tap Chart button must jump to Dashboard drill-down');
+    assert.equal(flowCheck.prGlowTriggered, true, 'Exceeding machine historical PR must trigger OLED PR Glow & badge');
+    assert.equal(flowCheck.noForbiddenCardLabels, true, 'Exercise cards must never show forbidden 1RM:/Vol:/Volume Par: labels');
     assert.equal(flowCheck.profileSavedHeight, true, 'Saving local profile must persist heightCm');
     assert.equal(flowCheck.profileZ2Updated, true, 'Saving local profile must recalculate Karvonen Z2 target');
     assert.equal(flowCheck.backupNoToken, true, 'Exported JSON backup must exclude API_TOKEN');
     assert.equal(flowCheck.backupHasProfile, true, 'Exported JSON backup must include userProfile');
+    assert.equal(flowCheck.backupHasAxisOverrides, true, 'Exported JSON backup must include machineAxisOverrides');
     assert.equal(flowCheck.backupRestored, true, 'Restored JSON backup must update catalog, Base sets, and userProfile');
     assert.equal(flowCheck.modalEsc, true, 'Escape key closes open modal');
     console.log('[PASS] E2E Readiness Sheet, Local Profile, VO2/Z2 EF, Bio EWMA/FFMI, 5 tabs, Dashboard, CRUD & Backup');

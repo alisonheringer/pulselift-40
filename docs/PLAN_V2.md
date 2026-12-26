@@ -76,7 +76,7 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 - [x] Aceite: testes SVG/DOM em `scripts/test.mjs` + E2E validando scrubbing, lentes duplas, drill-down e teto de 2 alertas/categoria.
 
 ### Onda 4 — Catálogo Biomecânico, Micro-Celebração PR, Cloud KPIs & Auditoria Final
-- [ ] Tags anatômicas editáveis, badge de PR atual e atalho 1-toque para o gráfico na Aba 5 (`src/ui/catalog.js`).
-- [ ] Efeito especular OLED (`PR Glow`) + micro-vibração opcional (`navigator.vibrate(10)`, zero Audio API) na Aba 1 ao superar recorde histórico.
-- [ ] Enriquecer `fixSheetFormulasOnce()` em `apps-script/Code.gs` com KPIs espelhados (`Massa Magra kg`, `EF Zona 2`, `PRs`) mantendo `SCHEMA_PL40` 100% intacto.
-- [ ] Aceite Final: `npm run verify` + `npm run test:e2e` + Lighthouse Performance/A11y via Chrome DevTools MCP + revisão de teto `< 1.300` linhas/arquivo e paridade das 96 funções.
+- [x] Tags anatômicas editáveis, badge de PR atual e atalho 1-toque para o gráfico na Aba 5 (`src/ui/catalog.js`).
+- [x] Efeito especular OLED (`PR Glow`) + micro-vibração opcional (`navigator.vibrate(10)`, zero Audio API) na Aba 1 ao superar recorde histórico.
+- [x] Enriquecer `fixSheetFormulasOnce()` em `apps-script/Code.gs` com KPIs espelhados (`Massa Magra kg`, `EF Zona 2`, `PRs`) mantendo `SCHEMA_PL40` 100% intacto.
+- [x] Aceite Final: `npm run verify` + `npm run test:e2e` + auditoria Performance/A11y/SEO em Chrome real (`390x844` e `1280x800`) + revisão de teto `< 1.300` linhas/arquivo e paridade das 96 funções.

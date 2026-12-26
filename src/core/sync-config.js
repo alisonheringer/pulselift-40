@@ -1,3 +1,4 @@
+// @ts-check
 const PREFS_UPDATED_AT_STORAGE_KEY = 'pulselift40_prefs_updated_at_v1';
 let cloudPrefsSyncTimer = null;
 

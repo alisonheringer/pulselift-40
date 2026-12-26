@@ -1,3 +1,4 @@
+// @ts-check
 function upsertHypertrophySessionInHistory(dateFullStr, setsArray) {
   const dateISO = brDateToISO(dateFullStr);
   if (!dateISO || !Array.isArray(setsArray) || setsArray.length === 0) return;
@@ -10,7 +11,7 @@ function upsertHypertrophySessionInHistory(dateFullStr, setsArray) {
   setsArray.forEach(s => {
     const w = Number(s.weight) || 0;
     const r = Number(s.reps) || 0;
-    const rm = w * (1 + r / 30);
+    const rm = estimate1RM(w, r, s.rir);
     tonnage += w * r;
     reps += r;
     if (rm > peak1RM) peak1RM = rm;
@@ -141,31 +142,45 @@ function applyBioAutoFill(force = false) {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   };
-  if (lastBio.weight != null) setTxt('bioRefWeight', `Últ: ${Number(lastBio.weight).toFixed(1).replace('.', ',')} kg`);
-  if (lastBio.fat != null) setTxt('bioRefFat', `Últ: ${Number(lastBio.fat).toFixed(1).replace('.', ',')}%`);
-  if (lastBio.muscle != null) setTxt('bioRefMuscle', `Últ: ${Number(lastBio.muscle).toFixed(1).replace('.', ',')}%`);
-  if (lastBio.rm != null) setTxt('bioRefRm', `Últ: ${lastBio.rm} kcal`);
-  if (lastBio.age != null) setTxt('bioRefAge', `Últ: ${lastBio.age} anos`);
-  if (lastBio.visceral != null) setTxt('bioRefVisceral', `Estável: Nível ${lastBio.visceral}`);
+  const setHint = (id, val) => {
+    const el = document.getElementById(id);
+    if (el && val !== null && val !== undefined && !Number.isNaN(Number(val))) {
+      el.placeholder = String(val);
+      if (el.dataset) el.dataset.lastValue = String(val);
+    }
+  };
+  if (lastBio.weight != null) {
+    setTxt('bioRefWeight', `Últ: ${Number(lastBio.weight).toFixed(1).replace('.', ',')} kg`);
+    setHint('bioWeight', Number(lastBio.weight).toFixed(1));
+  }
+  if (lastBio.bmi != null) setHint('bioBmi', Number(lastBio.bmi).toFixed(1));
+  if (lastBio.fat != null) {
+    setTxt('bioRefFat', `Últ: ${Number(lastBio.fat).toFixed(1).replace('.', ',')}%`);
+    setHint('bioFat', Number(lastBio.fat).toFixed(1));
+  }
+  if (lastBio.muscle != null) {
+    setTxt('bioRefMuscle', `Últ: ${Number(lastBio.muscle).toFixed(1).replace('.', ',')}%`);
+    setHint('bioMuscle', Number(lastBio.muscle).toFixed(1));
+  }
+  if (lastBio.rm != null) {
+    setTxt('bioRefRm', `Últ: ${lastBio.rm} kcal`);
+    setHint('bioRm', Math.round(Number(lastBio.rm)));
+  }
+  if (lastBio.age != null) {
+    setTxt('bioRefAge', `Últ: ${lastBio.age} anos`);
+    setHint('bioAge', Math.round(Number(lastBio.age)));
+  }
+  if (lastBio.visceral != null) {
+    setTxt('bioRefVisceral', `Estável: Nível ${lastBio.visceral}`);
+    setHint('bioVisceral', Math.round(Number(lastBio.visceral)));
+  }
 
   const badge = document.getElementById('bioAutoFillBadge');
   if (force || !appState.bioDirty) {
-    const setVal = (id, val) => {
-      const el = document.getElementById(id);
-      if (el && val !== null && val !== undefined && !Number.isNaN(val)) el.value = val;
-    };
-    if (lastBio.weight != null) setVal('bioWeight', Number(lastBio.weight).toFixed(1));
-    if (lastBio.bmi != null) setVal('bioBmi', Number(lastBio.bmi).toFixed(1));
-    if (lastBio.fat != null) setVal('bioFat', Number(lastBio.fat).toFixed(1));
-    if (lastBio.muscle != null) setVal('bioMuscle', Number(lastBio.muscle).toFixed(1));
-    if (lastBio.rm != null) setVal('bioRm', Math.round(Number(lastBio.rm)));
-    if (lastBio.age != null) setVal('bioAge', Math.round(Number(lastBio.age)));
-    if (lastBio.visceral != null) setVal('bioVisceral', Math.round(Number(lastBio.visceral)));
-
     if (badge) {
       const parts = String(lastBio.date || '').split('-');
       const shortDt = parts.length === 3 ? `${parts[2]}/${parts[1]}` : 'Última';
-      badge.textContent = `Base: ${shortDt}`;
+      badge.textContent = `Ref: ${shortDt}`;
       badge.classList.remove('hidden');
     }
     updateBioAnalysis();
@@ -174,31 +189,52 @@ function applyBioAutoFill(force = false) {
 
 function applyHiitAutoSuggestion(force = false) {
   const list = dashboardData.hiitSessions || [];
+  const z2List = dashboardData.z2Sessions || [];
+
+  if (z2List.length > 0) {
+    const lastZ2 = z2List[z2List.length - 1];
+    const setZ2Hint = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val !== null && val !== undefined && val !== '' && !Number.isNaN(Number(val))) {
+        el.placeholder = String(val);
+        if (el.dataset) el.dataset.lastValue = String(val);
+      }
+    };
+    if (lastZ2.dist != null) setZ2Hint('z2Dist', Number(lastZ2.dist).toFixed(1));
+    if (lastZ2.speed != null) setZ2Hint('z2Speed', Number(lastZ2.speed).toFixed(1));
+    if (lastZ2.fc != null) setZ2Hint('z2Fc', Math.round(Number(lastZ2.fc)));
+    if (lastZ2.fcMax != null) setZ2Hint('z2FcMax', Math.round(Number(lastZ2.fcMax)));
+  }
+
   if (list.length === 0) return;
   const lastHiit = list[list.length - 1];
   const badge = document.getElementById('hiitAutoSuggestBadge');
 
   if (force || !appState.hiitDirty) {
-    const fcFinal = Number(lastHiit.fcFinal) || 164;
-    const hrr60 = Number(lastHiit.hrr60) || 134;
-    const dropBpm = lastHiit.dropBpm != null ? Number(lastHiit.dropBpm) : Math.max(0, fcFinal - hrr60);
-    const baseSpeed = Number(lastHiit.speedTiro) || 11.4;
-    const canProgress = (fcFinal <= 166 && dropBpm >= 25);
-    const targetSpeed = canProgress ? (baseSpeed + 0.3) : baseSpeed;
+    const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
+    const evalLast = typeof evaluateHiitSession === 'function'
+      ? evaluateHiitSession(lastHiit, profile)
+      : null;
+    const baseSpeed = Number(lastHiit.speedTiro) || 0;
+    const canProgress = Boolean(evalLast && evalLast.canProgress);
+    const targetSpeed = (evalLast && evalLast.suggestedNextSpeed) ? evalLast.suggestedNextSpeed : baseSpeed;
 
-    const setVal = (id, val) => {
+    const setHint = (id, val) => {
       const el = document.getElementById(id);
-      if (el) el.value = val;
+      if (el && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) > 0) {
+        el.placeholder = String(val);
+        if (el.dataset) el.dataset.lastValue = String(val);
+      }
     };
-    setVal('hiitSpeedTiro', targetSpeed.toFixed(1));
-    if (lastHiit.speedDesc != null) setVal('hiitSpeedDesc', Number(lastHiit.speedDesc).toFixed(1));
-    if (lastHiit.fcMedia != null) setVal('hiitFcMedia', Math.round(Number(lastHiit.fcMedia)));
-    setVal('hiitFcFinal', Math.round(fcFinal));
-    setVal('hiitHrr60', Math.round(hrr60));
+    if (targetSpeed > 0) setHint('hiitSpeedTiro', targetSpeed.toFixed(1));
+    if (lastHiit.speedDesc != null) setHint('hiitSpeedDesc', Number(lastHiit.speedDesc).toFixed(1));
+    if (lastHiit.fcMedia != null) setHint('hiitFcMedia', Math.round(Number(lastHiit.fcMedia)));
+    if (lastHiit.fcFinal != null) setHint('hiitFcFinal', Math.round(Number(lastHiit.fcFinal)));
+    if (lastHiit.hrr60 != null) setHint('hiitHrr60', Math.round(Number(lastHiit.hrr60)));
 
-    if (badge) {
+    if (badge && baseSpeed > 0) {
       if (canProgress) {
-        badge.textContent = 'Sugerido (+0,3)';
+        badge.textContent = `Sugerido (+0,3 → ${targetSpeed.toFixed(1).replace('.', ',')})`;
         badge.className = 'text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 shrink-0';
       } else {
         badge.textContent = `Mantido (${baseSpeed.toFixed(1).replace('.', ',')})`;
@@ -472,20 +508,22 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         }
       } else if (target === '4x4') {
         const dateISO = document.getElementById('hiitDate')?.value || getLocalISODate();
-        const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value) || 11.7;
-        const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value) || 8.5;
-        const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10) || 163;
-        const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10) || 164;
-        const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10) || 134;
+        const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
+        const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value);
+        const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10);
+        const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
+        const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
         dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
           dateISO,
           createdAt: new Date().toISOString(),
-          speedTiro,
-          speedDesc,
-          fcMedia,
-          fcFinal,
-          hrr60,
-          dropBpm: Math.max(0, fcFinal - hrr60)
+          speedTiro: Number.isFinite(speedTiro) ? speedTiro : 0,
+          speedDesc: Number.isFinite(speedDesc) ? speedDesc : 0,
+          fcMedia: Number.isFinite(fcMedia) ? fcMedia : null,
+          fcFinal: Number.isFinite(fcFinal) ? fcFinal : 0,
+          hrr60: Number.isFinite(hrr60) ? hrr60 : 0,
+          fonte: 'manual',
+          protocolo: 'ativo',
+          dropBpm: (Number.isFinite(fcFinal) && Number.isFinite(hrr60)) ? Math.max(0, fcFinal - hrr60) : null
         }], 'dateISO');
         appState.hiitDirty = false;
         applyHiitAutoSuggestion(true);
@@ -493,11 +531,12 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         renderDashboard();
       } else if (target === 'z2') {
         const dateISO = document.getElementById('z2Date')?.value || getLocalISODate();
-        const dist = parseFloat(document.getElementById('z2Dist')?.value) || 5.0;
-        const speed = parseFloat(document.getElementById('z2Speed')?.value) || 10.4;
-        const fc = parseInt(document.getElementById('z2Fc')?.value, 10) || 138;
+        const dist = parseFloat(document.getElementById('z2Dist')?.value);
+        const speed = parseFloat(document.getElementById('z2Speed')?.value);
+        const fc = parseInt(document.getElementById('z2Fc')?.value, 10);
         const rawFcMax = document.getElementById('z2FcMax')?.value;
         const fcMax = rawFcMax !== undefined && rawFcMax !== '' ? parseInt(rawFcMax, 10) : null;
+        const notes = (document.getElementById('z2Notes')?.value || '').trim();
         const metrics = computeZone2Metrics(dist, speed);
         dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions, [{
           dateISO,
@@ -507,21 +546,30 @@ async function submitToSheets(target, bypassPartialCheck = false) {
           pace: metrics.paceStr,
           speed,
           fc,
-          fcMax: isNaN(fcMax) ? null : fcMax
+          fcMax: isNaN(fcMax) ? null : fcMax,
+          notes
         }], 'dateISO');
+        applyHiitAutoSuggestion(false);
         saveCloudHistoryCache();
         renderDashboard();
       } else if (target === 'impedancia') {
         const dateISO = document.getElementById('bioDate')?.value || getLocalISODate();
-        const weight = parseFloat(document.getElementById('bioWeight')?.value) || 77.4;
-        const bmi = parseFloat(document.getElementById('bioBmi')?.value) || 24.7;
-        const fat = parseFloat(document.getElementById('bioFat')?.value) || 32.0;
-        const muscle = parseFloat(document.getElementById('bioMuscle')?.value) || 30.0;
-        const rm = parseInt(document.getElementById('bioRm')?.value, 10) || 1577;
-        const age = parseInt(document.getElementById('bioAge')?.value, 10) || 35;
-        const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10) || 5;
+        const weight = parseFloat(document.getElementById('bioWeight')?.value);
+        const bmi = parseFloat(document.getElementById('bioBmi')?.value);
+        const fat = parseFloat(document.getElementById('bioFat')?.value);
+        const muscle = parseFloat(document.getElementById('bioMuscle')?.value);
+        const rm = parseInt(document.getElementById('bioRm')?.value, 10);
+        const age = parseInt(document.getElementById('bioAge')?.value, 10);
+        const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10);
         dashboardData.bioHistory = mergeByKey(dashboardData.bioHistory, [{
-          date: dateISO, weight, bmi, fat, muscle, rm, age, visceral
+          date: dateISO,
+          weight,
+          bmi: Number.isFinite(bmi) ? bmi : null,
+          fat: Number.isFinite(fat) ? fat : null,
+          muscle: Number.isFinite(muscle) ? muscle : null,
+          rm: Number.isFinite(rm) ? rm : null,
+          age: Number.isFinite(age) ? age : null,
+          visceral: Number.isFinite(visceral) ? visceral : null
         }], 'date');
         appState.bioDirty = false;
         applyBioAutoFill(true);
@@ -572,7 +620,7 @@ function buildPayloadForTarget(target) {
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
       const ton = w * r;
-      const rm = Number((w * (1 + r / 30)).toFixed(1));
+      const rm = Number(estimate1RM(w, r, s.rir).toFixed(1));
       return [
         dateBR,
         `Série ${idx + 1} (Set ${s.biset})`,
@@ -601,20 +649,24 @@ function buildPayloadForTarget(target) {
     const spec = SCHEMA_PL40.tables.hiit4x4;
     const dateISO = document.getElementById('hiitDate')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value) || 11.7;
-    const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value) || 8.5;
-    const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10) || 163;
-    const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10) || 164;
-    const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10) || 134;
+    const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
+    const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value);
+    const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10);
+    const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
+    const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
     const notes = (document.getElementById('hiitNotes')?.value || '').trim();
+
+    if (!Number.isFinite(speedTiro) || speedTiro <= 0 || !Number.isFinite(fcFinal) || fcFinal <= 0) {
+      return { error: 'Preencha velocidade dos tiros e FC Final antes de finalizar o 4x4.' };
+    }
 
     const row = [
       dateBR,
       speedTiro,
-      speedDesc,
-      fcMedia,
+      Number.isFinite(speedDesc) && speedDesc > 0 ? speedDesc : '',
+      Number.isFinite(fcMedia) && fcMedia > 0 ? fcMedia : '',
       fcFinal,
-      hrr60,
+      Number.isFinite(hrr60) && hrr60 > 0 ? hrr60 : '',
       notes
     ];
     const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
@@ -634,13 +686,17 @@ function buildPayloadForTarget(target) {
     const spec = SCHEMA_PL40.tables.zona2;
     const dateISO = document.getElementById('z2Date')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const dist = parseFloat(document.getElementById('z2Dist')?.value) || 5.0;
-    const speed = parseFloat(document.getElementById('z2Speed')?.value) || 10.4;
-    const fcMedia = parseInt(document.getElementById('z2Fc')?.value, 10) || 138;
+    const dist = parseFloat(document.getElementById('z2Dist')?.value);
+    const speed = parseFloat(document.getElementById('z2Speed')?.value);
+    const fcMedia = parseInt(document.getElementById('z2Fc')?.value, 10);
     const rawFcMax = (document.getElementById('z2FcMax')?.value || '').trim();
     const parsedFcMax = rawFcMax !== '' ? parseInt(rawFcMax, 10) : NaN;
     const fcMax = !isNaN(parsedFcMax) && parsedFcMax > 0 ? parsedFcMax : '';
     const notes = (document.getElementById('z2Notes')?.value || '').trim();
+
+    if (!Number.isFinite(dist) || dist <= 0 || !Number.isFinite(speed) || speed <= 0 || !Number.isFinite(fcMedia) || fcMedia <= 0) {
+      return { error: 'Preencha distância, velocidade e FC Média antes de finalizar a Zona 2.' };
+    }
     const metrics = computeZone2Metrics(dist, speed);
 
     // 7 colunas reais da aba Treinos!R:X: [Data, Distancia, Tempo min, Pace Medio, FC Media, FC Maxima, Observacoes]
@@ -670,23 +726,27 @@ function buildPayloadForTarget(target) {
     const spec = SCHEMA_PL40.tables.impedancia;
     const dateISO = document.getElementById('bioDate')?.value || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const w = parseFloat(document.getElementById('bioWeight')?.value) || 77.4;
-    const bmi = parseFloat(document.getElementById('bioBmi')?.value) || 24.7;
-    const fat = parseFloat(document.getElementById('bioFat')?.value) || 32.0;
-    const mus = parseFloat(document.getElementById('bioMuscle')?.value) || 30.0;
-    const rm = parseInt(document.getElementById('bioRm')?.value, 10) || 1577;
-    const age = parseInt(document.getElementById('bioAge')?.value, 10) || 35;
-    const visc = parseInt(document.getElementById('bioVisceral')?.value, 10) || 5;
+    const w = parseFloat(document.getElementById('bioWeight')?.value);
+    const bmi = parseFloat(document.getElementById('bioBmi')?.value);
+    const fat = parseFloat(document.getElementById('bioFat')?.value);
+    const mus = parseFloat(document.getElementById('bioMuscle')?.value);
+    const rm = parseInt(document.getElementById('bioRm')?.value, 10);
+    const age = parseInt(document.getElementById('bioAge')?.value, 10);
+    const visc = parseInt(document.getElementById('bioVisceral')?.value, 10);
+
+    if (!Number.isFinite(w) || w <= 0) {
+      return { error: 'Preencha ao menos o Peso (kg) antes de registrar a impedância.' };
+    }
 
     const row = [
       dateBR,
       w,
-      bmi,
-      fat,
-      mus,
-      rm,
-      age,
-      visc
+      Number.isFinite(bmi) ? bmi : '',
+      Number.isFinite(fat) ? fat : '',
+      Number.isFinite(mus) ? mus : '',
+      Number.isFinite(rm) ? rm : '',
+      Number.isFinite(age) ? age : '',
+      Number.isFinite(visc) ? visc : ''
     ];
     const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
     return {

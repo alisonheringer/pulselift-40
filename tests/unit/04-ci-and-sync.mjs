@@ -92,7 +92,7 @@ export function register(test) {
       Date, Math, JSON, Number, String, Array, Object, Set, RegExp, Error, Promise,
       parseInt, parseFloat, isNaN, encodeURIComponent, setTimeout, clearTimeout, console
     };
-    vm.runInNewContext([schemaSrc, utilsSrc, physioSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
+    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
 
     const r1 = cloneRealm(sandbox.resolveInitialWebhookUrl('https://script.google.com/macros/s/AKfycb12345678901234567890/exec', '', ''));
     assert.equal(r1.url, 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec');
@@ -164,7 +164,7 @@ export function register(test) {
       Date, Math, JSON, Number, String, Array, Object, Set, RegExp, Error, Promise,
       parseInt, parseFloat, isNaN, setTimeout, clearTimeout, console
     };
-    vm.runInNewContext([schemaSrc, utilsSrc, physioSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
+    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
     vm.runInNewContext(`
       appState.sheetsWebhookUrl = 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec';
       appState.sheetsApiToken = 'tok-123';

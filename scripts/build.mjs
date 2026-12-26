@@ -16,8 +16,8 @@ const DIST_HTML = path.join(DIST_DIR, 'index.html');
 const JS_MODULES = [
   'src/data/schema.js',
   'src/data/icons.js',
-  'src/core/utils.js',
   'src/core/physiology.js',
+  'src/core/utils.js',
   'src/core/persistence.js',
   'src/core/sync-config.js',
   'src/core/sync.js',

@@ -1,89 +1,42 @@
-// PulseLift 40 - Bento Cockpit OLED Widgets (Score Radial, Heatmap 12s, Radar 6 Eixos)
-
-const BIOMECHANICAL_AXES = [
-  { key: 'push_h', label: 'Emp. Horiz.', fullName: 'Empurrar Horizontal', angleDeg: -90 },
-  { key: 'push_v', label: 'Emp. Vert.', fullName: 'Empurrar Vertical', angleDeg: -30 },
-  { key: 'pull_v', label: 'Pux. Vert.', fullName: 'Puxar Vertical', angleDeg: 30 },
-  { key: 'pull_h', label: 'Pux. Horiz.', fullName: 'Puxar Horizontal', angleDeg: 90 },
-  { key: 'quad', label: 'Joelho/Quad.', fullName: 'Dominância de Joelho / Quadríceps', angleDeg: 150 },
-  { key: 'hip', label: 'Quadril/Post.', fullName: 'Dominância de Quadril / Posterior', angleDeg: 210 }
-];
-
-const CATALOG_AXIS_OPTIONS = [
-  ...BIOMECHANICAL_AXES.map(a => ({ key: a.key, label: a.label, fullName: a.fullName })),
-  { key: 'core', label: 'Core', fullName: 'Core / Estabilização' }
-];
+// PulseLift 40 - Bento Cockpit OLED Widgets (Score Radial, Heatmap 12s, Radar Grupo Muscular)
+// BIOMECHANICAL_AXES, CATALOG_AXIS_OPTIONS e classifyMachineAxis vivem em src/core/physiology.js (6.8)
 
 function getMachineAxisLabel(axisKey) {
   const found = CATALOG_AXIS_OPTIONS.find(a => a.key === axisKey);
   return found ? found.label : 'Auto';
 }
 
-function classifyMachineAxis(machineName) {
-  const trimmedKey = String(machineName || '').trim().toLowerCase();
-  if (!trimmedKey) return null;
-
-  if (typeof appState !== 'undefined' && appState && appState.machineAxisOverrides) {
-    const custom = appState.machineAxisOverrides[trimmedKey];
-    if (custom && CATALOG_AXIS_OPTIONS.some(a => a.key === custom)) {
-      return custom;
-    }
-  }
-
-  const raw = trimmedKey
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-  if (!raw) return null;
-
-  if (/(chest press|pectoral|supino|peito|crucifixo|peck deck|fly|flexao|paralela|mergulho|dip)/.test(raw)) {
-    return 'push_h';
-  }
-  if (/(shoulder press|desenvolvimento|ombro|militar|arnold|elevacao lateral|elevacao frontal|overhead)/.test(raw)) {
-    return 'push_v';
-  }
-  if (/(lat machine|puxada|pulldown|barra fixa|pull-up|pull up|chin-up|graviton|dorsal)/.test(raw)) {
-    return 'pull_v';
-  }
-  if (/(low row|remada|row|serrote|face pull|arm curl|rosca|biceps|triceps|cabo)/.test(raw)) {
-    return 'pull_h';
-  }
-  if (/(leg press|leg extension|extensora|hack squat|agachamento|squat|afundo|passada|bulgaro|sissy|panturrilha|calf)/.test(raw)) {
-    return 'quad';
-  }
-  if (/(leg curl|flexora|romanian|rdl|stiff|terra|deadlift|hip thrust|elevacao pelvica|gluteo|posterior)/.test(raw)) {
-    return 'hip';
-  }
-  if (/(abdominal|crunch|prancha|plank|core|lombar)/.test(raw)) {
-    return 'core';
-  }
-  return null;
-}
-
 function buildReadinessRingWidgetHTML(readiness) {
   const r = readiness || {
-    score: 75,
-    tier: 'verde',
-    label: 'Verde',
+    score: null,
+    confidence: 0,
+    tier: 'sem_dados',
+    label: 'Sem dados',
     systems: []
   };
   const strokeMap = {
     verde: '#30D158',
     amarelo: '#FF9F0A',
-    protecao: '#FA114F'
+    protecao: '#FA114F',
+    sem_dados: '#71717A'
   };
-  const ringColor = strokeMap[r.tier] || '#30D158';
+  const hasScore = r.score !== null && r.score !== undefined && Number.isFinite(Number(r.score));
+  const ringColor = strokeMap[r.tier] || '#71717A';
   const radius = 32;
   const circ = 2 * Math.PI * radius;
-  const pct = Math.max(0, Math.min(100, Number(r.score) || 0));
+  const pct = hasScore ? Math.max(0, Math.min(100, Number(r.score))) : 0;
   const dashOffset = circ * (1 - pct / 100);
+  const confPct = Number.isFinite(Number(r.confidence)) ? Math.max(0, Math.min(100, Math.round(Number(r.confidence)))) : 0;
 
   const miniSystems = (r.systems || []).slice(0, 4).map(sys => {
-    const wPct = Math.round((Math.max(0, sys.score) / Math.max(1, sys.max || 25)) * 100);
+    const sysHasData = sys.score !== null && sys.score !== undefined && Number.isFinite(Number(sys.score));
+    const wPct = sysHasData ? Math.round((Math.max(0, Number(sys.score)) / Math.max(1, sys.max || 25)) * 100) : 0;
+    const valTxt = sysHasData ? `${sys.score}/${sys.max || 25}` : 'Sem dados';
     return `
       <div class="space-y-0.5">
         <div class="flex items-center justify-between text-[9px] font-mono">
           <span class="text-zinc-400 truncate">${escapeHtml(sys.short || sys.name)}</span>
-          <strong class="text-white tabular-nums">${sys.score}/${sys.max || 25}</strong>
+          <strong class="${sysHasData ? 'text-white' : 'text-zinc-500'} tabular-nums">${valTxt}</strong>
         </div>
         <div class="w-full h-1 rounded-full bg-white/10 overflow-hidden">
           <div class="h-full rounded-full" style="width:${wPct}%;background:${escapeHtml(sys.color || ringColor)}"></div>
@@ -96,9 +49,9 @@ function buildReadinessRingWidgetHTML(readiness) {
     <button type="button" onclick="openReadinessBottomSheet()" class="bento-card w-full text-left bg-iosCard hover:bg-iosCardElevated active:scale-[0.98] transition-ui rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5 h-full">
       <div class="flex items-center justify-between gap-2 w-full">
         <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1">
-          <i data-lucide="gauge" class="w-3.5 h-3.5 text-ringStand"></i> Score Motor 2.0
+          <i data-lucide="gauge" class="w-3.5 h-3.5 text-ringStand"></i> Score Motor 2.1
         </span>
-        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10" style="color:${ringColor}">${escapeHtml(r.label || 'Verde')}</span>
+        <span class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10" style="color:${ringColor}">${escapeHtml(r.label || 'Sem dados')}</span>
       </div>
 
       <div class="flex items-center gap-3 w-full">
@@ -108,8 +61,8 @@ function buildReadinessRingWidgetHTML(readiness) {
             <circle cx="40" cy="40" r="${radius}" fill="none" stroke="${ringColor}" stroke-width="7" stroke-linecap="round" class="ring-circle" stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${dashOffset.toFixed(1)}"></circle>
           </svg>
           <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <strong class="text-xl font-mono font-extrabold text-white leading-none tabular-nums">${pct}</strong>
-            <span class="text-[8px] font-mono uppercase text-zinc-400 mt-0.5">/ 100</span>
+            <strong class="text-xl font-mono font-extrabold text-white leading-none tabular-nums">${hasScore ? pct : '—'}</strong>
+            <span class="text-[8px] font-mono uppercase text-zinc-400 mt-0.5">${hasScore ? '/ 100' : 'sem dados'}</span>
           </div>
         </div>
         <div class="flex-1 min-w-0 space-y-1.5">
@@ -118,7 +71,7 @@ function buildReadinessRingWidgetHTML(readiness) {
       </div>
 
       <div class="text-[10px] font-mono text-zinc-400 flex items-center justify-between border-t border-white/5 pt-1.5 w-full">
-        <span class="truncate">Toque para abrir os 4 sistemas</span>
+        <span class="truncate">Confiança: ${confPct}% • ver 4 sistemas</span>
         <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-zinc-500 shrink-0"></i>
       </div>
     </button>
@@ -280,14 +233,8 @@ function inspectHeatmapCell(el) {
 }
 
 function computeBiomechanicalRadarData(sessions) {
-  const counts = {
-    push_h: 0,
-    push_v: 0,
-    pull_v: 0,
-    pull_h: 0,
-    quad: 0,
-    hip: 0
-  };
+  const counts = {};
+  BIOMECHANICAL_AXES.forEach(ax => { counts[ax.key] = 0; });
   let totalSets = 0;
   let coreSets = 0;
 
@@ -387,13 +334,13 @@ function buildBiomechanicalRadarSVG(radarData) {
     <div class="bento-card bg-iosCard rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-1.5 h-full">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[10px] font-bold uppercase tracking-wider text-ringStand flex items-center gap-1">
-          <i data-lucide="target" class="w-3.5 h-3.5"></i> Radar Biomecânico • 6 Eixos
+          <i data-lucide="target" class="w-3.5 h-3.5"></i> Radar Muscular • ${rd.axes.length} Grupos
         </span>
         <span class="text-[9px] font-mono text-zinc-400 tabular-nums">${rd.totalSets} séries</span>
       </div>
 
       <div class="w-full flex items-center justify-center">
-        <svg viewBox="0 0 260 192" class="w-full max-w-[260px] h-40 overflow-visible" role="img" aria-label="Radar biomecânico de 6 eixos">
+        <svg viewBox="0 0 260 192" class="w-full max-w-[260px] h-40 overflow-visible" role="img" aria-label="Radar muscular por grupo">
           <defs>
             <linearGradient id="pl40RadarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.38" />

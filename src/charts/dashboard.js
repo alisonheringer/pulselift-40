@@ -447,8 +447,8 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     hipAlerts.push({
       tone: 'emerald',
       icon: 'zap',
-      title: 'Destaque de Progressão (Escala 5 em 5 kg)',
-      text: 'Cargas < 40 kg consolidam 14 reps antes de +5 kg; cargas >= 40 kg sobem +5 kg ao fechar 12 reps.'
+      title: 'Progressão Contínua por e1RM (Placas de 5 kg)',
+      text: 'O salto de +5 kg dispara automaticamente quando o e1RM atual sustenta 8 reps com RIR 2 na nova placa; caso contrário, busque +1 rep limpa.'
     });
   }
 
@@ -506,35 +506,44 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
     const z2Buckets = bucketizeRecords(z2Source, 'dateISO', periodKey).map(b => {
       const avgSpd = b.records.reduce((a, r) => a + (Number(r.speed) || 0), 0) / b.records.length;
       const avgFc = b.records.reduce((a, r) => a + (Number(r.fc) || 0), 0) / b.records.length;
-      const avgFcMax = b.records.reduce((a, r) => a + (Number(r.fcMax) || Number(r.fc) || 0), 0) / b.records.length;
       const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
-      const evalZ2 = computeZone2Efficiency(avgSpd, avgFc, avgFcMax, getUserProfile());
+      const lastRec = b.records[b.records.length - 1] || {};
+      const evalZ2 = computeZone2Efficiency(avgSpd, avgFc, {
+        fcFirstHalf: lastRec.fcFirstHalf,
+        fcSecondHalf: lastRec.fcSecondHalf,
+        notes: lastRec.notes
+      }, getUserProfile());
       return {
         label: b.label,
         speed: Number(avgSpd.toFixed(1)),
         fc: Math.round(avgFc),
-        fcMax: Math.round(avgFcMax),
-        ef: evalZ2.ef,
-        drift: evalZ2.drift,
+        ef: evalZ2.vTarget !== null ? evalZ2.vTarget : 0,
+        vTarget: evalZ2.vTarget,
+        targetHr: evalZ2.targetHr,
+        estimated: evalZ2.estimated,
+        driftPct: evalZ2.driftPct,
+        driftLabel: evalZ2.driftLabel,
         surfaceLabel: outdoorBucket ? 'Rua' : 'Esteira 1%'
       };
     });
 
     const latestZ2 = z2Buckets.length > 0 ? z2Buckets[z2Buckets.length - 1] : null;
-    setTxt('dashCardioMainVal', latestZ2 ? `EF ${latestZ2.ef.toFixed(2).replace('.', ',')} m/bpm` : 'Sem registros Z2');
+    setTxt('dashCardioMainVal', latestZ2 && latestZ2.vTarget !== null
+      ? `v@${latestZ2.targetHr}: ${latestZ2.vTarget.toFixed(2).replace('.', ',')} km/h${latestZ2.estimated ? ' (est.)' : ''}`
+      : 'Sem registros Z2');
     setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm • ${latestZ2.surfaceLabel}` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
 
     if (z2Buckets.length >= 2) {
-      const diffEf = z2Buckets[z2Buckets.length - 1].ef - z2Buckets[0].ef;
-      const sign = diffEf >= 0 ? '+' : '';
-      setTxt('dashCardioDeltaBadge', `${sign}${diffEf.toFixed(2).replace('.', ',')} EF no período`);
+      const diffV = z2Buckets[z2Buckets.length - 1].ef - z2Buckets[0].ef;
+      const sign = diffV >= 0 ? '+' : '';
+      setTxt('dashCardioDeltaBadge', `${sign}${diffV.toFixed(2).replace('.', ',')} km/h v@FC`);
     } else {
       setTxt('dashCardioDeltaBadge', `${z2Source.length}x Z2 no período`);
     }
 
     if (cardioLegendEl) {
       cardioLegendEl.innerHTML = `
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Spline: EF (m/bpm)</span>
+        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Spline: v@${zones.z2Target} (km/h)</span>
         <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringStand/60 inline-block"></span>Coluna: FC Média (Faixa ${zones.z2Min}–${zones.z2Max})</span>
       `;
     }
@@ -550,9 +559,9 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         title: `${pt.label} • ${pt.surfaceLabel}`,
         ratioX: (idx + 0.5) / Math.max(1, z2Buckets.length),
         rows: [
-          { label: 'EF Zona 2', value: `${pt.ef.toFixed(2).replace('.', ',')} m/bpm`, color: '#A4FF00' },
+          { label: `v@${pt.targetHr}`, value: pt.vTarget !== null ? `${pt.vTarget.toFixed(2).replace('.', ',')} km/h${pt.estimated ? ' (est.)' : ''}` : '—', color: '#A4FF00' },
           { label: 'FC Média', value: `${pt.fc} bpm`, color: '#00F5EA' },
-          { label: 'Vel. / Drift', value: `${pt.speed.toFixed(1).replace('.', ',')} km/h${pt.drift !== null ? ` (+${pt.drift})` : ''}`, color: '#FF9F0A' }
+          { label: 'Vel. / Drift', value: `${pt.speed.toFixed(1).replace('.', ',')} km/h • ${pt.driftLabel}`, color: '#FF9F0A' }
         ]
       }));
       bindDashboardChartInteractions(cardioChartEl, 'cardio', entries, { readoutId: 'dashCardioLiveReadout' });
@@ -560,7 +569,10 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
 
     const z2Alerts = [];
     if (latestZ2) {
-      const decision = computeZone2Efficiency(latestZ2.speed, latestZ2.fc, latestZ2.fcMax, getUserProfile());
+      const decision = computeZone2Efficiency(latestZ2.speed, latestZ2.fc, {
+        fcFirstHalf: latestZ2.fcFirstHalf,
+        fcSecondHalf: latestZ2.fcSecondHalf
+      }, getUserProfile());
       const toneMap = { emerald: 'emerald', cyan: 'emerald', amber: 'amber', blue: 'blue' };
       z2Alerts.push({
         tone: toneMap[decision.tone] || 'blue',
@@ -653,12 +665,16 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   const totalCardioCurr = hiitCurr.length + z2Curr.length;
   const totalCardioPrev = hiitPrev.length + z2Prev.length;
 
-  if (lastHiit && lastHiit.dropBpm < 18) {
+  const lastHiitEval = lastHiit && typeof evaluateHiitSession === 'function'
+    ? evaluateHiitSession(lastHiit, getUserProfile())
+    : null;
+
+  if (lastHiitEval && lastHiitEval.vagalAlert) {
     cardioAlerts.push({
       tone: 'red',
       icon: 'shield-alert',
-      title: `Alerta Vagal • HRR60 Baixo (${lastHiit.dropBpm} bpm < 18)`,
-      text: 'Reativação parassimpática reduzida indica fadiga simpática acumulada. Priorize sono, hidratação e não suba a velocidade do 4x4 nesta semana.'
+      title: `Alerta Vagal • HRR60 Baixo (${lastHiitEval.dropBpm} bpm <= ${lastHiitEval.hrr.alertThreshold})`,
+      text: 'Reativação parassimpática reduzida (limiar Cole) indica fadiga simpática acumulada. Priorize sono, hidratação e não suba a velocidade do 4x4 nesta semana.'
     });
   } else if (totalCardioPrev > 0) {
     if (totalCardioCurr < totalCardioPrev) {
@@ -676,12 +692,12 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         text: `${totalCardioCurr} sessões realizadas contra ${totalCardioPrev} no período anterior (${labelComp}).`
       });
     }
-  } else if (lastHiit && lastHiit.fcFinal <= 166 && lastHiit.dropBpm >= 25) {
+  } else if (lastHiitEval && lastHiitEval.canProgress) {
     cardioAlerts.push({
       tone: 'emerald',
       icon: 'trending-up',
       title: 'Adaptação Vagal • Subir Velocidade',
-      text: `${hiitCurr.length} sessões de 4x4 registradas (${hiitCurr.map(x => x.dateISO.slice(8, 10) + '/' + x.dateISO.slice(5, 7)).join(', ')}). Queda de ${lastHiit.dropBpm} bpm no HRR60 habilita +0,3 km/h.`
+      text: `${hiitCurr.length} sessões de 4x4 registradas (${hiitCurr.map(x => x.dateISO.slice(8, 10) + '/' + x.dateISO.slice(5, 7)).join(', ')}). FC final < ${lastHiitEval.fcFinalTargetBpm} bpm e HRR60 de ${lastHiitEval.dropBpm} bpm habilitam +0,3 km/h.`
     });
   } else {
     cardioAlerts.push({
@@ -805,12 +821,15 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
       bindDashboardChartInteractions(bioChartEl, 'bio', bioKgEntries, { readoutId: 'dashBioLiveReadout' });
     }
 
+    const slopeTxt = bioTel.muscleKgSlopePerWeek !== null
+      ? ` • Theil–Sen 8s: ${bioTel.muscleKgSlopePerWeek >= 0 ? '+' : ''}${bioTel.muscleKgSlopePerWeek.toFixed(2).replace('.', ',')} kg/sem`
+      : '';
     const kgAlerts = [
       {
         tone: bioTel.muscleKgTrendDelta >= 0 ? 'emerald' : (bioTel.muscleKgTrendDelta >= -0.2 ? 'blue' : 'amber'),
         icon: bioTel.muscleKgTrendDelta >= 0 ? 'trending-up' : 'shield-alert',
-        title: `Tendência Real EWMA (α=0,25): ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`,
-        text: `A suavização EWMA filtra oscilações hídricas diárias e marca ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg de massa esquelética real (FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')}).`
+        title: `Tendência Real EWMA (7d vs 28d): ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`,
+        text: `EWMA temporal marca ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg de massa esquelética real (FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')})${slopeTxt}.`
       },
       {
         tone: (latestBio && Number(latestBio.visceral) >= 10) ? 'amber' : 'emerald',

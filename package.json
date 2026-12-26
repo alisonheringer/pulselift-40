@@ -11,6 +11,7 @@
     "verify": "node scripts/build.mjs && node scripts/test.mjs",
     "verify:quiet": "node scripts/verify_quiet.mjs",
     "index:find": "node scripts/find_symbol.mjs",
+    "mapa": "node scripts/generate-mapa.mjs",
     "clasp:status": "clasp status"
   },
   "engines": {

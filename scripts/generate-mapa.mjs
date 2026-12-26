@@ -1,0 +1,322 @@
+#!/usr/bin/env node
+/**
+ * Gerador automatico de docs/MAPA.md (P.8)
+ * Uso:
+ *   node scripts/generate-mapa.mjs          -> atualiza docs/MAPA.md
+ *   node scripts/generate-mapa.mjs --check  -> falha (exit 1) se docs/MAPA.md estiver desatualizado
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+function readLines(relPath) {
+  const full = path.join(ROOT, relPath);
+  if (!fs.existsSync(full)) return null;
+  return fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n').split('\n');
+}
+
+function findLine(lines, pattern) {
+  if (!lines) return null;
+  for (let i = 0; i < lines.length; i++) {
+    if (pattern instanceof RegExp ? pattern.test(lines[i]) : lines[i].includes(pattern)) {
+      return i + 1;
+    }
+  }
+  return null;
+}
+
+function anchor(lines, label, pattern) {
+  const ln = findLine(lines, pattern);
+  return ln ? `${label} (\`L${ln}\`)` : label;
+}
+
+function listFiles(relDir, ext) {
+  const full = path.join(ROOT, relDir);
+  if (!fs.existsSync(full)) return [];
+  return fs.readdirSync(full)
+    .filter(f => f.endsWith(ext))
+    .sort()
+    .map(f => `${relDir}/${f}`);
+}
+
+export function generateMapaMarkdown() {
+  const srcSpecs = [
+    {
+      file: 'src/data/schema.js',
+      desc: (l) => `Contrato \`SCHEMA_PL40\` (espelhado em \`Code.gs\`), constantes e catalogo padrao (${anchor(l, 'DEFAULT_MACHINE_CATALOG', 'const DEFAULT_MACHINE_CATALOG')})`
+    },
+    {
+      file: 'src/data/icons.js',
+      desc: () => 'Mapa de SVGs Lucide inline usados no build Zero-CDN'
+    },
+    {
+      file: 'src/styles/theme.css',
+      desc: () => 'Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility`'
+    },
+    {
+      file: 'src/ui/shell.html',
+      desc: (l) => [
+        anchor(l, 'Hipertrofia', 'id="view-hipertrofia"'),
+        anchor(l, 'Cardio', 'id="view-cardio"'),
+        anchor(l, 'Bio', 'id="view-impedancia"'),
+        anchor(l, 'Dashboard', 'id="view-dashboard"'),
+        anchor(l, 'Catalogo', 'id="view-exercicios"'),
+        anchor(l, 'SheetsModal', 'id="sheetsConfigModal"'),
+        anchor(l, 'ReadinessSheet', 'id="readinessBottomSheet"')
+      ].join(' · ')
+    },
+    {
+      file: 'src/core/physiology.js',
+      desc: (l) => [
+        anchor(l, '`estimate1RM`', 'function estimate1RM('),
+        anchor(l, '`computeProgressionStep`', 'function computeProgressionStep('),
+        anchor(l, '`computeTimeAwareEWMA`', 'function computeTimeAwareEWMA('),
+        anchor(l, '`normalizeHrr60`', 'function normalizeHrr60('),
+        anchor(l, '`evaluateHiitSession`', 'function evaluateHiitSession('),
+        anchor(l, '`computeZone2Efficiency`', 'function computeZone2Efficiency('),
+        anchor(l, '`detectMachineStagnation`', 'function detectMachineStagnation('),
+        anchor(l, '`computeMotorReadinessScore`', 'function computeMotorReadinessScore(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/utils.js',
+      desc: (l) => [
+        anchor(l, '`escapeHtml`', 'function escapeHtml('),
+        anchor(l, '`generateUUIDv4`', 'function generateUUIDv4('),
+        anchor(l, '`normalizeToISODate`', 'function normalizeToISODate('),
+        anchor(l, '`mergeByKey`', 'function mergeByKey('),
+        anchor(l, '`safeCreateIcons`', 'function safeCreateIcons(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/persistence.js',
+      desc: (l) => [
+        anchor(l, '`saveCloudHistoryCache`', 'function saveCloudHistoryCache('),
+        anchor(l, '`syncState`', 'function syncState('),
+        anchor(l, '`enqueuePendingSync`', 'function enqueuePendingSync('),
+        anchor(l, '`flushPendingSyncQueue`', 'function flushPendingSyncQueue('),
+        anchor(l, '`buildConfigBackupPayload`', 'function buildConfigBackupPayload(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/sync-config.js',
+      desc: (l) => [
+        anchor(l, '`syncPreferencesToCloud`', 'function syncPreferencesToCloud('),
+        anchor(l, '`runRemoteSheetFormulaFix`', 'function runRemoteSheetFormulaFix('),
+        anchor(l, '`saveSheetsWebhookUrl`', 'function saveSheetsWebhookUrl('),
+        anchor(l, '`renderDeadLetterQueueBox`', 'function renderDeadLetterQueueBox(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/sync.js',
+      desc: (l) => [
+        anchor(l, '`applyNewLastWorkoutData`', 'function applyNewLastWorkoutData('),
+        anchor(l, '`applyHiitAutoSuggestion`', 'function applyHiitAutoSuggestion('),
+        anchor(l, '`syncFromGoogleSheets`', 'function syncFromGoogleSheets('),
+        anchor(l, '`submitToSheets`', 'function submitToSheets('),
+        anchor(l, '`buildPayloadForTarget`', 'function buildPayloadForTarget(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/bootstrap.js',
+      desc: (l) => [
+        anchor(l, '`switchTab`', 'function switchTab('),
+        anchor(l, '`registerServiceWorker`', 'function registerServiceWorker('),
+        anchor(l, '`showToast`', 'function showToast('),
+        anchor(l, '`initApp`', 'function initApp(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/hypertrophy.js',
+      desc: (l) => [
+        anchor(l, '`getMachineHistoricalPeak1RM`', 'function getMachineHistoricalPeak1RM('),
+        anchor(l, '`loadSessionPreset`', 'function loadSessionPreset('),
+        anchor(l, '`renderBisets`', 'function renderBisets('),
+        anchor(l, '`updateSummaryMetrics`', 'function updateSummaryMetrics(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/cardio.js',
+      desc: (l) => [
+        anchor(l, '`switchCardioMode`', 'function switchCardioMode('),
+        anchor(l, '`stepHiitField`', 'function stepHiitField('),
+        anchor(l, '`updateHiitAnalysis`', 'function updateHiitAnalysis('),
+        anchor(l, '`updateZ2Analysis`', 'function updateZ2Analysis(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/bio.js',
+      desc: (l) => [
+        anchor(l, '`collectCurrentPhysioInputs`', 'function collectCurrentPhysioInputs('),
+        anchor(l, '`renderReadinessBottomSheetContent`', 'function renderReadinessBottomSheetContent('),
+        anchor(l, '`updateMotorReadinessUI`', 'function updateMotorReadinessUI('),
+        anchor(l, '`updateBioAnalysis`', 'function updateBioAnalysis(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/catalog.js',
+      desc: (l) => [
+        anchor(l, '`getMachineBestPR`', 'function getMachineBestPR('),
+        anchor(l, '`setMachineAxisTag`', 'function setMachineAxisTag('),
+        anchor(l, '`renderCatalogList`', 'function renderCatalogList(')
+      ].join(', ')
+    },
+    {
+      file: 'src/charts/bento.js',
+      desc: (l) => [
+        anchor(l, '`buildReadinessRingWidgetHTML`', 'function buildReadinessRingWidgetHTML('),
+        anchor(l, '`computeConsistencyHeatmapData`', 'function computeConsistencyHeatmapData('),
+        anchor(l, '`computeBiomechanicalRadarData`', 'function computeBiomechanicalRadarData('),
+        anchor(l, '`buildBiomechanicalRadarSVG`', 'function buildBiomechanicalRadarSVG(')
+      ].join(', ')
+    },
+    {
+      file: 'src/charts/svg-engine.js',
+      desc: (l) => [
+        anchor(l, '`buildMonotonicSplinePath`', 'function buildMonotonicSplinePath('),
+        anchor(l, '`buildDualComboChartSVG`', 'function buildDualComboChartSVG('),
+        anchor(l, '`buildZone2LensChartSVG`', 'function buildZone2LensChartSVG('),
+        anchor(l, '`buildBioKgEwmaChartSVG`', 'function buildBioKgEwmaChartSVG('),
+        anchor(l, '`buildMachineDrilldownSeries`', 'function buildMachineDrilldownSeries(')
+      ].join(', ')
+    },
+    {
+      file: 'src/charts/dashboard.js',
+      desc: (l) => [
+        anchor(l, '`renderDashboardBento`', 'function renderDashboardBento('),
+        anchor(l, '`renderDashboardHipertrofiaCard`', 'function renderDashboardHipertrofiaCard('),
+        anchor(l, '`renderDashboardCardioCard`', 'function renderDashboardCardioCard('),
+        anchor(l, '`renderDashboardBioCard`', 'function renderDashboardBioCard('),
+        anchor(l, '`renderDashboard`', 'function renderDashboard(')
+      ].join(', ')
+    }
+  ];
+
+  const infraSpecs = [
+    {
+      file: 'apps-script/Code.gs',
+      desc: (l) => [
+        anchor(l, '`SCHEMA_PL40`', 'const SCHEMA_PL40'),
+        anchor(l, '`isAuthorized_`', 'function isAuthorized_('),
+        anchor(l, '`coerceRowForTable_`', 'function coerceRowForTable_('),
+        anchor(l, '`doGet`', 'function doGet('),
+        anchor(l, '`handleSyncRead_`', 'function handleSyncRead_('),
+        anchor(l, '`doPost`', 'function doPost(')
+      ].join(', ')
+    },
+    {
+      file: 'scripts/build.mjs',
+      desc: (l) => `${anchor(l, '`JS_MODULES`', 'const JS_MODULES')}, ${anchor(l, '`CSP_POLICY`', 'const CSP_POLICY')}, ${anchor(l, '`build`', 'function build(')}`
+    },
+    {
+      file: 'scripts/css-compiler.mjs',
+      desc: (l) => `${anchor(l, '`compileUtilityDeclaration`', 'function compileUtilityDeclaration(')}, ${anchor(l, '`compileUtilitiesCSS`', 'export function compileUtilitiesCSS(')}`
+    },
+    {
+      file: 'scripts/test.mjs',
+      desc: () => 'Runner modular de suites em `tests/unit/*.mjs` (ASCII puro)'
+    },
+    {
+      file: 'scripts/verify_quiet.mjs',
+      desc: () => 'Gate silencioso (`npm run verify:quiet` e `--e2e`)'
+    },
+    {
+      file: 'scripts/find_symbol.mjs',
+      desc: () => 'Localizador instantaneo (`npm run index:find -- <termo>`)'
+    },
+    {
+      file: 'scripts/generate-mapa.mjs',
+      desc: () => 'Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`)'
+    },
+    {
+      file: 'tests/e2e-browser.mjs',
+      desc: () => 'E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y'
+    }
+  ];
+
+  const unitFiles = listFiles('tests/unit', '.mjs');
+  for (const uf of unitFiles) {
+    infraSpecs.push({
+      file: uf,
+      desc: (l) => {
+        const count = (l || []).filter(line => /^\s*test\(/.test(line)).length;
+        return count > 0 ? `Suite unitaria ASCII puro (${count} teste(s))` : 'Helpers compartilhados das suites unitarias (ASCII puro)';
+      }
+    });
+  }
+
+  const docFiles = [
+    { file: 'docs/SPEC.md', desc: () => 'Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40`' },
+    { file: 'docs/GOVERNANCE.md', desc: () => 'Travas tecnicas e modelo de execucao' },
+    { file: 'docs/PLAN_V2.md', desc: () => 'Historico consolidado das Ondas 0-4 do Motor Evolutivo 2.0' }
+  ];
+
+  const pwaSwLines = readLines('src/pwa/sw.js');
+  const pwaManifestLines = readLines('src/pwa/manifest.webmanifest');
+
+  const linesOut = [
+    '# Mapa de Navegacao Cirurgica — PulseLift 40',
+    '',
+    '<!-- AUTO-GENERATED by scripts/generate-mapa.mjs — nao edite manualmente; rode `npm run mapa` -->',
+    '',
+    'Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e abra apenas `StartLine..EndLine` com `read_file`. Nunca leia `dist/` nem `docs/archive/`.',
+    '',
+    '## 1. Fluxo de Validacao',
+    '- `npm run verify:quiet` — build + suites unitarias em 1 linha verde (ou somente falhas).',
+    '- `npm run verify:quiet -- --e2e` — inclui E2E offline (`390x844` e `1280x800`) + gate CWV/A11y.',
+    '- `npm run index:find -- <termo>` — localiza `arquivo:linha` de funcoes, `#ids` HTML e blocos de teste.',
+    '- `npm run mapa` — regenera este mapa automaticamente (verificado no teste de governanca).',
+    '',
+    '## 2. Modulos de Front-End (`src/` — teto 1.300 linhas/arquivo)',
+    '',
+    '| Arquivo | Linhas | Responsabilidade e Ancoras Principais |',
+    '| :--- | :---: | :--- |'
+  ];
+
+  for (const spec of srcSpecs) {
+    const l = readLines(spec.file);
+    const count = l ? l.length : 0;
+    linesOut.push(`| \`${spec.file}\` | ${count} | ${spec.desc(l)} |`);
+  }
+  linesOut.push(`| \`src/pwa/\` | — | \`manifest.webmanifest\` (${pwaManifestLines ? pwaManifestLines.length : 0}L), \`sw.js\` (${pwaSwLines ? pwaSwLines.length : 0}L), \`icon.svg\` + PNGs (\`180/192/512\`) |`);
+
+  linesOut.push(
+    '',
+    '## 3. Backend, Build, Testes e Documentacao',
+    '',
+    '| Arquivo | Linhas | Ancoras Principais |',
+    '| :--- | :---: | :--- |'
+  );
+
+  for (const spec of [...infraSpecs, ...docFiles]) {
+    const l = readLines(spec.file);
+    const count = l ? l.length : 0;
+    linesOut.push(`| \`${spec.file}\` | ${count} | ${spec.desc(l)} |`);
+  }
+
+  return `${linesOut.join('\n')}\n`;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const checkOnly = process.argv.includes('--check');
+  const mapaPath = path.join(ROOT, 'docs', 'MAPA.md');
+  const generated = generateMapaMarkdown();
+  if (checkOnly) {
+    const current = fs.existsSync(mapaPath)
+      ? fs.readFileSync(mapaPath, 'utf8').replace(/\r\n/g, '\n')
+      : '';
+    if (current !== generated) {
+      console.error('FAIL: docs/MAPA.md esta desatualizado. Execute: npm run mapa');
+      process.exit(1);
+    }
+    console.log('OK: docs/MAPA.md atualizado.');
+  } else {
+    fs.writeFileSync(mapaPath, generated, 'utf8');
+    console.log(`Updated docs/MAPA.md (${generated.length} bytes).`);
+  }
+}

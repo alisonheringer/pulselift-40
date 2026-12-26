@@ -9,7 +9,7 @@ function getMachineHistoricalPeak1RM(machineName) {
     const w = Number(st.weight) || 0;
     const r = Number(st.reps) || 0;
     if (w <= 0 || r <= 0) return;
-    const e1rm = w * (1 + r / 30);
+    const e1rm = estimate1RM(w, r, st.rir);
     if (e1rm > peak) peak = e1rm;
   };
 
@@ -33,7 +33,7 @@ function isSetHistoricalPR(setItem) {
   if (w <= 0 || r <= 0) return false;
   const histPeak = getMachineHistoricalPeak1RM(setItem.machine);
   if (histPeak <= 0) return false;
-  const current1RM = w * (1 + r / 30);
+  const current1RM = estimate1RM(w, r, setItem.rir);
   return current1RM > (histPeak + 0.05);
 }
 
@@ -691,7 +691,7 @@ function updateSummaryMetrics() {
 
   appState.sets.forEach(s => {
     const vol = (Number(s.weight) || 0) * (Number(s.reps) || 0);
-    const rm = (Number(s.weight) || 0) * (1 + (Number(s.reps) || 0) / 30);
+    const rm = estimate1RM(Number(s.weight) || 0, Number(s.reps) || 0, s.rir);
     projectedTon += vol;
     totalReps += (Number(s.reps) || 0);
     if (s.completed) completedTon += vol;

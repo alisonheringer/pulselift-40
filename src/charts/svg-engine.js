@@ -366,7 +366,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
   const cfg = computeChartLayoutConfig(points.length, vw, false);
   const w = cfg.w;
-  const h = cfg.rotateXLabels ? 180 : 166;
+  const h = cfg.rotateXLabels ? 180 : 168;
   const { padL, padR, padT, padB } = cfg;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
@@ -485,7 +485,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
   const cfg = computeChartLayoutConfig(points.length, vw, false);
   const w = cfg.w;
-  const h = cfg.rotateXLabels ? 180 : 166;
+  const h = cfg.rotateXLabels ? 180 : 168;
   const { padL, padR, padT, padB } = cfg;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
@@ -554,7 +554,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
     scrubberSVG += `<line class="chart-scrubber-line" data-idx="${idx}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${baselineY}" stroke="#FFFFFF" stroke-dasharray="2 2" stroke-width="1.2" opacity="0" />`;
     const hitW = Math.max(24, stepX);
     const hitX = Math.max(0, cx - hitW / 2);
-    const ariaText = escapeHtml(`${pt.label}: EF ${ef.toFixed(2)} m/bpm, FC ${Math.round(fc)} bpm`);
+    const ariaText = escapeHtml(`${pt.label}: v@FC-alvo ${ef.toFixed(2)} km/h, FC ${Math.round(fc)} bpm`);
     hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
   });
 
@@ -866,7 +866,7 @@ function buildMachineDrilldownSeries(sessions, machineName) {
     matching.forEach(s => {
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
-      const rm = w * (1 + r / 30);
+      const rm = estimate1RM(w, r, s.rir);
       totalTon += w * r;
       if (w > maxW || (w === maxW && r > bestRepsAtMaxW)) {
         maxW = w;

@@ -1,9 +1,11 @@
 function stepBioField(fieldId, delta, decimals = 1) {
   const el = document.getElementById(fieldId);
   if (!el) return;
-  const current = parseFloat(el.value) || 0;
+  const rawStr = String(el.value || '').trim();
+  const seedStr = rawStr !== '' ? rawStr : String((el.dataset && el.dataset.lastValue) || '');
+  const current = parseFloat(seedStr) || 0;
   const next = Math.max(0, current + delta);
-  el.value = decimals === 0 ? Math.round(next) : next.toFixed(decimals);
+  el.value = decimals === 0 ? String(Math.round(next)) : next.toFixed(decimals);
   appState.bioDirty = true;
   const b = document.getElementById('bioAutoFillBadge');
   if (b) b.classList.add('hidden');
@@ -13,7 +15,12 @@ function stepBioField(fieldId, delta, decimals = 1) {
 }
 
 function autoCalcBMI(markDirty = false) {
-  const w = parseFloat(document.getElementById('bioWeight')?.value) || 77.4;
+  const rawW = document.getElementById('bioWeight')?.value;
+  const w = rawW !== undefined && String(rawW).trim() !== '' ? parseFloat(rawW) : NaN;
+  if (!Number.isFinite(w) || w <= 0) {
+    updateBioAnalysis();
+    return;
+  }
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177 };
   const hM = (profile.heightCm || 177) / 100;
   const bmi = Math.round((w / (hM * hM)) * 10) / 10;
@@ -40,27 +47,28 @@ function collectCurrentPhysioInputs() {
 
   const z2Speed = parseFloat(document.getElementById('z2Speed')?.value);
   const z2Fc = parseInt(document.getElementById('z2Fc')?.value, 10);
-  const rawZ2FcMax = document.getElementById('z2FcMax')?.value;
-  const z2FcMax = rawZ2FcMax !== undefined && rawZ2FcMax !== '' ? parseInt(rawZ2FcMax, 10) : null;
+  const z2Notes = document.getElementById('z2Notes')?.value || '';
 
   return {
-    currentBio: Number.isFinite(w) ? {
+    currentBio: Number.isFinite(w) && w > 0 ? {
       date: document.getElementById('bioDate')?.value || '',
       weight: w,
       fat: Number.isFinite(fat) ? fat : null,
       muscle: Number.isFinite(muscle) ? muscle : null,
       visceral: Number.isFinite(visceral) ? visceral : null
     } : null,
-    currentHiit: (Number.isFinite(fcFinal) && Number.isFinite(hrr60)) ? {
+    currentHiit: (Number.isFinite(fcFinal) && fcFinal > 0 && Number.isFinite(hrr60) && hrr60 > 0) ? {
       speedTiro: Number.isFinite(speedTiro) ? speedTiro : 0,
       fcFinal,
       hrr60,
+      fonte: 'manual',
+      protocolo: 'ativo',
       dropBpm: Math.max(0, fcFinal - hrr60)
     } : null,
-    currentZ2: (Number.isFinite(z2Speed) && Number.isFinite(z2Fc)) ? {
+    currentZ2: (Number.isFinite(z2Speed) && z2Speed > 0 && Number.isFinite(z2Fc) && z2Fc > 0) ? {
       speed: z2Speed,
       fc: z2Fc,
-      fcMax: Number.isFinite(z2FcMax) ? z2FcMax : null
+      notes: z2Notes
     } : null
   };
 }
@@ -73,20 +81,25 @@ function renderReadinessBottomSheetContent(readiness) {
   const systemsEl = document.getElementById('readinessSheetSystems');
   const profileSummaryEl = document.getElementById('readinessSheetProfileSummary');
 
+  const hasScore = readiness.score !== null && readiness.score !== undefined && Number.isFinite(Number(readiness.score));
+  const confPct = Number.isFinite(Number(readiness.confidence)) ? Math.round(Number(readiness.confidence)) : 0;
+
   const toneBadge = {
     emerald: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40',
     amber: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40',
-    red: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMove border border-ringMove/40'
-  }[readiness.tone] || '';
+    red: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMove border border-ringMove/40',
+    neutral: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15'
+  }[readiness.tone] || 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15';
 
   const scoreTone = {
     emerald: 'text-iosEmerald',
     amber: 'text-iosAmber',
-    red: 'text-ringMove'
+    red: 'text-ringMove',
+    neutral: 'text-zinc-400'
   }[readiness.tone] || 'text-white';
 
   if (scoreEl) {
-    scoreEl.textContent = String(readiness.score);
+    scoreEl.textContent = hasScore ? String(readiness.score) : '—';
     scoreEl.className = `text-3xl font-black font-mono tabular-nums ${scoreTone}`;
   }
   if (tierEl) {
@@ -98,12 +111,16 @@ function renderReadinessBottomSheetContent(readiness) {
   }
   if (profileSummaryEl && readiness.zones) {
     const z = readiness.zones;
-    profileSummaryEl.textContent = `${z.heightCm} cm • ${z.age} anos • Z2 ${z.z2Min}–${z.z2Max} bpm • FCmáx ${z.maxHr}`;
+    profileSummaryEl.textContent = `Confiança ${confPct}% • ${z.heightCm} cm • ${z.age} anos • Z2 ${z.z2Min}–${z.z2Max} bpm • FCmáx ${z.maxHr}`;
   }
 
   if (systemsEl) {
     systemsEl.innerHTML = (readiness.systems || []).map(sys => {
-      const pct = Math.max(0, Math.min(100, Math.round((sys.score / sys.max) * 100)));
+      const sysHasData = sys.score !== null && sys.score !== undefined && Number.isFinite(Number(sys.score));
+      const pct = sysHasData ? Math.max(0, Math.min(100, Math.round((Number(sys.score) / sys.max) * 100))) : 0;
+      const scoreRight = sysHasData
+        ? `${sys.score}<span class="text-zinc-500">/${sys.max}</span>`
+        : '<span class="text-zinc-500">Sem dados</span>';
       return `
         <div class="bg-black/55 rounded-xl p-2.5 border border-white/10 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
@@ -112,7 +129,7 @@ function renderReadinessBottomSheetContent(readiness) {
               <span class="text-xs font-bold text-white truncate">${escapeHtml(sys.name)}</span>
               <span class="text-[9px] font-mono text-zinc-400 shrink-0">${escapeHtml(sys.short)}</span>
             </div>
-            <span class="text-xs font-mono font-extrabold text-white tabular-nums shrink-0">${sys.score}<span class="text-zinc-500">/${sys.max}</span></span>
+            <span class="text-xs font-mono font-extrabold text-white tabular-nums shrink-0">${scoreRight}</span>
           </div>
           <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div class="h-full rounded-full" style="width:${pct}%; background-color:${escapeHtml(sys.color)};"></div>
@@ -157,16 +174,21 @@ function updateMotorReadinessUI() {
       btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMove border border-ringMove/40 shrink-0 transition-ui active:scale-[0.97]',
       dot: 'bg-ringMove',
       bio: 'text-xs sm:text-sm font-mono font-extrabold text-ringMove'
+    },
+    neutral: {
+      btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
+      dot: 'bg-zinc-500',
+      bio: 'text-xs sm:text-sm font-mono font-extrabold text-zinc-400'
     }
   }[readiness.tone] || {
-    btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]',
-    dot: 'bg-iosEmerald',
-    bio: 'text-xs sm:text-sm font-mono font-extrabold text-ringExercise'
+    btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
+    dot: 'bg-zinc-500',
+    bio: 'text-xs sm:text-sm font-mono font-extrabold text-zinc-400'
   };
 
   if (motorBadge) {
     motorBadge.className = pillStyles.btn;
-    motorBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${pillStyles.dot} animate-pulse"></span>${escapeHtml(readiness.badgeText)}`;
+    motorBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full ${pillStyles.dot}"></span>${escapeHtml(readiness.badgeText)}`;
   }
   if (statusEl) {
     statusEl.textContent = readiness.statusLabel;
@@ -244,10 +266,15 @@ function applyTanakaMaxHrInModal() {
 }
 
 function updateBioAnalysis() {
-  const w = parseFloat(document.getElementById('bioWeight')?.value) || 77.4;
-  const fat = parseFloat(document.getElementById('bioFat')?.value) || 32.0;
-  const muscle = parseFloat(document.getElementById('bioMuscle')?.value) || 30.0;
-  const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10) || 5;
+  const rawW = document.getElementById('bioWeight')?.value;
+  const rawFat = document.getElementById('bioFat')?.value;
+  const rawMus = document.getElementById('bioMuscle')?.value;
+  const rawVisc = document.getElementById('bioVisceral')?.value;
+
+  const w = rawW !== undefined && String(rawW).trim() !== '' ? parseFloat(rawW) : NaN;
+  const fat = rawFat !== undefined && String(rawFat).trim() !== '' ? parseFloat(rawFat) : NaN;
+  const muscle = rawMus !== undefined && String(rawMus).trim() !== '' ? parseFloat(rawMus) : NaN;
+  const visceral = rawVisc !== undefined && String(rawVisc).trim() !== '' ? parseInt(rawVisc, 10) : NaN;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177 };
 
   const heightBtn = document.getElementById('bioAutoHeightBtn');
@@ -255,29 +282,41 @@ function updateBioAnalysis() {
     heightBtn.textContent = `Auto (${(profile.heightCm / 100).toFixed(2).replace('.', ',')}m)`;
   }
 
-  const muscleKg = w * (muscle / 100);
-  const fatKg = w * (fat / 100);
-
   const musEl = document.getElementById('bioCalcMuscleKg');
   const fatEl = document.getElementById('bioCalcFatKg');
   const ewmaEl = document.getElementById('bioEwmaSummary');
   const ffmiEl = document.getElementById('bioFfmiVal');
   const mfEl = document.getElementById('bioMfRatioVal');
 
-  if (musEl) musEl.textContent = `${muscleKg.toFixed(2).replace('.', ',')} kg`;
-  if (fatEl) fatEl.textContent = `${fatKg.toFixed(2).replace('.', ',')} kg`;
+  const hasW = Number.isFinite(w) && w > 0;
+  const hasFat = Number.isFinite(fat) && fat > 0;
+  const hasMus = Number.isFinite(muscle) && muscle > 0;
+
+  if (musEl) musEl.textContent = (hasW && hasMus) ? `${(w * (muscle / 100)).toFixed(2).replace('.', ',')} kg` : '—';
+  if (fatEl) fatEl.textContent = (hasW && hasFat) ? `${(w * (fat / 100)).toFixed(2).replace('.', ',')} kg` : '—';
 
   if (typeof computeBioTelemetry === 'function') {
-    const bioTel = computeBioTelemetry(dashboardData.bioHistory, { weight: w, fat, muscle, visceral }, profile);
+    const curBio = hasW ? {
+      date: document.getElementById('bioDate')?.value || '',
+      weight: w,
+      fat: hasFat ? fat : null,
+      muscle: hasMus ? muscle : null,
+      visceral: Number.isFinite(visceral) ? visceral : null
+    } : null;
+    const bioTel = computeBioTelemetry(dashboardData.bioHistory, curBio, profile);
     if (ewmaEl) {
-      const sign = bioTel.muscleKgTrendDelta >= 0 ? '+' : '';
-      ewmaEl.textContent = `${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg (${sign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')})`;
+      if (bioTel.sampleCount > 0 && bioTel.ewmaMuscleKg > 0) {
+        const sign = bioTel.muscleKgTrendDelta >= 0 ? '+' : '';
+        ewmaEl.textContent = `${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg (${sign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')})`;
+      } else {
+        ewmaEl.textContent = '—';
+      }
     }
     if (ffmiEl) {
-      ffmiEl.textContent = `${bioTel.ffmi.toFixed(1).replace('.', ',')}`;
+      ffmiEl.textContent = bioTel.ffmi > 0 ? `${bioTel.ffmi.toFixed(1).replace('.', ',')}` : '—';
     }
     if (mfEl) {
-      mfEl.textContent = bioTel.mfRatio !== null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '-';
+      mfEl.textContent = bioTel.mfRatio !== null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—';
     }
   }
 

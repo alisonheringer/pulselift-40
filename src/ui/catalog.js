@@ -18,7 +18,7 @@ function getMachineBestPR(machineName) {
     const w = Number(setItem.weight) || 0;
     const r = Number(setItem.reps) || 0;
     if (w <= 0 || r <= 0) return;
-    const e1rm = Number((w * (1 + r / 30)).toFixed(1));
+    const e1rm = Number(estimate1RM(w, r, setItem.rir).toFixed(1));
     if (!best || e1rm > best.e1rm || (e1rm === best.e1rm && w > best.weight)) {
       best = { weight: w, reps: r, e1rm, dateISO: dateISO || '', fromHistory: Boolean(fromHistory) };
     }
@@ -41,7 +41,7 @@ function getMachineBestPR(machineName) {
 function setMachineAxisTag(machineName, axisKey) {
   const key = String(machineName || '').trim().toLowerCase();
   if (!key) return;
-  const valid = typeof VALID_MACHINE_AXIS_KEYS !== 'undefined' ? VALID_MACHINE_AXIS_KEYS : ['push_h', 'push_v', 'pull_v', 'pull_h', 'quad', 'hip', 'core'];
+  const valid = typeof VALID_MACHINE_AXIS_KEYS !== 'undefined' ? VALID_MACHINE_AXIS_KEYS : ['push_h', 'push_v', 'pull_v', 'pull_h', 'arms', 'quad', 'hip', 'calves', 'core'];
   const normalized = String(axisKey || '').trim().toLowerCase();
   if (!appState.machineAxisOverrides || typeof appState.machineAxisOverrides !== 'object') {
     appState.machineAxisOverrides = {};

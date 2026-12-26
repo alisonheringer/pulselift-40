@@ -1,3 +1,4 @@
+// @ts-check
 function switchTab(tabKey, shouldSync = true) {
   appState.activeTab = tabKey;
   const views = {

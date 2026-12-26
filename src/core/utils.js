@@ -1,5 +1,11 @@
+// @ts-check
+/** @type {Record<string, string>} */
 const memoryStorageFallback = {};
 
+/**
+ * @param {any} value
+ * @returns {string}
+ */
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -83,25 +89,14 @@ function buildRequestId() {
   return generateUUIDv4();
 }
 
-function computeProgressionStep(w, r) {
-  const weight = parseInt(w, 10) || 0;
-  const reps = parseInt(r, 10) || 0;
-  const repTarget = weight < 40 ? 14 : 12;
-  if (reps >= repTarget) {
-    return { weight: weight + 5, reps: 10, badge: '+5 kg' };
-  } else if (reps >= 8 && reps <= repTarget - 2) {
-    const nextR = Math.min(repTarget, reps + 2);
-    const diff = nextR - reps;
-    return { weight: weight, reps: nextR, badge: `+${diff} rep${diff > 1 ? 's' : ''}` };
-  } else {
-    return { weight: weight, reps: reps + 1, badge: '+1 rep' };
-  }
-}
-
+/**
+ * @param {Array<any>} lastSets
+ * @returns {Array<any>}
+ */
 function computeSuggestedSetsFromLast(lastSets) {
   if (!Array.isArray(lastSets) || lastSets.length === 0) return [];
   return lastSets.map((s, idx) => {
-    const step = computeProgressionStep(s.weight, s.reps);
+    const step = computeProgressionStep(s.weight, s.reps, { rir: s.rir });
     return {
       serie: s.serie || (idx + 1),
       biset: s.biset || Math.ceil((idx + 1) / 2),
@@ -230,84 +225,18 @@ function safeCreateIcons() {
   } catch (e) {}
 }
 
+/**
+ * @param {Array<any>} setsList
+ * @returns {number}
+ */
 function computeTotalTonnage(setsList) {
   return (setsList || []).reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
 }
 
-function detectMachineStagnation(hypertrophySessions, minConsecutive = 3) {
-  if (!Array.isArray(hypertrophySessions) || hypertrophySessions.length < minConsecutive) {
-    return [];
-  }
-
-  const ordered = hypertrophySessions
-    .filter(sess => sess && sess.dateISO && Array.isArray(sess.sets) && sess.sets.length > 0)
-    .map(sess => ({
-      dateISO: normalizeToISODate(sess.dateISO),
-      sets: sess.sets
-    }))
-    .filter(sess => Boolean(sess.dateISO))
-    .sort((a, b) => a.dateISO.localeCompare(b.dateISO));
-
-  const historyByMachine = {};
-  ordered.forEach(sess => {
-    const bestInSession = {};
-    sess.sets.forEach(s => {
-      const rawName = String(s.machine || '').trim();
-      if (!rawName) return;
-      const key = rawName.toLowerCase();
-      const w = Number(s.weight) || 0;
-      const r = Number(s.reps) || 0;
-      if (r <= 0) return;
-      const cur = bestInSession[key];
-      if (!cur || w > cur.weight || (w === cur.weight && r > cur.reps)) {
-        bestInSession[key] = {
-          displayName: rawName,
-          dateISO: sess.dateISO,
-          weight: w,
-          reps: r
-        };
-      }
-    });
-
-    Object.keys(bestInSession).forEach(key => {
-      if (!historyByMachine[key]) historyByMachine[key] = [];
-      historyByMachine[key].push(bestInSession[key]);
-    });
-  });
-
-  const stagnated = [];
-  Object.keys(historyByMachine).forEach(key => {
-    const timeline = historyByMachine[key];
-    if (timeline.length < minConsecutive) return;
-    const recent = timeline.slice(-minConsecutive);
-    let anyGain = false;
-    for (let i = 1; i < recent.length; i++) {
-      const prev = recent[i - 1];
-      const curr = recent[i];
-      if (curr.weight > prev.weight || (curr.weight === prev.weight && curr.reps > prev.reps)) {
-        anyGain = true;
-        break;
-      }
-    }
-    if (!anyGain) {
-      const first = recent[0];
-      const last = recent[recent.length - 1];
-      const targetReps = last.weight < 40 ? 14 : 12;
-      stagnated.push({
-        machine: last.displayName,
-        sessionsCount: minConsecutive,
-        lastWeight: last.weight,
-        lastReps: last.reps,
-        sinceDateISO: first.dateISO,
-        lastDateISO: last.dateISO,
-        actionHint: last.reps >= targetReps ? 'subir +5 kg (10 reps)' : 'buscar +1 rep ou descanso extra'
-      });
-    }
-  });
-
-  return stagnated.sort((a, b) => (b.lastWeight - a.lastWeight) || a.machine.localeCompare(b.machine));
-}
-
+/**
+ * @param {string} machineName
+ * @param {number} [occurrenceIndex=0]
+ */
 function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
   const target = String(machineName || '').trim().toLowerCase();
   const matches = (LAST_WORKOUT_SETS || []).filter(

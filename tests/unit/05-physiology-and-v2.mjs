@@ -11,7 +11,7 @@ export function register(test) {
     const utilsSrc = readSrc('src/core/utils.js');
     const physioSrc = readSrc('src/core/physiology.js');
     const sandbox = { window: {}, console };
-    vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}`, sandbox);
 
     const defZones = cloneRealm(sandbox.computeKarvonenZones());
     assert.equal(defZones.heightCm, 177);
@@ -35,19 +35,20 @@ export function register(test) {
     assert.ok(vo2.vo2Interval > 43.0 && vo2.vo2Interval < 44.2, `Unexpected VO2 interval: ${vo2.vo2Interval}`);
     assert.ok(vo2.vo2MaxEst > 47.0 && vo2.vo2MaxEst < 49.5, `Unexpected VO2max est: ${vo2.vo2MaxEst}`);
 
-    const z2Good = cloneRealm(sandbox.computeZone2Efficiency(10.4, 136, 143));
-    assert.equal(z2Good.ef, 1.27);
-    assert.equal(z2Good.drift, 7);
-    assert.equal(z2Good.status, 'progress');
-    assert.equal(z2Good.suggestedNextSpeed, 10.6);
+    const z2Good = cloneRealm(sandbox.computeZone2Efficiency(10.4, 136, { fcFirstHalf: 134, fcSecondHalf: 138 }, { restingHr: 58, maxHr: 185 }));
+    assert.equal(z2Good.status, 'optimal');
+    assert.equal(z2Good.estimated, false);
+    assert.ok(z2Good.vTarget > 10.5 && z2Good.vTarget < 11.5, `Unexpected vTarget: ${z2Good.vTarget}`);
+    assert.equal(z2Good.driftGoodBase, true);
+    assert.equal(z2Good.suggestedNextSpeed, 10.4);
 
-    const z2High = cloneRealm(sandbox.computeZone2Efficiency(10.2, 168, 180));
+    const z2High = cloneRealm(sandbox.computeZone2Efficiency(10.2, 168, null, { restingHr: 58, maxHr: 185 }));
     assert.equal(z2High.status, 'above');
     assert.equal(z2High.inZone, false);
 
-    const z2Drift = cloneRealm(sandbox.computeZone2Efficiency(10.4, 140, 156));
+    const z2Drift = cloneRealm(sandbox.computeZone2Efficiency(10.4, 140, { fcFirstHalf: 134, fcSecondHalf: 144 }, { restingHr: 58, maxHr: 185 }));
     assert.equal(z2Drift.status, 'drift');
-    assert.equal(z2Drift.drift, 16);
+    assert.ok(z2Drift.driftPct >= 5);
 
     const histSessions = [
       {
@@ -76,12 +77,13 @@ export function register(test) {
     assert.equal(relPR.prCount, 2);
 
     const greenState = cloneRealm(sandbox.computeMotorReadinessScore({
+      referenceDate: '2026-11-12',
       bioHistory: [
-        { date: '2026-02-24', weight: 75.6, fat: 33.5, muscle: 28.9, visceral: 5 },
-        { date: '2026-11-09', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }
+        { date: '2026-10-15', weight: 75.6, fat: 33.5, muscle: 28.9, visceral: 5 },
+        { date: '2026-11-12', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }
       ],
       hiitSessions: [{ dateISO: '2026-11-10', speedTiro: 11.5, fcFinal: 170, hrr60: 138, dropBpm: 32 }],
-      z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136, fcMax: 143 }],
+      z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136 }],
       hypertrophySessions: [
         { dateISO: '2026-11-09', tonnage: 6400, sets: [{ machine: 'Leg press', weight: 80, reps: 12 }] },
         { dateISO: '2026-11-11', tonnage: 6980, sets: [{ machine: 'Leg press', weight: 85, reps: 10 }] }
@@ -90,15 +92,18 @@ export function register(test) {
     assert.equal(greenState.systems.length, 4);
     assert.ok(greenState.score >= 80 && greenState.score <= 100, `Expected green score >=80, got ${greenState.score}`);
     assert.equal(greenState.tier, 'verde');
+    assert.ok(greenState.confidence >= 90, `Expected high confidence for fresh data, got ${greenState.confidence}`);
 
     const vagalFatigued = cloneRealm(sandbox.computeMotorReadinessScore({
+      referenceDate: '2026-11-14',
       bioHistory: [{ date: '2026-11-09', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }],
-      hiitSessions: [{ dateISO: '2026-11-14', speedTiro: 11.5, fcFinal: 172, hrr60: 155, dropBpm: 17 }],
-      z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136, fcMax: 143 }],
+      hiitSessions: [{ dateISO: '2026-11-14', speedTiro: 11.5, fcFinal: 172, hrr60: 161, dropBpm: 11, protocolo: 'ativo' }],
+      z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136 }],
       hypertrophySessions: [{ dateISO: '2026-11-11', tonnage: 6980, sets: [{ machine: 'Leg press', weight: 85, reps: 10 }] }]
     }));
-    assert.equal(vagalFatigued.vagalDropBpm, 17);
-    assert.notEqual(vagalFatigued.tier, 'verde', 'HRR60 drop < 18 bpm must cap tier below verde');
+    assert.equal(vagalFatigued.vagalDropBpm, 11);
+    assert.equal(vagalFatigued.vagalAlert, true);
+    assert.notEqual(vagalFatigued.tier, 'verde', 'HRR60 drop <= 12 bpm (Cole 1999 active) must cap tier below verde');
   });
 
   // Wave 3 SVG Engine 2.0 & Bento Cockpit OLED unit tests
@@ -111,7 +116,7 @@ export function register(test) {
     const svgSrc = readSrc('src/charts/svg-engine.js');
     const dashSrc = readSrc('src/charts/dashboard.js');
     const sandbox = { window: { innerWidth: 390 }, document: { getElementById: () => null }, console };
-    vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${bentoSrc}\n${svgSrc}\n${dashSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${bentoSrc}\n${svgSrc}\n${dashSrc}`, sandbox);
 
     const stepPts = [
       { x: 0, y: 100 },
@@ -163,7 +168,7 @@ export function register(test) {
         ]
       }
     ]));
-    assert.equal(radarData.axes.length, 6);
+    assert.equal(radarData.axes.length, 8);
     assert.equal(radarData.totalSets, 7);
     assert.equal(radarData.strongest.key, 'quad');
     const radarHtml = sandbox.buildBiomechanicalRadarSVG(radarData);
@@ -231,7 +236,7 @@ export function register(test) {
       console
     };
     vm.runInNewContext(
-      `${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${bentoSrc}\n${catalogSrc}\n${hypSrc}\nthis.__getAppState = () => appState; this.__getDashboardData = () => dashboardData;`,
+      `${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${bentoSrc}\n${catalogSrc}\n${hypSrc}\nthis.__getAppState = () => appState; this.__getDashboardData = () => dashboardData;`,
       sandbox
     );
 
@@ -299,7 +304,7 @@ export function register(test) {
       console
     };
     vm.runInNewContext(
-      `${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}\n${syncCfgSrc}\nthis.__getAppState = () => appState; this.__getCatalog = () => MACHINE_CATALOG;`,
+      `${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncCfgSrc}\nthis.__getAppState = () => appState; this.__getCatalog = () => MACHINE_CATALOG;`,
       sandbox
     );
 
@@ -317,8 +322,9 @@ export function register(test) {
     assert.equal(d10.reps, 10);
 
     assert.equal(sandbox.computeDeloadRecommendation({ tier: 'verde', score: 86, vagalDropBpm: 30 }).active, false);
-    assert.equal(sandbox.computeDeloadRecommendation({ tier: 'amarelo', score: 72, vagalDropBpm: 16, label: 'Amarelo' }).active, true);
+    assert.equal(sandbox.computeDeloadRecommendation({ tier: 'amarelo', score: 72, vagalDropBpm: 11, vagalAlert: true, label: 'Amarelo' }).active, true);
     assert.equal(sandbox.computeDeloadRecommendation({ tier: 'protecao', score: 50, vagalDropBpm: 22, label: 'Protecao' }).active, true);
+    assert.equal(sandbox.computeDeloadRecommendation({ tier: 'sem_dados', score: null, vagalDropBpm: null }).active, false);
 
     assert.equal(sandbox.detectZone2Surface('Corrida na rua.'), 'rua');
     assert.equal(sandbox.detectZone2Surface('Zona 2 Karvonen limpa'), 'esteira');

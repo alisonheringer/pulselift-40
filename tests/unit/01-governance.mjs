@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { generateMapaMarkdown } from '../../scripts/generate-mapa.mjs';
 import {
   ROOT,
   walkFiles,
@@ -138,5 +139,45 @@ export function register(test) {
     assert.ok(!/<header[^>]*\b(sticky|fixed)\b/i.test(html), 'Header must be static (relative), never sticky/fixed');
     assert.ok(/overflow-x:\s*clip/.test(html), 'Missing overflow-x: clip');
     assert.ok(!/overflow-x:\s*hidden/.test(html), 'Forbidden overflow-x: hidden found');
+  });
+
+  // 6. Governance (Wave 6): P.8 auto-generated MAPA.md, P.9 @ts-check in src/core/, 6.1 single / 30, 6.3 zero 166, 6.11 no hrr60 < 60
+  test('Governance Wave 6: MAPA.md up to date, @ts-check in core/, single estimate1RM, zero 166, clean HRR60', () => {
+    // P.8: docs/MAPA.md must match scripts/generate-mapa.mjs output
+    const currentMapa = readSrc('docs/MAPA.md').replace(/\r\n/g, '\n');
+    const expectedMapa = generateMapaMarkdown();
+    assert.equal(currentMapa, expectedMapa, 'docs/MAPA.md is out of date. Run: npm run mapa');
+
+    // P.9: every JS file in src/core/ must opt into // @ts-check and tsconfig.json must configure checkJs + noEmit
+    const coreJsFiles = walkFiles(path.join(ROOT, 'src', 'core')).filter(f => f.endsWith('.js'));
+    assert.ok(coreJsFiles.length >= 6, `Expected >= 6 core JS files, found ${coreJsFiles.length}`);
+    for (const f of coreJsFiles) {
+      const content = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
+      const rel = path.relative(ROOT, f);
+      assert.ok(content.startsWith('// @ts-check'), `${rel} must start with // @ts-check`);
+    }
+    const tsconfig = JSON.parse(readSrc('tsconfig.json'));
+    assert.equal(tsconfig.compilerOptions.checkJs, true, 'tsconfig.json must enable checkJs');
+    assert.equal(tsconfig.compilerOptions.noEmit, true, 'tsconfig.json must enable noEmit');
+
+    // 6.1: / 30 appears in exactly one place across all of src/ (estimate1RM in physiology.js)
+    const srcCodeFiles = walkFiles(path.join(ROOT, 'src')).filter(f => /\.(js|html)$/.test(f));
+    const div30Hits = [];
+    const literal166Hits = [];
+    for (const f of srcCodeFiles) {
+      const lines = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n').split('\n');
+      const rel = path.relative(ROOT, f).replace(/\\/g, '/');
+      lines.forEach((line, idx) => {
+        if (line.includes('/ 30')) div30Hits.push(`${rel}:L${idx + 1}`);
+        if (/\b166\b/.test(line)) literal166Hits.push(`${rel}:L${idx + 1}`);
+      });
+    }
+    assert.equal(div30Hits.length, 1, `Expected exactly 1 '/ 30' in src/ (estimate1RM), found: ${div30Hits.join(', ')}`);
+    assert.ok(div30Hits[0].startsWith('src/core/physiology.js:'), `Single '/ 30' must live in src/core/physiology.js, found ${div30Hits[0]}`);
+    assert.deepEqual(literal166Hits, [], `Hardcoded 166 bpm must not appear in src/: ${literal166Hits.join(', ')}`);
+
+    // 6.11: ambiguous HRR60 heuristic removed
+    const physioSrc = readSrc('src/core/physiology.js');
+    assert.ok(!/hrr60\s*<\s*60/.test(physioSrc), 'Ambiguous hrr60 < 60 heuristic must be removed from physiology.js');
   });
 }

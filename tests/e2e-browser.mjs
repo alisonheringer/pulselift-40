@@ -325,44 +325,62 @@ async function run() {
     // 3. Navigate all 5 tabs + Zona 2 7-col payload + Bio + Dashboard + Catalog + Modal Escape + Readiness Sheet + Profile
     const flowCheck = await cdp.evalJS(`(() => {
       const results = {};
-      // Readiness Bottom Sheet (native <dialog closedby="any">) from clickable header status pill
+      // Readiness Bottom Sheet (native <dialog closedby="any">) starts honest ("Sem dados") on empty state
       const badgeBtn = document.getElementById('motorStatusBadge');
       if (badgeBtn) badgeBtn.click();
       const sheetDlg = document.getElementById('readinessBottomSheet');
       results.sheetOpened = Boolean(sheetDlg && sheetDlg.open);
       results.sheetSystemsCount = document.querySelectorAll('#readinessSheetSystems > div').length;
-      results.sheetScoreValid = Number(document.getElementById('readinessSheetScore')?.textContent) >= 0;
+      results.sheetNoDataHonest = document.getElementById('readinessSheetScore')?.textContent === '—'
+        && document.getElementById('readinessSheetTier')?.textContent === 'SEM DADOS';
       closeReadinessBottomSheet();
       results.sheetClosed = Boolean(sheetDlg && !sheetDlg.open);
 
-      // Tab 2: Cardio -> 4x4 VO2 + Zona 2 Decision Card & EF
+      // Tab 2: Cardio -> empty initial forms (6.4), then populate real values to test VO2 + Zona 2 v@FC-alvo
       switchTab('cardio', false);
       switchCardioMode('4x4', false);
+      results.emptyInitialForms = (document.getElementById('hiitSpeedTiro')?.value === '')
+        && (document.getElementById('hiitFcFinal')?.value === '')
+        && (document.getElementById('hiitHrr60')?.value === '')
+        && (document.getElementById('z2Speed')?.value === '')
+        && (document.getElementById('bioWeight')?.value === '');
+      document.getElementById('hiitSpeedTiro').value = '11.8';
+      document.getElementById('hiitSpeedDesc').value = '8.5';
+      document.getElementById('hiitFcMedia').value = '162';
+      document.getElementById('hiitFcFinal').value = '164';
+      document.getElementById('hiitHrr60').value = '134';
       updateHiitAnalysis();
       results.hiitVo2Shown = Boolean(document.getElementById('hiitVo2Badge')?.textContent.includes('VO2'));
       switchCardioMode('z2', false);
+      document.getElementById('z2Dist').value = '5.0';
+      document.getElementById('z2Speed').value = '10.4';
+      document.getElementById('z2Fc').value = '138';
       setZone2Surface('rua', false);
       results.z2RuaTagged = Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
       results.z2PayloadCols = buildPayloadForTarget('z2').rows[0].length;
       setZone2Surface('esteira', false);
       results.z2EsteiraRestored = !Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
       updateZ2Analysis();
-      results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('m/bpm'));
+      results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('km/h'));
       results.z2Overflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 3: Impedancia (EWMA, FFMI, M/F)
+      // Tab 3: Impedancia (populate real reading -> EWMA, FFMI, M/F)
       switchTab('impedancia', false);
+      document.getElementById('bioWeight').value = '77.4';
+      document.getElementById('bioFat').value = '32.0';
+      document.getElementById('bioMuscle').value = '30.0';
+      document.getElementById('bioVisceral').value = '5';
       updateBioAnalysis();
       results.bioMuscleKg = document.getElementById('bioCalcMuscleKg')?.textContent;
       results.bioFfmiShown = Number((document.getElementById('bioFfmiVal')?.textContent || '0').replace(',', '.')) > 10;
       results.bioOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + 3-session stagnation on 390x844
+      // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + >=3 sessions & >=14d stagnation on 390x844
       const wdEl = document.getElementById('workoutDate');
       if (wdEl) wdEl.value = '2026-11-11';
       dashboardData.hypertrophySessions = [
-        { dateISO: '2026-11-07', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 80, reps: 12 }, { machine: 'Chest press', weight: 55, reps: 10 }] },
-        { dateISO: '2026-11-09', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 85, reps: 10 }, { machine: 'Lat machine', weight: 55, reps: 10 }] },
+        { dateISO: '2026-10-26', tonnage: 6400, reps: 140, setsCount: 14, peak1RM: 112.0, avg1RM: 60.0, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 80, reps: 12 }, { machine: 'Chest press', weight: 55, reps: 10 }] },
+        { dateISO: '2026-11-03', tonnage: 6470, reps: 142, setsCount: 14, peak1RM: 112.0, avg1RM: 60.4, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 85, reps: 10 }, { machine: 'Lat machine', weight: 55, reps: 10 }] },
         { dateISO: '2026-11-11', tonnage: 6980, reps: 145, setsCount: 14, peak1RM: 113.3, avg1RM: 64.5, sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }, { machine: 'Leg press', weight: 85, reps: 12 }, { machine: 'Leg curl', weight: 35, reps: 10 }, { machine: 'Shoulder press', weight: 30, reps: 10 }] }
       ];
       dashboardData.hiitSessions = [
@@ -413,7 +431,7 @@ async function run() {
         hipChartBox.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: rect.left + rect.width * 0.5, clientY: rect.top + 40 }));
         hipChartBox.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerId: 1, pointerType: 'touch', clientX: rect.left + rect.width * 0.5, clientY: rect.top + 40 }));
       }
-      results.scrubbingUpdatedReadout = Boolean(document.getElementById('dashHipLiveReadout')?.textContent.includes('09/11'));
+      results.scrubbingUpdatedReadout = Boolean(document.getElementById('dashHipLiveReadout')?.textContent.includes('03/11'));
 
       const hipAlertsBox = document.getElementById('dashAlertsHipertrofia');
       results.stagnationAlertShown = Boolean(hipAlertsBox && hipAlertsBox.textContent.includes('Estagna') && hipAlertsBox.textContent.includes('Arm curl'));
@@ -425,9 +443,9 @@ async function run() {
       results.drilldownAlertsCount = document.getElementById('dashAlertsHipertrofia')?.children.length || 0;
       setDashboardMachineFilter('');
 
-      // Cardio Dual Lens (4x4 -> Zona 2 EF + Esteira/Rua surface filter)
+      // Cardio Dual Lens (4x4 -> Zona 2 v@FC-alvo + Esteira/Rua surface filter)
       setDashboardCardioLens('z2');
-      results.cardioZ2LensActive = Boolean(document.getElementById('dashCardioMainVal')?.textContent.includes('EF') && document.getElementById('dashChartCardio')?.innerHTML.includes('pl40GradZ2Ef'));
+      results.cardioZ2LensActive = Boolean(document.getElementById('dashCardioMainVal')?.textContent.includes('v@') && document.getElementById('dashChartCardio')?.innerHTML.includes('pl40GradZ2Ef'));
       results.cardioZ2SurfacePillsVisible = !document.getElementById('dashZ2SurfacePills')?.classList.contains('hidden');
       setDashboardZ2SurfaceFilter('esteira');
       results.cardioZ2EsteiraFiltered = Boolean(document.getElementById('dashCardioSubVal')?.textContent.includes('Esteira 1%'));
@@ -477,9 +495,10 @@ async function run() {
       const bisetText = document.getElementById('bisetsContainer')?.textContent || '';
       results.noForbiddenCardLabels = !bisetText.includes('1RM:') && !bisetText.includes('Vol:') && !bisetText.includes('Volume Par:');
 
-      // Smart Deload 5kg banner when HRR60 drops < 18
-      dashboardData.hiitSessions.push({ dateISO: '2026-11-14', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 155, dropBpm: 17 });
-      updateMotorReadinessUI();
+      // Smart Deload 5kg banner when HRR60 drops <= 12 (Cole 1999 active recovery alert)
+      dashboardData.hiitSessions.push({ dateISO: '2026-11-14', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 161, dropBpm: 11, protocolo: 'ativo' });
+      const rdNow = updateMotorReadinessUI();
+      results.sheetScoreValid = rdNow && typeof rdNow.score === 'number' && rdNow.score >= 0;
       results.deloadBannerShown = !document.getElementById('hypertrophyDeloadBanner')?.classList.contains('hidden');
       appState.sets.forEach(s => { s.completed = false; });
       const beforeDeloadW = appState.sets[0]?.weight || 0;
@@ -519,13 +538,15 @@ async function run() {
 
     assert.equal(flowCheck.sheetOpened, true, 'Clicking header motor pill must open Readiness Bottom Sheet dialog');
     assert.equal(flowCheck.sheetSystemsCount, 4, 'Readiness Bottom Sheet must render 4 physiological systems');
-    assert.equal(flowCheck.sheetScoreValid, true, 'Readiness Bottom Sheet must display numeric 0-100 score');
+    assert.equal(flowCheck.sheetNoDataHonest, true, 'Readiness Bottom Sheet must show honest Sem dados on zero data');
+    assert.equal(flowCheck.sheetScoreValid, true, 'Readiness Bottom Sheet must compute numeric 0-100 score when data exists');
     assert.equal(flowCheck.sheetClosed, true, 'Readiness Bottom Sheet must close cleanly');
+    assert.equal(flowCheck.emptyInitialForms, true, 'Fresh cardio/bio forms without history must start empty (6.4)');
     assert.equal(flowCheck.hiitVo2Shown, true, '4x4 card must render operational VO2 badge');
     assert.equal(flowCheck.z2RuaTagged, true, 'Zona 2 Rua pill must tag [Rua] in notes');
     assert.equal(flowCheck.z2EsteiraRestored, true, 'Zona 2 Esteira pill must clear [Rua] tag');
     assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 must export 7 columns in live browser');
-    assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display EF in m/bpm');
+    assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display v@FC-alvo in km/h');
     assert.equal(flowCheck.z2Overflow, true, 'Zero overflow on Cardio/Zona 2');
     assert.ok(flowCheck.bioMuscleKg && flowCheck.bioMuscleKg.includes('kg'), 'Bio muscle kg rendered');
     assert.equal(flowCheck.bioFfmiShown, true, 'Bio summary strip must display FFMI');

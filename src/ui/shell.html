@@ -35,9 +35,9 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-xs font-bold tracking-tight text-white truncate">PulseLift 40</h1>
-            <button type="button" id="motorStatusBadge" onclick="openReadinessBottomSheet()" aria-label="Abrir painel do Motor Evolutivo" title="Toque para ver a decomposição dos 4 sistemas" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]">
-              <span class="w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse"></span>
-              Verde • 85
+            <button type="button" id="motorStatusBadge" onclick="openReadinessBottomSheet()" aria-label="Abrir painel do Motor Evolutivo" title="Toque para ver a decomposição dos 4 sistemas" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15 shrink-0 transition-ui active:scale-[0.97]">
+              <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+              Sem dados
             </button>
           </div>
           <div class="flex items-center gap-1.5 mt-0.5">
@@ -285,11 +285,11 @@
                   <label for="hiitSpeedTiro" class="text-[11px] text-zinc-400 font-medium truncate">Pace dos Tiros (km/h)</label>
                   <span id="hiitAutoSuggestBadge" class="hidden text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 shrink-0">Sugerido (+0,3)</span>
                 </div>
-                <span id="hiitCalcPaceTiro" class="text-[10px] font-mono font-bold text-ringExercise bg-ringExercise/10 px-1.5 py-0.5 rounded shrink-0">5:07 min/km</span>
+                <span id="hiitCalcPaceTiro" class="text-[10px] font-mono font-bold text-ringExercise bg-ringExercise/10 px-1.5 py-0.5 rounded shrink-0">—</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('hiitSpeedTiro', -0.1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-                <input type="number" inputmode="decimal" id="hiitSpeedTiro" step="0.1" value="11.7" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
+                <input type="number" inputmode="decimal" id="hiitSpeedTiro" step="0.1" value="" placeholder="km/h" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
                 <button onclick="stepHiitField('hiitSpeedTiro', 0.3)" class="px-2.5 py-1.5 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 active:scale-[0.97] transition-ui text-ringExercise text-xs font-mono font-bold">+0,3</button>
               </div>
             </div>
@@ -297,11 +297,11 @@
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <div class="flex justify-between items-center">
                 <label for="hiitSpeedDesc" class="text-[11px] text-zinc-400 font-medium">Pace do Descanso (km/h)</label>
-                <span id="hiitCalcPaceDesc" class="text-[10px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">7:00 min/km</span>
+                <span id="hiitCalcPaceDesc" class="text-[10px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">—</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('hiitSpeedDesc', -0.1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-                <input type="number" inputmode="decimal" id="hiitSpeedDesc" step="0.1" value="8.5" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
+                <input type="number" inputmode="decimal" id="hiitSpeedDesc" step="0.1" value="" placeholder="km/h" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
                 <button onclick="stepHiitField('hiitSpeedDesc', 0.1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
               </div>
             </div>
@@ -313,7 +313,7 @@
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('hiitFcMedia', -1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-                <input type="number" inputmode="numeric" id="hiitFcMedia" step="1" value="163" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
+                <input type="number" inputmode="numeric" id="hiitFcMedia" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 focus:outline-none" />
                 <button onclick="stepHiitField('hiitFcMedia', 1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
               </div>
             </div>
@@ -321,11 +321,11 @@
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <div class="flex justify-between items-center">
                 <label for="hiitFcFinal" class="text-[11px] text-zinc-400 font-medium">FC Final 2 min (bpm)</label>
-                <span class="text-[10px] font-mono text-iosEmerald">Meta &lt; 166</span>
+                <span id="hiitFcFinalTarget" class="text-[10px] font-mono text-iosEmerald">Meta &lt; 90% FCmáx</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('hiitFcFinal', -1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-                <input type="number" inputmode="numeric" id="hiitFcFinal" step="1" value="164" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringMove focus:outline-none" />
+                <input type="number" inputmode="numeric" id="hiitFcFinal" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringMove focus:outline-none" />
                 <button onclick="stepHiitField('hiitFcFinal', 1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
               </div>
             </div>
@@ -334,29 +334,29 @@
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <div class="flex justify-between items-center">
                 <label for="hiitHrr60" class="text-[11px] text-zinc-400 font-medium">HRR60 • FC após 60s</label>
-                <span id="hiitCalcDropBadge" class="text-[10px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">Queda: 30 bpm</span>
+                <span id="hiitCalcDropBadge" class="text-[10px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">Queda: —</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('hiitHrr60', -1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-                <input type="number" inputmode="numeric" id="hiitHrr60" step="1" value="134" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringStand focus:outline-none" />
+                <input type="number" inputmode="numeric" id="hiitHrr60" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringStand focus:outline-none" />
                 <button onclick="stepHiitField('hiitHrr60', 1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
               </div>
             </div>
 
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <label for="hiitNotes" class="text-[11px] text-zinc-400 font-medium block">Observações</label>
-              <input type="text" id="hiitNotes" enterkeyhint="done" value="Esteira 1% climatizada" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2 rounded-lg border border-white/10 focus:outline-none" />
+              <input type="text" id="hiitNotes" enterkeyhint="done" value="" placeholder="Ex.: Esteira 1% climatizada" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2 rounded-lg border border-white/10 focus:outline-none" />
             </div>
           </div>
 
-          <div id="hiitDecisionCard" class="p-3 rounded-xl bg-iosEmerald/15 border border-iosEmerald/40 flex items-start gap-2.5">
+          <div id="hiitDecisionCard" class="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start gap-2.5">
             <i data-lucide="trending-up" class="w-4 h-4 text-iosEmerald shrink-0 mt-0.5"></i>
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div id="hiitDecisionTitle" class="text-[11px] font-bold uppercase tracking-wider text-iosEmerald">Gatilho de Progressão Ativado</div>
-                <span id="hiitVo2Badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/40 text-ringStand border border-ringStand/30">VO2 tiro: 44,2 • VO2máx est.: 50,1 ml/kg/min</span>
+                <div id="hiitDecisionTitle" class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Aguardando Dados do 4x4 Norueguês</div>
+                <span id="hiitVo2Badge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/40 text-ringStand border border-ringStand/30">VO2: aguardando dados</span>
               </div>
-              <p id="hiitDecisionText" class="text-xs text-zinc-200">Na próxima sessão, suba a velocidade da esteira em +0,3 km/h.</p>
+              <p id="hiitDecisionText" class="text-xs text-zinc-200">Informe velocidade dos tiros, FC final e FC após 60s.</p>
             </div>
           </div>
 
@@ -389,7 +389,7 @@
               <label for="z2Dist" class="text-[11px] text-zinc-400 font-medium block">Distância (km)</label>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('z2Dist', -0.5)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,5</button>
-                <input type="number" inputmode="decimal" id="z2Dist" step="0.5" value="5.0" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10" />
+                <input type="number" inputmode="decimal" id="z2Dist" step="0.5" value="" placeholder="km" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10" />
                 <button onclick="stepHiitField('z2Dist', 0.5)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,5</button>
               </div>
             </div>
@@ -397,11 +397,11 @@
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <div class="flex justify-between items-center">
                 <label for="z2Speed" class="text-[11px] text-zinc-400 font-medium">Velocidade (km/h)</label>
-                <span id="z2CalcPace" class="text-[10px] font-mono font-bold text-ringStand">5:46 min/km</span>
+                <span id="z2CalcPace" class="text-[10px] font-mono font-bold text-ringStand">—</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('z2Speed', -0.1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-                <input type="number" inputmode="decimal" id="z2Speed" step="0.1" value="10.4" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10" />
+                <input type="number" inputmode="decimal" id="z2Speed" step="0.1" value="" placeholder="km/h" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10" />
                 <button onclick="stepHiitField('z2Speed', 0.1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
               </div>
             </div>
@@ -413,7 +413,7 @@
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('z2Fc', -1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-                <input type="number" inputmode="numeric" id="z2Fc" step="1" value="138" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringStand" />
+                <input type="number" inputmode="numeric" id="z2Fc" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-ringStand" />
                 <button onclick="stepHiitField('z2Fc', 1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
               </div>
             </div>
@@ -425,24 +425,24 @@
               </div>
               <div class="flex items-center gap-1.5">
                 <button onclick="stepHiitField('z2FcMax', -1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-                <input type="number" inputmode="numeric" id="z2FcMax" step="1" value="143" placeholder="143" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-white" />
+                <input type="number" inputmode="numeric" id="z2FcMax" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-1.5 rounded-lg border border-white/10 text-white" />
                 <button onclick="stepHiitField('z2FcMax', 1)" class="px-2.5 py-1.5 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
               </div>
             </div>
 
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5 sm:col-span-2 lg:col-span-1">
               <label for="z2Notes" class="text-[11px] text-zinc-400 font-medium block">Eficiência / Deriva</label>
-              <input type="text" id="z2Notes" enterkeyhint="done" value="Zona 2 Karvonen limpa" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2 rounded-lg border border-white/10" />
+              <input type="text" id="z2Notes" enterkeyhint="done" value="" placeholder="Ex.: Zona 2 limpa [D:136/141]" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2 rounded-lg border border-white/10" />
             </div>
           </div>
 
-          <div id="z2DecisionCard" class="p-3 rounded-xl bg-ringStand/15 border border-ringStand/40 space-y-1">
+          <div id="z2DecisionCard" class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <strong id="z2DecisionTitle" class="text-ringStand uppercase text-[11px] font-bold tracking-wider">Rodagem Aeróbica Zona 2</strong>
-              <span id="z2EfBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/40 text-ringStand border border-ringStand/30">EF: 1,26 m/bpm • Drift +5 bpm</span>
+              <strong id="z2DecisionTitle" class="text-zinc-400 uppercase text-[11px] font-bold tracking-wider">Aguardando Dados de Zona 2</strong>
+              <span id="z2EfBadge" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/40 text-ringStand border border-ringStand/30">v@FC-alvo: aguardando dados</span>
             </div>
             <p class="text-xs text-zinc-200">
-              Tempo estimado: <strong id="z2TotalTime" class="font-mono text-white">28m 51s</strong> • <span id="z2DecisionText">Eficiência limpa na Zona 2 Karvonen.</span>
+              Tempo estimado: <strong id="z2TotalTime" class="font-mono text-white">—</strong> • <span id="z2DecisionText">Informe velocidade e FC média para calcular v@FC-alvo.</span>
             </p>
           </div>
 
@@ -479,29 +479,29 @@
           <div class="grid grid-cols-3 gap-2 text-center">
             <div>
               <span class="text-[9px] uppercase tracking-wider text-zinc-400 block">Massa Muscular</span>
-              <strong id="bioCalcMuscleKg" class="text-xs sm:text-sm font-mono font-extrabold text-iosEmerald tabular-nums">23,22 kg</strong>
+              <strong id="bioCalcMuscleKg" class="text-xs sm:text-sm font-mono font-extrabold text-iosEmerald tabular-nums">—</strong>
             </div>
             <div class="border-x border-white/10">
               <span class="text-[9px] uppercase tracking-wider text-zinc-400 block">Massa Gorda</span>
-              <strong id="bioCalcFatKg" class="text-xs sm:text-sm font-mono font-extrabold text-ringMove tabular-nums">24,77 kg</strong>
+              <strong id="bioCalcFatKg" class="text-xs sm:text-sm font-mono font-extrabold text-ringMove tabular-nums">—</strong>
             </div>
             <div>
               <span class="text-[9px] uppercase tracking-wider text-zinc-400 block">Status Motor</span>
-              <strong id="bioCalcStatus" class="text-xs sm:text-sm font-mono font-extrabold text-ringExercise">NÍVEL VERDE</strong>
+              <strong id="bioCalcStatus" class="text-xs sm:text-sm font-mono font-extrabold text-zinc-400">SEM DADOS</strong>
             </div>
           </div>
           <div class="grid grid-cols-3 gap-2 border-t border-white/10 pt-1.5 text-center">
             <div>
               <span class="text-[8px] uppercase tracking-wider text-zinc-500 block">EWMA Músculo</span>
-              <strong id="bioEwmaSummary" class="text-[10px] font-mono font-bold text-zinc-200 tabular-nums">23,22 kg (+0,00)</strong>
+              <strong id="bioEwmaSummary" class="text-[10px] font-mono font-bold text-zinc-200 tabular-nums">—</strong>
             </div>
             <div class="border-x border-white/10">
               <span class="text-[8px] uppercase tracking-wider text-zinc-500 block">FFMI</span>
-              <strong id="bioFfmiVal" class="text-[10px] font-mono font-bold text-ringStand tabular-nums">16,8</strong>
+              <strong id="bioFfmiVal" class="text-[10px] font-mono font-bold text-ringStand tabular-nums">—</strong>
             </div>
             <div>
               <span class="text-[8px] uppercase tracking-wider text-zinc-500 block">Razão M/F</span>
-              <strong id="bioMfRatioVal" class="text-[10px] font-mono font-bold text-iosEmerald tabular-nums">0,94</strong>
+              <strong id="bioMfRatioVal" class="text-[10px] font-mono font-bold text-iosEmerald tabular-nums">—</strong>
             </div>
           </div>
         </div>
@@ -513,11 +513,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioWeight" class="text-[11px] text-zinc-300 font-semibold">Peso (kg)</label>
-              <span id="bioRefWeight" class="text-[10px] font-mono text-zinc-400">Últ: 77,4 kg</span>
+              <span id="bioRefWeight" class="text-[10px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioWeight', -0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioWeight" step="0.1" value="77.4" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <input type="number" inputmode="decimal" id="bioWeight" step="0.1" value="" placeholder="kg" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioWeight', 0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
             </div>
           </div>
@@ -530,7 +530,7 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioBmi', -0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioBmi" step="0.1" value="24.7" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <input type="number" inputmode="decimal" id="bioBmi" step="0.1" value="" placeholder="IMC" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioBmi', 0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
             </div>
           </div>
@@ -539,11 +539,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioFat" class="text-[11px] text-zinc-300 font-semibold">Body Fat (%)</label>
-              <span id="bioRefFat" class="text-[10px] font-mono text-ringMove">Últ: 32,0%</span>
+              <span id="bioRefFat" class="text-[10px] font-mono text-ringMove">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioFat', -0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioFat" step="0.1" value="32.0" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-ringMove focus:outline-none tabular-nums" />
+              <input type="number" inputmode="decimal" id="bioFat" step="0.1" value="" placeholder="%" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-ringMove focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioFat', 0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
             </div>
           </div>
@@ -552,11 +552,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioMuscle" class="text-[11px] text-zinc-300 font-semibold">Muscle (%)</label>
-              <span id="bioRefMuscle" class="text-[10px] font-mono text-iosEmerald">Recorde: 30,0%</span>
+              <span id="bioRefMuscle" class="text-[10px] font-mono text-iosEmerald">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioMuscle', -0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioMuscle" step="0.1" value="30.0" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-iosEmerald focus:outline-none tabular-nums" />
+              <input type="number" inputmode="decimal" id="bioMuscle" step="0.1" value="" placeholder="%" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-iosEmerald focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioMuscle', 0.1, 1)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+0,1</button>
             </div>
           </div>
@@ -565,11 +565,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioRm" class="text-[11px] text-zinc-300 font-semibold">RM (kcal)</label>
-              <span id="bioRefRm" class="text-[10px] font-mono text-zinc-400">Últ: 1577 kcal</span>
+              <span id="bioRefRm" class="text-[10px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioRm', -1, 0)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-              <input type="number" inputmode="numeric" id="bioRm" step="1" value="1577" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <input type="number" inputmode="numeric" id="bioRm" step="1" value="" placeholder="kcal" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioRm', 1, 0)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
             </div>
           </div>
@@ -578,11 +578,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioAge" class="text-[11px] text-zinc-300 font-semibold">Body Age</label>
-              <span id="bioRefAge" class="text-[10px] font-mono text-zinc-400">Últ: 35 anos</span>
+              <span id="bioRefAge" class="text-[10px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioAge', -1, 0)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-              <input type="number" inputmode="numeric" id="bioAge" step="1" value="35" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <input type="number" inputmode="numeric" id="bioAge" step="1" value="" placeholder="anos" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioAge', 1, 0)" class="w-9 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
             </div>
           </div>
@@ -591,11 +591,11 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5 sm:col-span-2 lg:col-span-3">
             <div class="flex justify-between items-center">
               <label for="bioVisceral" class="text-[11px] text-zinc-300 font-semibold">Visceral Fat (Nível)</label>
-              <span id="bioRefVisceral" class="text-[10px] font-mono text-iosEmerald">Estável: Nível 5</span>
+              <span id="bioRefVisceral" class="text-[10px] font-mono text-iosEmerald">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="stepBioField('bioVisceral', -1, 0)" class="w-12 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">-1</button>
-              <input type="number" inputmode="numeric" id="bioVisceral" step="1" value="5" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-ringStand focus:outline-none tabular-nums" />
+              <input type="number" inputmode="numeric" id="bioVisceral" step="1" value="" placeholder="nível" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-1.5 rounded-lg border border-white/10 text-ringStand focus:outline-none tabular-nums" />
               <button onclick="stepBioField('bioVisceral', 1, 0)" class="w-12 h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold">+1</button>
             </div>
           </div>
@@ -1000,10 +1000,10 @@
         <div class="flex items-center gap-2 shrink-0">
           <div class="text-right">
             <div class="flex items-baseline justify-end gap-1">
-              <span id="readinessSheetScore" class="text-3xl font-black font-mono tabular-nums text-iosEmerald">85</span>
+              <span id="readinessSheetScore" class="text-3xl font-black font-mono tabular-nums text-zinc-400">—</span>
               <span class="text-[10px] font-mono text-zinc-500">/100</span>
             </div>
-            <span id="readinessSheetTier" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40">NÍVEL VERDE</span>
+            <span id="readinessSheetTier" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15">SEM DADOS</span>
           </div>
           <button type="button" onclick="closeReadinessBottomSheet()" aria-label="Fechar painel de prontidão" class="w-8 h-8 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-300 flex items-center justify-center shrink-0 transition-ui active:scale-[0.97]">
             <i data-lucide="x" class="w-4 h-4"></i>

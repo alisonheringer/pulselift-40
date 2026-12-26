@@ -43,6 +43,41 @@ const DEFAULT_MACHINE_CATALOG = [
   'Abdominal crunch'
 ];
 
+const BIOMECHANICAL_AXES = [
+  { key: 'push_h', label: 'Emp. Horiz.', fullName: 'Empurrar Horizontal', angleDeg: -90 },
+  { key: 'push_v', label: 'Emp. Vert.', fullName: 'Empurrar Vertical', angleDeg: -45 },
+  { key: 'pull_v', label: 'Pux. Vert.', fullName: 'Puxar Vertical', angleDeg: 0 },
+  { key: 'pull_h', label: 'Pux. Horiz.', fullName: 'Puxar Horizontal', angleDeg: 45 },
+  { key: 'arms', label: 'Braços', fullName: 'Braços (Bíceps / Tríceps)', angleDeg: 90 },
+  { key: 'quad', label: 'Joelho/Quad.', fullName: 'Dominância de Joelho / Quadríceps', angleDeg: 135 },
+  { key: 'hip', label: 'Quadril/Post.', fullName: 'Dominância de Quadril / Posterior', angleDeg: 180 },
+  { key: 'calves', label: 'Panturrilha', fullName: 'Panturrilha / Tornozelo', angleDeg: 225 }
+];
+
+const CATALOG_AXIS_OPTIONS = [
+  ...BIOMECHANICAL_AXES.map(a => ({ key: a.key, label: a.label, fullName: a.fullName })),
+  { key: 'core', label: 'Core', fullName: 'Core / Estabilização' }
+];
+
+const EXPLICIT_MACHINE_AXIS_MAP = (() => {
+  const groups = {
+    push_h: ['pectoral', 'chest press', 'supino', 'supino reto', 'supino inclinado', 'supino maquina', 'crucifixo', 'peck deck', 'flexao', 'paralela', 'mergulho'],
+    push_v: ['shoulder press', 'desenvolvimento', 'desenvolvimento ombro', 'desenvolvimento militar', 'overhead press', 'elevacao lateral', 'elevacao frontal'],
+    pull_v: ['lat machine', 'puxada', 'puxada alta', 'puxada frente', 'pulldown', 'lat pulldown', 'barra fixa', 'pull-up', 'pull up', 'chin-up', 'graviton'],
+    pull_h: ['low row', 'remada', 'remada baixa', 'remada articulada', 'remada curvada', 'remada cavalinho', 'serrote', 'face pull'],
+    arms: ['arm curl', 'triceps', 'triceps pulley', 'triceps corda', 'triceps testa', 'triceps frances', 'triceps maquina', 'triceps cabo', 'triceps no cabo', 'rosca', 'rosca direta', 'rosca alternada', 'rosca martelo', 'rosca scott', 'rosca cabo', 'rosca no cabo', 'biceps', 'biceps maquina', 'biceps cabo', 'cabo'],
+    quad: ['leg extension', 'leg press', 'hack squat / agachamento', 'extensora', 'cadeira extensora', 'agachamento', 'hack squat', 'leg press 45', 'afundo', 'bulgaro', 'agachamento bulgaro', 'passada'],
+    hip: ['leg curl', 'romanian deadlift (rdl)', 'flexora', 'mesa flexora', 'cadeira flexora', 'rdl', 'romanian deadlift', 'stiff', 'levantamento terra', 'deadlift', 'hip thrust', 'elevacao pelvica', 'gluteo'],
+    calves: ['panturrilha', 'panturrilha em pe', 'panturrilha sentado', 'panturrilha no leg press', 'gemeos', 'calf', 'calf raise', 'standing calf raise', 'seated calf raise'],
+    core: ['abdominal crunch', 'abdominal', 'crunch', 'prancha', 'plank', 'core', 'lombar']
+  };
+  const map = {};
+  Object.keys(groups).forEach(axis => {
+    groups[axis].forEach(name => { map[name] = axis; });
+  });
+  return map;
+})();
+
 let MACHINE_CATALOG = [...DEFAULT_MACHINE_CATALOG];
 
 const DEFAULT_BASE_SETS = [

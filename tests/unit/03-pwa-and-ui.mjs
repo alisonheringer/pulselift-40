@@ -212,31 +212,32 @@ export function register(test) {
     assert.ok(bioSvg.includes('data-chart-tooltip="bio"'), 'Bio chart must render tooltip container');
   });
 
-  // Machine stagnation detection
-  test('Hypertrophy analytics: detectMachineStagnation covers plateau, load jump, multi-set, and regression', () => {
+  // Machine stagnation detection (6.9: >= 3 sessions AND >= 14 days without e1RM gain > 2%)
+  test('Hypertrophy analytics: detectMachineStagnation enforces >=3 sessions and >=14 days without >2% e1RM gain', () => {
     const schemaSrc = readSrc('src/data/schema.js');
+    const physioSrc = readSrc('src/core/physiology.js');
     const utilsSrc = readSrc('src/core/utils.js');
     const sandbox = { window: {}, console };
-    vm.runInNewContext(`${schemaSrc}\n${utilsSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}`, sandbox);
 
     assert.deepEqual(cloneRealm(sandbox.detectMachineStagnation([
-      { dateISO: '2026-11-09', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
-      { dateISO: '2026-11-11', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] }
+      { dateISO: '2026-11-01', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },
+      { dateISO: '2026-11-20', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] }
     ])), []);
 
     const sessions = [
       {
-        dateISO: '2026-11-13',
+        dateISO: '2026-11-20',
         sets: [
           { machine: 'Arm curl', weight: 30, reps: 9 },
           { machine: 'Lat machine', weight: 55, reps: 9 },
-          { machine: 'Leg press', weight: 85, reps: 10 },
+          { machine: 'Leg press', weight: 85, reps: 11 },
           { machine: 'Leg extension', weight: 40, reps: 9 },
           { machine: 'Leg extension', weight: 40, reps: 11 }
         ]
       },
       {
-        dateISO: '2026-11-09',
+        dateISO: '2026-11-01',
         sets: [
           { machine: 'arm curl', weight: 30, reps: 9 },
           { machine: 'Lat machine', weight: 55, reps: 10 },
@@ -245,7 +246,7 @@ export function register(test) {
         ]
       },
       {
-        dateISO: '2026-11-11',
+        dateISO: '2026-11-10',
         sets: [
           { machine: 'Arm curl', weight: 30, reps: 9 },
           { machine: 'Lat machine', weight: 55, reps: 9 },
@@ -255,12 +256,13 @@ export function register(test) {
       }
     ];
 
-    const flagged = cloneRealm(sandbox.detectMachineStagnation(sessions, 3));
+    const flagged = cloneRealm(sandbox.detectMachineStagnation(sessions, 3, 14));
     assert.equal(flagged.length, 2);
     assert.equal(flagged[0].machine, 'Lat machine');
     assert.equal(flagged[1].machine, 'Arm curl');
-    assert.equal(flagged[1].sinceDateISO, '2026-11-09');
-    assert.equal(flagged[1].lastDateISO, '2026-11-13');
+    assert.equal(flagged[1].sinceDateISO, '2026-11-01');
+    assert.equal(flagged[1].lastDateISO, '2026-11-20');
+    assert.equal(flagged[1].spanDays, 19);
   });
 
   // 1-click JSON backup & restore validation
@@ -270,7 +272,7 @@ export function register(test) {
     const physioSrc = readSrc('src/core/physiology.js');
     const persistSrc = readSrc('src/core/persistence.js');
     const sandbox = { window: {}, document: { getElementById: () => null }, console };
-    vm.runInNewContext(`${schemaSrc}\n${utilsSrc}\n${physioSrc}\n${persistSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}`, sandbox);
 
     vm.runInNewContext(`
       appState.sheetsApiToken = 'top-secret-token-xyz';

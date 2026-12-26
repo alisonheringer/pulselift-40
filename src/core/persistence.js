@@ -1,3 +1,4 @@
+// @ts-check
 let isRestoringState = false;
 let wakeLockSentinel = null;
 let isSyncInProgress = false;
@@ -12,7 +13,7 @@ const SYNC_BACKOFF_BASE_MS = 5000;
 const SYNC_BACKOFF_MAX_MS = 15 * 60 * 1000;
 
 const MACHINE_AXIS_STORAGE_KEY = 'pulselift40_machine_axes_v1';
-const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'quad', 'hip', 'core'];
+const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'arms', 'quad', 'hip', 'calves', 'core'];
 
 function sanitizeMachineAxisOverrides(raw) {
   const clean = {};

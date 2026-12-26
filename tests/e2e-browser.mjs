@@ -189,6 +189,12 @@ async function run() {
     await cdp.send('Network.enable');
     await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `
+        // Keep offline E2E deterministic even when CI injects DEFAULT_WEBHOOK_URL via CLASP_DEPLOYMENT_ID
+        try {
+          Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false, configurable: true });
+        } catch (e) {
+          try { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); } catch (_) {}
+        }
         window.__pl40Cwv = { cls: 0, lcp: 0, fcp: 0 };
         try {
           new PerformanceObserver((list) => {

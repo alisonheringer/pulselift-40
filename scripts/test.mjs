@@ -753,6 +753,10 @@ test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy gua
   assert.ok(claspIgnore.includes('!Code.gs') && claspIgnore.includes('!appsscript.json'), '.claspignore must allow rootDir files');
   assert.ok(claspIgnore.includes('!apps-script/Code.gs') && claspIgnore.includes('!apps-script/appsscript.json'), '.claspignore must allow apps-script/ paths');
   assert.ok(wf.includes('CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}'), 'CI build step must receive CLASP_DEPLOYMENT_ID for auto webhook injection');
+  assert.ok(wf.includes('node-version: "22"') && !wf.includes('node-version: "20"'), 'CI must use Node 22+ so global WebSocket is available for E2E');
+  assert.ok(wf.includes('npm run test:e2e'), 'CI must run offline E2E + CWV/A11y suite');
+  const e2eSrc = fs.readFileSync(path.join(ROOT, 'tests', 'e2e-browser.mjs'), 'utf8');
+  assert.ok(e2eSrc.includes("defineProperty(Navigator.prototype, 'onLine'"), 'E2E suite must force offline navigator.onLine to avoid live webhook calls in CI');
 });
 
 // 14. Auto-injected webhook resolution, sync error visibility, and doGet try/catch safety

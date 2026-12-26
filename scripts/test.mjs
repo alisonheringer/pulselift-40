@@ -740,7 +740,10 @@ test('Backup & restore JSON: sanitizes inputs, preserves userProfile, and exclud
 // 13. CI/CD workflow verification for GitHub Pages and automatic Apps Script deploy
 test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy guards', () => {
   const wf = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci-deploy.yml'), 'utf8');
-  assert.ok(wf.includes('actions/deploy-pages@v4'), 'Missing GitHub Pages deploy step');
+  assert.ok(wf.includes('actions/checkout@v7') && !wf.includes('actions/checkout@v4'), 'CI must use Node 24 actions/checkout@v7');
+  assert.ok(wf.includes('actions/setup-node@v7') && !wf.includes('actions/setup-node@v4'), 'CI must use Node 24 actions/setup-node@v7');
+  assert.ok(wf.includes('actions/upload-pages-artifact@v5') && !wf.includes('actions/upload-pages-artifact@v3'), 'CI must use Node 24 actions/upload-pages-artifact@v5');
+  assert.ok(wf.includes('actions/deploy-pages@v5') && !wf.includes('actions/deploy-pages@v4'), 'Missing GitHub Pages deploy step (actions/deploy-pages@v5)');
   assert.ok(wf.includes('@google/clasp@3.4.1'), 'clasp version must be pinned in CI');
   assert.ok(wf.includes('chmod 600 ~/.clasprc.json'), 'CI must protect .clasprc.json permissions');
   assert.ok(wf.includes('clasp status'), 'CI must verify clasp status before pushing');
@@ -753,7 +756,7 @@ test('CI/CD workflow: Pages deploy and pinned clasp push + in-place redeploy gua
   assert.ok(claspIgnore.includes('!Code.gs') && claspIgnore.includes('!appsscript.json'), '.claspignore must allow rootDir files');
   assert.ok(claspIgnore.includes('!apps-script/Code.gs') && claspIgnore.includes('!apps-script/appsscript.json'), '.claspignore must allow apps-script/ paths');
   assert.ok(wf.includes('CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}'), 'CI build step must receive CLASP_DEPLOYMENT_ID for auto webhook injection');
-  assert.ok(wf.includes('node-version: "22"') && !wf.includes('node-version: "20"'), 'CI must use Node 22+ so global WebSocket is available for E2E');
+  assert.ok(wf.includes('node-version: "24"') && !wf.includes('node-version: "20"') && !wf.includes('node-version: "22"'), 'CI must use Node 24 so global WebSocket and current LTS are available');
   assert.ok(wf.includes('npm run test:e2e'), 'CI must run offline E2E + CWV/A11y suite');
   const e2eSrc = fs.readFileSync(path.join(ROOT, 'tests', 'e2e-browser.mjs'), 'utf8');
   assert.ok(e2eSrc.includes("defineProperty(Navigator.prototype, 'onLine'"), 'E2E suite must force offline navigator.onLine to avoid live webhook calls in CI');

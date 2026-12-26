@@ -1,0 +1,20 @@
+# Artefatos compilados e historico arquivado (bloqueia leitura acidental para economia de tokens)
+dist/
+docs/archive/
+
+# Dependencias, lockfiles e logs
+node_modules/
+package-lock.json
+pnpm-lock.yaml
+yarn.lock
+*.log
+
+# Credenciais e segredos locais
+.clasprc.json
+.env
+.env.*
+*.local.json
+*.pem
+*.key
+*.crt
+*.pfx

@@ -5,10 +5,13 @@ Web App mobile/PWA (estética Apple Fitness+ OLED, build 100% autônomo Zero-CDN
 ## Comandos Locais
 
 ```bash
-npm run build     # Compila src/ -> dist/index.html + artefatos PWA (PNG/SVG/SW)
-npm test          # Executa suite de governanca, contratos e testes unitarios (ASCII puro)
-npm run verify    # Executa build + test em sequencia
-npm run test:e2e  # Executa verificacao E2E + gate CWV/A11y offline (390x844 e 1280x800)
+npm run build                  # Compila src/ -> dist/index.html + artefatos PWA (PNG/SVG/SW)
+npm test                       # Executa suite de governanca, contratos e testes unitarios (ASCII puro)
+npm run verify                 # Executa build + test em sequencia
+npm run verify:quiet           # Build + test silencioso (1 linha verde ou apenas erros)
+npm run verify:quiet -- --e2e  # Build + test + E2E offline silencioso
+npm run index:find -- <termo>  # Localiza arquivo:linha de funcoes, #ids e testes
+npm run test:e2e               # Executa verificacao E2E + gate CWV/A11y offline (390x844 e 1280x800)
 ```
 
 ## Arquitetura do Repositório
@@ -39,11 +42,14 @@ apps-script/
 scripts/
   build.mjs               # Compila e compacta src/ -> dist/index.html + PWA assets
   css-compiler.mjs        # Compilador utilitario CSS zero-dependencia
+  find_symbol.mjs         # Localizador cirurgico de simbolos (npm run index:find)
   legacy-functions.json   # Baseline de paridade das 96 funcoes globais
   test.mjs                # 18 suites automatizadas e travas de governanca (ASCII puro)
+  verify_quiet.mjs        # Gate silencioso (npm run verify:quiet / --e2e)
 tests/
   e2e-browser.mjs         # Testes E2E + gate CWV/A11y offline em mobile e desktop (tambem no CI)
 docs/
+  MAPA.md                 # Indice cirurgico de modulos e faixas de linhas (<4 KB)
   SPEC.md                 # Especificacao viva do produto (v2.1)
   PLAN_V2.md              # Roadmap concluido do Motor Evolutivo 2.0 (Ondas 0-4)
   GOVERNANCE.md           # Travas tecnicas e modelo de execucao

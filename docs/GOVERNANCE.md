@@ -15,7 +15,8 @@ Este documento define as travas técnicas e o modelo de execução específicos 
 ## 2. Modelo de Execução (Agente Único Principal)
 
 - **Desenvolvimento padrão:** **Agente Único Principal** operando sobre os módulos em `src/`, `apps-script/`, `scripts/` e `tests/`. Evita conflitos em estado compartilhado (`appState`, `dashboardData`, `src/charts/dashboard.js`) e mantém todas as restrições do produto na mesma janela de contexto.
-- **Revisão independente sob demanda:** subagente **somente leitura** (QA/auditoria) acionado apenas antes de releases maiores — nunca escrevendo em paralelo no mesmo workspace.
+- **Revisão independente e pesquisas amplas sob demanda:** subagente **somente leitura** (`research` com `Model: "flash"`) acionado para buscas multi-arquivo ou QA/auditoria antes de releases maiores — nunca escrevendo em paralelo no mesmo workspace.
+- **Economia de tokens:** usar [docs/MAPA.md](MAPA.md) + `npm run index:find -- <termo>` para leitura cirúrgica (`StartLine..EndLine`), validar com `npm run verify:quiet` e respeitar `.antigravityignore` (`dist/` e `docs/archive/` fora da janela).
 - **Organização por domínio (mantida para clareza e testes):**
   - Front-End & UX: `src/styles/`, `src/ui/`, `src/charts/`, `src/pwa/`
   - Dados & Contratos: `src/data/`, `src/core/`, `apps-script/`

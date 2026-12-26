@@ -9,6 +9,7 @@ export function register(test) {
   test('PWA, Zero-CDN, Mobile-Native, SW cache-only-res.ok, and WCAG checks', async () => {
     const distHtml = fs.readFileSync(path.join(ROOT, 'dist', 'index.html'), 'utf8');
     assert.ok(distHtml.includes('.pb-safe'), 'Missing .pb-safe CSS rule');
+    assert.ok(distHtml.includes('env(safe-area-inset-top'), 'Missing safe-area-inset-top');
     assert.ok(distHtml.includes('env(safe-area-inset-bottom'), 'Missing safe-area-inset-bottom');
     assert.ok(!distHtml.includes('py-0.2'), 'Invalid Tailwind class py-0.2 found');
     assert.ok(!/user-scalable=no|maximum-scale=1/.test(distHtml), 'Viewport must not block WCAG pinch zoom');
@@ -23,7 +24,7 @@ export function register(test) {
     assert.ok(distHtml.includes('@media (prefers-reduced-motion: reduce)'), 'Missing prefers-reduced-motion support');
     assert.ok(distHtml.includes('--ease-out: cubic-bezier(0.23, 1, 0.32, 1)'), 'Missing --ease-out physics token');
     assert.ok(distHtml.includes('inputmode="decimal"') && distHtml.includes('inputmode="numeric"'), 'Missing mobile inputmode attributes');
-    assert.ok(distHtml.includes('role="dialog"') && distHtml.includes('aria-modal="true"'), 'Modals need ARIA dialog roles');
+    assert.ok(distHtml.includes('<dialog id="sheetsConfigModal"') && distHtml.includes('<dialog id="sessionProtectModal"') && distHtml.includes('<dialog id="readinessBottomSheet"'), 'All modals must use native <dialog>');
     assert.ok(distHtml.includes('role="status"') && distHtml.includes('aria-live="polite"'), 'Toast needs aria-live status');
     assert.ok(!/\b(?:unescape|escape)\s*\(/.test(distHtml), 'Deprecated escape/unescape found');
     assert.ok(distHtml.includes('manifest.webmanifest'), 'Missing PWA manifest link');

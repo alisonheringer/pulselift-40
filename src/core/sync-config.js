@@ -217,12 +217,30 @@ function openSheetsConfigModal() {
   if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
   updateSheetsConnectorIndicator();
   const modal = document.getElementById('sheetsConfigModal');
-  if (modal) modal.classList.remove('hidden');
+  if (!modal) return;
+  try {
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.setAttribute('open', '');
+    }
+  } catch (e) {
+    modal.setAttribute('open', '');
+  }
 }
 
 function closeSheetsConfigModal() {
   const modal = document.getElementById('sheetsConfigModal');
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+  try {
+    if (typeof modal.close === 'function' && modal.open) {
+      modal.close();
+    } else {
+      modal.removeAttribute('open');
+    }
+  } catch (e) {
+    modal.removeAttribute('open');
+  }
 }
 
 function saveSheetsWebhookUrl() {
@@ -291,12 +309,12 @@ function renderDeadLetterQueueBox() {
     const reason = escapeHtml(String(item.errorMessage || item.errorCode || 'Erro de validação'));
     return `<div class="flex items-center justify-between gap-2 bg-black/50 rounded-lg px-2 py-1.5 border border-white/10">
       <div class="min-w-0">
-        <div class="text-[10px] font-mono font-bold text-white truncate">${label}</div>
-        <div class="text-[10px] text-zinc-400 truncate">${reason}</div>
+        <div class="text-[11px] font-mono font-bold text-white truncate">${label}</div>
+        <div class="text-[11px] text-zinc-400 truncate">${reason}</div>
       </div>
       <div class="flex items-center gap-1 shrink-0">
-        <button type="button" data-dl-action="retry" data-dl-idx="${idx}" class="px-2 py-1 rounded bg-iosAmber/20 text-iosAmber text-[10px] font-bold">Reenviar</button>
-        <button type="button" data-dl-action="discard" data-dl-idx="${idx}" class="px-2 py-1 rounded bg-white/10 text-zinc-300 text-[10px] font-bold">Descartar</button>
+        <button type="button" data-dl-action="retry" data-dl-idx="${idx}" class="px-3 py-2 rounded-lg bg-iosAmber/20 text-iosAmber text-[11px] font-bold">Reenviar</button>
+        <button type="button" data-dl-action="discard" data-dl-idx="${idx}" class="px-3 py-2 rounded-lg bg-white/10 text-zinc-200 text-[11px] font-bold">Descartar</button>
       </div>
     </div>`;
   }).join('');

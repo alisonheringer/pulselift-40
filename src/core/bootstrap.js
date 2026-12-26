@@ -1,5 +1,11 @@
 // @ts-check
+const tabScrollPositions = {};
+
 function switchTab(tabKey, shouldSync = true) {
+  const prevTab = appState.activeTab;
+  if (prevTab && prevTab !== tabKey && typeof window !== 'undefined') {
+    tabScrollPositions[prevTab] = window.scrollY || 0;
+  }
   appState.activeTab = tabKey;
   const views = {
     hipertrofia: document.getElementById('view-hipertrofia'),
@@ -20,10 +26,12 @@ function switchTab(tabKey, shouldSync = true) {
     if (!views[k] || !btns[k]) return;
     if (k === tabKey) {
       views[k].classList.remove('hidden');
-      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMove transition-ui active:scale-[0.97]';
+      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMoveText transition-ui active:scale-[0.97]';
+      btns[k].setAttribute('aria-current', 'page');
     } else {
       views[k].classList.add('hidden');
       btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]';
+      btns[k].removeAttribute('aria-current');
     }
   });
 
@@ -35,7 +43,12 @@ function switchTab(tabKey, shouldSync = true) {
 
   if (shouldSync) {
     syncState();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const savedY = typeof tabScrollPositions[tabKey] === 'number' ? tabScrollPositions[tabKey] : 0;
+    try {
+      window.scrollTo({ top: savedY, behavior: 'instant' });
+    } catch (e) {
+      window.scrollTo(0, savedY);
+    }
   }
 }
 
@@ -98,8 +111,9 @@ function applyPendingPwaUpdate() {
 function registerPwaServiceWorker() {
   try {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      const hadControllerOnBoot = Boolean(navigator.serviceWorker.controller);
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (swReloadingOnUpdate) return;
+        if (!hadControllerOnBoot || swReloadingOnUpdate) return;
         swReloadingOnUpdate = true;
         window.location.reload();
       });
@@ -123,18 +137,81 @@ function registerPwaServiceWorker() {
 }
 
 let toastTimeout = null;
-function showToast(msg) {
+let pendingToastExpire = null;
+
+function hideToastNotification() {
+  const toast = document.getElementById('toastNotification');
+  const actionBtn = document.getElementById('toastActionBtn');
+  if (toast) {
+    toast.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
+    toast.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+  }
+  if (actionBtn) {
+    actionBtn.classList.add('hidden');
+    actionBtn.onclick = null;
+  }
+}
+
+function showToast(msg, options = null) {
   const toast = document.getElementById('toastNotification');
   const msgEl = document.getElementById('toastMessage');
+  const actionBtn = document.getElementById('toastActionBtn');
   if (!toast || !msgEl) return;
+
+  if (toastTimeout) {
+    clearTimeout(toastTimeout);
+    toastTimeout = null;
+  }
+  if (typeof pendingToastExpire === 'function') {
+    const flushExpire = pendingToastExpire;
+    pendingToastExpire = null;
+    try { flushExpire(); } catch (e) {}
+  }
+
+  const opts = (options && typeof options === 'object') ? options : {};
+  const hasAction = Boolean(opts.actionLabel && typeof opts.onAction === 'function');
+  const durationMs = Number(opts.durationMs) > 0 ? Number(opts.durationMs) : (hasAction ? 6000 : 2600);
+
   msgEl.textContent = msg;
+  if (actionBtn) {
+    if (hasAction) {
+      actionBtn.textContent = String(opts.actionLabel);
+      actionBtn.classList.remove('hidden');
+      toast.classList.remove('pointer-events-none');
+      toast.classList.add('pointer-events-auto');
+      actionBtn.onclick = () => {
+        if (toastTimeout) {
+          clearTimeout(toastTimeout);
+          toastTimeout = null;
+        }
+        pendingToastExpire = null;
+        hideToastNotification();
+        try { opts.onAction(); } catch (e) {}
+      };
+    } else {
+      actionBtn.classList.add('hidden');
+      actionBtn.onclick = null;
+      toast.classList.remove('pointer-events-auto');
+      toast.classList.add('pointer-events-none');
+    }
+  }
+
   toast.classList.remove('opacity-0', 'translate-y-2');
   toast.classList.add('opacity-100', 'translate-y-0');
-  if (toastTimeout) clearTimeout(toastTimeout);
+
+  if (typeof opts.onExpire === 'function') {
+    pendingToastExpire = opts.onExpire;
+  }
+
   toastTimeout = setTimeout(() => {
-    toast.classList.remove('opacity-100', 'translate-y-0');
-    toast.classList.add('opacity-0', 'translate-y-2');
-  }, 2600);
+    toastTimeout = null;
+    const expireFn = pendingToastExpire;
+    pendingToastExpire = null;
+    hideToastNotification();
+    if (typeof expireFn === 'function') {
+      try { expireFn(); } catch (e) {}
+    }
+  }, durationMs);
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
@@ -348,10 +425,9 @@ window.addEventListener('online', async () => {
   await flushPendingSyncQueue(true);
   await syncFromGoogleSheets(false);
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') {
-    closeSheetsConfigModal();
-    closeSessionProtectModal();
-    closeReadinessBottomSheet();
+document.addEventListener('focusin', (e) => {
+  const t = e.target;
+  if (t && t.tagName === 'INPUT' && t.type === 'number' && typeof t.select === 'function') {
+    try { t.select(); } catch (err) {}
   }
 });

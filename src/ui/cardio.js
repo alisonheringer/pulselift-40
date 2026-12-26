@@ -8,13 +8,17 @@ function switchCardioMode(mode, shouldSync = true) {
   if (mode === '4x4') {
     mod4x4.classList.remove('hidden');
     modZ2.classList.add('hidden');
-    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
-    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
+    btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btn4x4.setAttribute('aria-selected', 'true');
+    btnZ2.setAttribute('aria-selected', 'false');
   } else {
     mod4x4.classList.add('hidden');
     modZ2.classList.remove('hidden');
-    btnZ2.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
-    btn4x4.className = 'py-2 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
+    btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+    btnZ2.setAttribute('aria-selected', 'true');
+    btn4x4.setAttribute('aria-selected', 'false');
   }
   if (shouldSync) syncState();
 }
@@ -107,7 +111,7 @@ function updateHiitAnalysis() {
       },
       red: {
         card: 'p-3 rounded-xl bg-ringMove/15 border border-ringMove/40 flex items-start gap-2.5',
-        title: 'text-[11px] font-bold uppercase tracking-wider text-ringMove'
+        title: 'text-[11px] font-bold uppercase tracking-wider text-ringMoveText'
       },
       blue: {
         card: 'p-3 rounded-xl bg-iosBlue/15 border border-iosBlue/40 flex items-start gap-2.5',
@@ -139,11 +143,13 @@ function setZone2Surface(surface, shouldSync = true) {
   const btnRua = document.getElementById('z2SurfaceBtn-rua');
   if (btnEst && btnRua) {
     btnEst.className = clean === 'esteira'
-      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
     btnRua.className = clean === 'rua'
-      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
-      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btnEst.setAttribute('aria-selected', clean === 'esteira' ? 'true' : 'false');
+    btnRua.setAttribute('aria-selected', clean === 'rua' ? 'true' : 'false');
   }
 
   const notesEl = document.getElementById('z2Notes');
@@ -175,11 +181,13 @@ function updateZ2Analysis() {
   const btnRua = document.getElementById('z2SurfaceBtn-rua');
   if (btnEst && btnRua) {
     btnEst.className = detectedSurface === 'esteira'
-      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
     btnRua.className = detectedSurface === 'rua'
-      ? 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
-      : 'px-2.5 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosAmber'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btnEst.setAttribute('aria-selected', detectedSurface === 'esteira' ? 'true' : 'false');
+    btnRua.setAttribute('aria-selected', detectedSurface === 'rua' ? 'true' : 'false');
   }
   const subEl = document.getElementById('z2SurfaceSubLabel');
   if (subEl) {

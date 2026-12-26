@@ -148,6 +148,27 @@ class CDPClient {
   }
 }
 
+async function waitForCondition(cdp, expression, timeoutMs = 8000, intervalMs = 50) {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const val = await cdp.evalJS(expression);
+    if (val) return val;
+    await new Promise(r => setTimeout(r, intervalMs));
+  }
+  throw new Error(`Timed out waiting for condition: ${expression.slice(0, 120)}`);
+}
+
+async function dispatchCdpClick(cdp, x, y) {
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none' });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: 1 });
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 });
+}
+
+async function dispatchCdpEscape(cdp) {
+  await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+  await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
+}
+
 async function run() {
   const browserPath = findBrowserBinary();
   const httpPort = await getFreePort();
@@ -195,7 +216,17 @@ async function run() {
         } catch (e) {
           try { Object.defineProperty(navigator, 'onLine', { get: () => false, configurable: true }); } catch (_) {}
         }
-        window.__pl40Cwv = { cls: 0, lcp: 0, fcp: 0 };
+        window.__pl40Vibrations = [];
+        try {
+          Object.defineProperty(Navigator.prototype, 'vibrate', {
+            value: (pattern) => { window.__pl40Vibrations.push(pattern); return true; },
+            configurable: true,
+            writable: true
+          });
+        } catch (e) {
+          try { navigator.vibrate = (pattern) => { window.__pl40Vibrations.push(pattern); return true; }; } catch (_) {}
+        }
+        window.__pl40Cwv = { cls: 0, lcp: 0, fcp: 0, inp: 0, eventCount: 0 };
         try {
           new PerformanceObserver((list) => {
             for (const entry of list.getEntries()) {
@@ -211,20 +242,52 @@ async function run() {
               if (entry.name === 'first-contentful-paint') window.__pl40Cwv.fcp = entry.startTime;
             }
           }).observe({ type: 'paint', buffered: true });
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (entry.interactionId || entry.name === 'click' || entry.name === 'pointerup' || entry.name === 'keydown') {
+                window.__pl40Cwv.eventCount += 1;
+                if (entry.duration > window.__pl40Cwv.inp) window.__pl40Cwv.inp = entry.duration;
+              }
+            }
+          }).observe({ type: 'event', durationThreshold: 16, buffered: true });
         } catch (e) {}
       `
     });
 
-    // 1. Mobile viewport 390x844
+    // 1. Mobile viewport 390x844 + P.4 realistic 4x CPU throttling during initial load & INP probe
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
       deviceScaleFactor: 3,
       mobile: true
     });
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${httpPort}/` });
-    await new Promise(r => setTimeout(r, 1500));
+    await waitForCondition(
+      cdp,
+      `typeof appState !== 'undefined' && document.querySelectorAll('#bisetsContainer > div').length >= 7 && document.querySelectorAll('i[data-lucide]').length === 0 && (window.__pl40Cwv && window.__pl40Cwv.lcp > 0)`
+    );
+
+    // P.4 Real user interactions under 4x CPU throttling to measure INP via Event Timing API
+    const inpTargets = await cdp.evalJS(`(() => {
+      const plusBtn = document.querySelector('#setRow-0 button[aria-label*="Aumentar carga"]');
+      const cardioTab = document.getElementById('tabBtn-cardio');
+      const hipTab = document.getElementById('tabBtn-hipertrofia');
+      const center = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      };
+      return { plusBtn: center(plusBtn), cardioTab: center(cardioTab), hipTab: center(hipTab) };
+    })()`);
+    assert.ok(inpTargets.plusBtn && inpTargets.cardioTab && inpTargets.hipTab, 'Missing interactive elements for INP probe');
+    await dispatchCdpClick(cdp, inpTargets.cardioTab.x, inpTargets.cardioTab.y);
+    await waitForCondition(cdp, `!document.getElementById('view-cardio')?.classList.contains('hidden')`);
+    await dispatchCdpClick(cdp, inpTargets.hipTab.x, inpTargets.hipTab.y);
+    await waitForCondition(cdp, `!document.getElementById('view-hipertrofia')?.classList.contains('hidden')`);
+    await cdp.evalJS(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
 
     // Check static header, zero overflow, initial render, compiled CSS & inline SVG icons
     const mobileInit = await cdp.evalJS(`(() => {
@@ -273,14 +336,16 @@ async function run() {
     assert.ok(mobileInit.scrollW <= mobileInit.innerW, `Mobile horizontal overflow: ${mobileInit.scrollW} > ${mobileInit.innerW}`);
     assert.ok(mobileInit.setsRendered >= 7, `Expected >= 7 sets rendered, got ${mobileInit.setsRendered}`);
     assert.ok(mobileInit.cwv.cls <= 0.05, `Mobile CLS regression: ${mobileInit.cwv.cls}`);
-    assert.ok(mobileInit.cwv.lcp <= 2000, `Mobile LCP regression: ${mobileInit.cwv.lcp}ms`);
+    assert.ok(mobileInit.cwv.lcp > 0, `P.4 CWV gate: LCP must be > 0 (got ${mobileInit.cwv.lcp})`);
+    assert.ok(mobileInit.cwv.lcp <= 2500, `Mobile LCP regression under 4x CPU: ${mobileInit.cwv.lcp}ms`);
+    assert.ok(mobileInit.cwv.inp < 200, `P.4 INP regression under 4x CPU: ${mobileInit.cwv.inp}ms >= 200ms`);
     assert.equal(mobileInit.a11y.unnamedButtons, 0, `Unnamed buttons found: ${mobileInit.a11y.unnamedButtons}`);
     assert.equal(mobileInit.a11y.unlabeledInputs, 0, `Unlabeled inputs found: ${mobileInit.a11y.unlabeledInputs}`);
     assert.equal(mobileInit.a11y.duplicateIds, 0, `Duplicate IDs found: ${mobileInit.a11y.duplicateIds}`);
     assert.ok(mobileInit.a11y.h1Count >= 1, 'Page must have at least one <h1>');
     assert.ok(mobileInit.a11y.metaDescLen >= 20, 'Page must have a valid meta description');
     assert.ok(mobileInit.a11y.appleTouchHref.endsWith('.png'), `apple-touch-icon must be PNG for iOS, got ${mobileInit.a11y.appleTouchHref}`);
-    console.log(`[PASS] E2E Mobile 390x844 Zero-CDN + CWV/A11y (CLS=${mobileInit.cwv.cls.toFixed(4)}, LCP=${Math.round(mobileInit.cwv.lcp)}ms, ${mobileInit.svgIcons} SVGs, 0 a11y gaps)`);
+    console.log(`[PASS] E2E Mobile 390x844 Zero-CDN + P.4 CWV/INP 4xCPU (CLS=${mobileInit.cwv.cls.toFixed(4)}, LCP=${Math.round(mobileInit.cwv.lcp)}ms, INP=${Math.round(mobileInit.cwv.inp)}ms, ${mobileInit.svgIcons} SVGs)`);
 
     // 2. Stepper +5 kg + Set 1 completion (auto-collapse) + reload persistence (localStorage + IndexedDB, zero hash/window.name)
     const afterStep = await cdp.evalJS(`(async () => {
@@ -296,22 +361,28 @@ async function run() {
         hasHash: window.location.hash.startsWith('#pl40='),
         hasWindowName: Boolean(window.name && window.name.startsWith('PL40_')),
         hasLS: Boolean(localStorage.getItem(SNAPSHOT_STORAGE_KEY)),
-        hasIDB: Boolean(idbSnap && Array.isArray(idbSnap.sets) && idbSnap.sets.length > 0)
+        hasIDB: Boolean(idbSnap && Array.isArray(idbSnap.sets) && idbSnap.sets.length > 0),
+        vibrated15: Array.isArray(window.__pl40Vibrations) && window.__pl40Vibrations.includes(15)
       };
     })()`);
 
     assert.equal(afterStep.w0, mobileInit.w0 + 5, 'Weight stepper must increment by +5 kg');
     assert.equal(afterStep.collapsed1, true, 'Completing Set 1 must auto-collapse it');
+    assert.equal(afterStep.vibrated15, true, 'Completing a Set must trigger navigator.vibrate(15) (7.7)');
     assert.ok(afterStep.ringPct !== '0%', 'SVG ring percentage must advance after completing Set 1');
     assert.equal(afterStep.hasHash, false, 'Health data must NOT be written to location.hash');
     assert.equal(afterStep.hasWindowName, false, 'Health data must NOT be written to window.name');
     assert.equal(afterStep.hasLS, true, 'Snapshot must persist in localStorage');
     assert.equal(afterStep.hasIDB, true, 'Snapshot must persist in IndexedDB');
-    console.log(`[PASS] E2E Stepper +5kg, auto-collapse, ring (${afterStep.ringPct}), localStorage+IDB persistence (no hash/window.name)`);
+    console.log(`[PASS] E2E Stepper +5kg, auto-collapse, vibrate(15), ring (${afterStep.ringPct}), localStorage+IDB persistence`);
 
     // Reload page and verify state survived across reload!
+    await cdp.evalJS(`window.__pl40ReloadMarker = 'old'`);
     await cdp.send('Page.reload', { ignoreCache: false });
-    await new Promise(r => setTimeout(r, 1200));
+    await waitForCondition(
+      cdp,
+      `!window.__pl40ReloadMarker && typeof appState !== 'undefined' && document.querySelectorAll('#bisetsContainer > div').length >= 7 && document.querySelectorAll('i[data-lucide]').length === 0 && !isRestoringState`
+    );
     const afterReload = await cdp.evalJS(`({
       w0: appState.sets[0]?.weight,
       completed0: appState.sets[0]?.completed,
@@ -505,9 +576,10 @@ async function run() {
       applySmartDeloadSession();
       results.deloadApplied5kg = appState.sets.every(s => (Number(s.weight) || 0) % 5 === 0) && (beforeDeloadW < 15 || appState.sets[0].weight < beforeDeloadW);
 
-      // Modal open + Remote Maintenance button + Local Profile save + JSON backup round-trip + Escape close
+      // Modal open + Remote Maintenance button + Local Profile save + JSON backup round-trip
       openSheetsConfigModal();
-      const wasOpen = !document.getElementById('sheetsConfigModal').classList.contains('hidden');
+      const sheetsDlg = document.getElementById('sheetsConfigModal');
+      const wasOpen = Boolean(sheetsDlg && sheetsDlg.open);
       results.hasRemoteFixBtn = Boolean(document.getElementById('btnFixSheetFormulas'));
       document.getElementById('profileHeightInput').value = '180';
       document.getElementById('profileRestingHrInput').value = '55';
@@ -530,9 +602,8 @@ async function run() {
       }));
       if (backupValidation.ok) applyConfigBackupObject(backupValidation.data);
       results.backupRestored = MACHINE_CATALOG.includes('Remada Restaurada E2E') && appState.customBaseSets[0]?.weight === 65 && appState.userProfile?.heightCm === 177;
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-      const isClosedAfterEsc = document.getElementById('sheetsConfigModal').classList.contains('hidden');
-      results.modalEsc = wasOpen && isClosedAfterEsc;
+      closeSheetsConfigModal();
+      results.modalEsc = wasOpen && Boolean(sheetsDlg && !sheetsDlg.open);
       return results;
     })()`);
 
@@ -586,8 +657,150 @@ async function run() {
     assert.equal(flowCheck.backupHasProfile, true, 'Exported JSON backup must include userProfile');
     assert.equal(flowCheck.backupHasAxisOverrides, true, 'Exported JSON backup must include machineAxisOverrides');
     assert.equal(flowCheck.backupRestored, true, 'Restored JSON backup must update catalog, Base sets, and userProfile');
-    assert.equal(flowCheck.modalEsc, true, 'Escape key closes open modal');
+    assert.equal(flowCheck.modalEsc, true, 'Native modal opens and closes cleanly');
     console.log('[PASS] E2E Readiness Sheet, Local Profile, VO2/Z2 EF, Bio EWMA/FFMI, 5 tabs, Dashboard, CRUD & Backup');
+
+    // 3B. Onda 7 E2E checks: 7.1 touch targets >= 44px across all 5 tabs, 7.2 6s Undo toast, 7.4 native <dialog> focus enter/Escape/return, 7.6 semantic ARIA, 7.7 per-tab scroll position
+    const wave7Audit = await cdp.evalJS(`(() => {
+      const collectSmallTargets = (contextLabel) => {
+        const bad = [];
+        const nodes = document.querySelectorAll('button, [role="button"]');
+        nodes.forEach(el => {
+          const style = getComputedStyle(el);
+          if (style.display === 'none' || style.visibility === 'hidden' || el.offsetParent === null) return;
+          const r = el.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return;
+          if (r.width < 43.9 || r.height < 43.9) {
+            bad.push({
+              context: contextLabel,
+              id: el.id || '',
+              label: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 30),
+              w: Number(r.width.toFixed(1)),
+              h: Number(r.height.toFixed(1))
+            });
+          }
+        });
+        return bad;
+      };
+
+      const touchOffenders = [];
+      const ariaChecks = {};
+
+      // Tab 1
+      switchTab('hipertrofia', false);
+      touchOffenders.push(...collectSmallTargets('tab1-hipertrofia'));
+      ariaChecks.navCurrentTab1 = document.querySelector('nav button[aria-current="page"]')?.id === 'tabBtn-hipertrofia';
+      ariaChecks.presetSelected = document.querySelector('#view-hipertrofia [role="tablist"] [role="tab"][aria-selected="true"]')?.id || '';
+      ariaChecks.ringsImg = document.getElementById('activityRingsSvg')?.getAttribute('role') === 'img'
+        && Boolean(document.getElementById('activityRingsSvg')?.getAttribute('aria-label'));
+
+      // 7.2 Undo Toast on exercise deletion in Tab 1
+      const beforeLen = appState.sets.length;
+      const targetIdx = Math.min(2, beforeLen - 1);
+      const removedMachineName = appState.sets[targetIdx]?.machine;
+      removeExerciseFromSet(targetIdx);
+      const afterDeleteLen = appState.sets.length;
+      const undoBtn = document.getElementById('toastActionBtn');
+      const undoVisible = Boolean(undoBtn && !undoBtn.classList.contains('hidden') && undoBtn.textContent.trim() === 'Desfazer');
+      if (undoBtn) undoBtn.click();
+      const restoredLen = appState.sets.length;
+      const restoredMachineName = appState.sets[targetIdx]?.machine;
+
+      // Tab 2 (4x4 & Z2)
+      switchTab('cardio', false);
+      switchCardioMode('4x4', false);
+      touchOffenders.push(...collectSmallTargets('tab2-4x4'));
+      ariaChecks.navCurrentTab2 = document.querySelector('nav button[aria-current="page"]')?.id === 'tabBtn-cardio';
+      ariaChecks.cardioTab4x4 = document.getElementById('cardioBtn-4x4')?.getAttribute('aria-selected') === 'true';
+      switchCardioMode('z2', false);
+      touchOffenders.push(...collectSmallTargets('tab2-z2'));
+      ariaChecks.cardioTabZ2 = document.getElementById('cardioBtn-z2')?.getAttribute('aria-selected') === 'true';
+
+      // Tab 3
+      switchTab('impedancia', false);
+      touchOffenders.push(...collectSmallTargets('tab3-bio'));
+
+      // Tab 4 (Dashboard + SVG role="img" check)
+      switchTab('dashboard', false);
+      touchOffenders.push(...collectSmallTargets('tab4-dashboard'));
+      const dashSvgs = [...document.querySelectorAll('#view-dashboard svg:not([data-lucide])')];
+      ariaChecks.dashSvgCount = dashSvgs.length;
+      ariaChecks.allDashSvgsLabeled = dashSvgs.length >= 4 && dashSvgs.every(s => s.getAttribute('role') === 'img' && Boolean(s.getAttribute('aria-label')));
+      ariaChecks.liveReadouts = ['dashHipLiveReadout', 'dashCardioLiveReadout', 'dashBioLiveReadout'].every(id => document.getElementById(id)?.getAttribute('aria-live') === 'polite');
+
+      // Tab 5 (Catalog + 7.2 Undo Toast on catalog delete)
+      switchTab('exercicios', false);
+      touchOffenders.push(...collectSmallTargets('tab5-exercicios'));
+      const catBefore = MACHINE_CATALOG.length;
+      const catFirst = MACHINE_CATALOG[0];
+      removeCatalogExercise(0);
+      const catAfterDelete = MACHINE_CATALOG.length;
+      const catUndoBtn = document.getElementById('toastActionBtn');
+      if (catUndoBtn) catUndoBtn.click();
+      const catRestored = MACHINE_CATALOG.length === catBefore && MACHINE_CATALOG[0] === catFirst;
+
+      // 7.7 Scroll position saved per tab
+      switchTab('hipertrofia', true);
+      window.scrollTo(0, 320);
+      const scrolledTab1 = window.scrollY;
+      switchTab('cardio', true);
+      const scrollOnTab2 = window.scrollY;
+      switchTab('hipertrofia', true);
+      const restoredTab1Scroll = window.scrollY;
+      window.scrollTo(0, 0);
+
+      return {
+        touchOffenders,
+        ariaChecks,
+        undoRow: {
+          ok: afterDeleteLen === beforeLen - 1 && undoVisible && restoredLen === beforeLen && restoredMachineName === removedMachineName
+        },
+        undoCatalog: { ok: catAfterDelete === catBefore - 1 && catRestored },
+        scrollMemory: { scrolledTab1, scrollOnTab2, restoredTab1Scroll }
+      };
+    })()`);
+
+    assert.deepEqual(wave7Audit.touchOffenders, [], `7.1 Touch targets < 44x44px found: ${JSON.stringify(wave7Audit.touchOffenders)}`);
+    assert.equal(wave7Audit.undoRow.ok, true, '7.2 Deleting exercise row and clicking Desfazer must restore exact row');
+    assert.equal(wave7Audit.undoCatalog.ok, true, '7.2 Deleting catalog item and clicking Desfazer must restore item');
+    assert.equal(wave7Audit.ariaChecks.navCurrentTab1, true, '7.6 Active nav tab must expose aria-current="page"');
+    assert.equal(wave7Audit.ariaChecks.navCurrentTab2, true, '7.6 Switching tabs must move aria-current="page"');
+    assert.ok(Boolean(wave7Audit.ariaChecks.presetSelected), '7.6 Preset tablist must mark active tab aria-selected="true"');
+    assert.equal(wave7Audit.ariaChecks.cardioTab4x4, true, '7.6 Cardio 4x4 tab must set aria-selected="true"');
+    assert.equal(wave7Audit.ariaChecks.cardioTabZ2, true, '7.6 Cardio Z2 tab must set aria-selected="true"');
+    assert.equal(wave7Audit.ariaChecks.ringsImg, true, '7.6 Activity rings SVG must have role="img" + aria-label');
+    assert.equal(wave7Audit.ariaChecks.allDashSvgsLabeled, true, `7.6 All dashboard SVG charts must have role="img" + aria-label (found ${wave7Audit.ariaChecks.dashSvgCount})`);
+    assert.equal(wave7Audit.ariaChecks.liveReadouts, true, '7.6 Chart live readouts must declare aria-live="polite"');
+    assert.ok(wave7Audit.scrollMemory.scrolledTab1 >= 250, `Expected Tab 1 to scroll >= 250px, got ${wave7Audit.scrollMemory.scrolledTab1}`);
+    assert.equal(wave7Audit.scrollMemory.scrollOnTab2, 0, 'New tab without prior scroll should start at 0');
+    assert.ok(wave7Audit.scrollMemory.restoredTab1Scroll >= 240, `7.7 Returning to Tab 1 must restore scroll position, got ${wave7Audit.scrollMemory.restoredTab1Scroll}`);
+
+    // 7.4 Native <dialog> focus enter, real CDP Escape dismissal, and focus return to invoker
+    const dlgOpenState = await cdp.evalJS(`(() => {
+      const trigger = document.getElementById('sheetsStatusBtn');
+      if (!trigger) return null;
+      trigger.focus();
+      trigger.click();
+      const dlg = document.getElementById('sheetsConfigModal');
+      return {
+        isNativeDialog: dlg?.tagName === 'DIALOG',
+        isOpen: Boolean(dlg && dlg.open),
+        focusInside: Boolean(dlg && dlg.contains(document.activeElement)),
+        activeId: document.activeElement?.id || ''
+      };
+    })()`);
+    assert.equal(dlgOpenState.isNativeDialog, true, '7.4 sheetsConfigModal must be native <dialog>');
+    assert.equal(dlgOpenState.isOpen, true, '7.4 sheetsConfigModal must open via showModal()');
+    assert.equal(dlgOpenState.focusInside, true, `7.4 Focus must enter native <dialog>, got activeElement=${dlgOpenState.activeId}`);
+    await dispatchCdpEscape(cdp);
+    await waitForCondition(cdp, `!document.getElementById('sheetsConfigModal')?.open`);
+    const dlgAfterEsc = await cdp.evalJS(`({
+      isOpen: Boolean(document.getElementById('sheetsConfigModal')?.open),
+      activeId: document.activeElement?.id || ''
+    })`);
+    assert.equal(dlgAfterEsc.isOpen, false, '7.4 Pressing real Escape must close native <dialog>');
+    assert.equal(dlgAfterEsc.activeId, 'sheetsStatusBtn', `7.4 Focus must return to trigger button on dialog close, got ${dlgAfterEsc.activeId}`);
+    console.log('[PASS] E2E Onda 7 (7.1 44x44px all tabs, 7.2 6s Desfazer, 7.4 native <dialog> focus+Esc+return, 7.6 ARIA/SVG, 7.7 scroll memory)');
 
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {

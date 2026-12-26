@@ -235,10 +235,10 @@ function applyHiitAutoSuggestion(force = false) {
     if (badge && baseSpeed > 0) {
       if (canProgress) {
         badge.textContent = `Sugerido (+0,3 → ${targetSpeed.toFixed(1).replace('.', ',')})`;
-        badge.className = 'text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 shrink-0';
+        badge.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 shrink-0';
       } else {
         badge.textContent = `Mantido (${baseSpeed.toFixed(1).replace('.', ',')})`;
-        badge.className = 'text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosAmber/20 text-iosAmber border border-iosAmber/30 shrink-0';
+        badge.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosAmber/20 text-iosAmber border border-iosAmber/30 shrink-0';
       }
     }
     updateHiitAnalysis();

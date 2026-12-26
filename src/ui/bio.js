@@ -85,16 +85,16 @@ function renderReadinessBottomSheetContent(readiness) {
   const confPct = Number.isFinite(Number(readiness.confidence)) ? Math.round(Number(readiness.confidence)) : 0;
 
   const toneBadge = {
-    emerald: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40',
-    amber: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40',
-    red: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMove border border-ringMove/40',
-    neutral: 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15'
-  }[readiness.tone] || 'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15';
+    emerald: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40',
+    amber: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40',
+    red: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMoveText border border-ringMove/40',
+    neutral: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15'
+  }[readiness.tone] || 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15';
 
   const scoreTone = {
     emerald: 'text-iosEmerald',
     amber: 'text-iosAmber',
-    red: 'text-ringMove',
+    red: 'text-ringMoveText',
     neutral: 'text-zinc-400'
   }[readiness.tone] || 'text-white';
 
@@ -119,22 +119,22 @@ function renderReadinessBottomSheetContent(readiness) {
       const sysHasData = sys.score !== null && sys.score !== undefined && Number.isFinite(Number(sys.score));
       const pct = sysHasData ? Math.max(0, Math.min(100, Math.round((Number(sys.score) / sys.max) * 100))) : 0;
       const scoreRight = sysHasData
-        ? `${sys.score}<span class="text-zinc-500">/${sys.max}</span>`
-        : '<span class="text-zinc-500">Sem dados</span>';
+        ? `${sys.score}<span class="text-zinc-400">/${sys.max}</span>`
+        : '<span class="text-zinc-400">Sem dados</span>';
       return `
         <div class="bg-black/55 rounded-xl p-2.5 border border-white/10 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-1.5 min-w-0">
               <i data-lucide="${escapeHtml(sys.icon)}" class="w-3.5 h-3.5 shrink-0" style="color:${escapeHtml(sys.color)}"></i>
               <span class="text-xs font-bold text-white truncate">${escapeHtml(sys.name)}</span>
-              <span class="text-[9px] font-mono text-zinc-400 shrink-0">${escapeHtml(sys.short)}</span>
+              <span class="text-[11px] font-mono text-zinc-400 shrink-0">${escapeHtml(sys.short)}</span>
             </div>
             <span class="text-xs font-mono font-extrabold text-white tabular-nums shrink-0">${scoreRight}</span>
           </div>
           <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
             <div class="h-full rounded-full" style="width:${pct}%; background-color:${escapeHtml(sys.color)};"></div>
           </div>
-          <div class="text-[10px] font-mono text-zinc-400">${escapeHtml(sys.detail)}</div>
+          <div class="text-[11px] font-mono text-zinc-400">${escapeHtml(sys.detail)}</div>
         </div>
       `;
     }).join('');
@@ -161,28 +161,28 @@ function updateMotorReadinessUI() {
 
   const pillStyles = {
     emerald: {
-      btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]',
+      btn: 'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]',
       dot: 'bg-iosEmerald',
       bio: 'text-xs sm:text-sm font-mono font-extrabold text-ringExercise'
     },
     amber: {
-      btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40 shrink-0 transition-ui active:scale-[0.97]',
+      btn: 'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40 shrink-0 transition-ui active:scale-[0.97]',
       dot: 'bg-iosAmber',
       bio: 'text-xs sm:text-sm font-mono font-extrabold text-iosAmber'
     },
     red: {
-      btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMove border border-ringMove/40 shrink-0 transition-ui active:scale-[0.97]',
+      btn: 'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMoveText border border-ringMove/40 shrink-0 transition-ui active:scale-[0.97]',
       dot: 'bg-ringMove',
-      bio: 'text-xs sm:text-sm font-mono font-extrabold text-ringMove'
+      bio: 'text-xs sm:text-sm font-mono font-extrabold text-ringMoveText'
     },
     neutral: {
-      btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
-      dot: 'bg-zinc-500',
+      btn: 'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
+      dot: 'bg-zinc-400',
       bio: 'text-xs sm:text-sm font-mono font-extrabold text-zinc-400'
     }
   }[readiness.tone] || {
-    btn: 'inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-white/10 text-zinc-400 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
-    dot: 'bg-zinc-500',
+    btn: 'inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15 shrink-0 transition-ui active:scale-[0.97]',
+    dot: 'bg-zinc-400',
     bio: 'text-xs sm:text-sm font-mono font-extrabold text-zinc-400'
   };
 

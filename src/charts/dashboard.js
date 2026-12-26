@@ -7,8 +7,10 @@ function setDashboardPeriod(periodKey, shouldSync = true) {
     if (!btn) return;
     if (k === periodKey) {
       btn.className = 'py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm';
+      btn.setAttribute('aria-selected', 'true');
     } else {
       btn.className = 'py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent';
+      btn.setAttribute('aria-selected', 'false');
     }
   });
 
@@ -138,15 +140,15 @@ function renderAlertBoxesHTML(alertsArray) {
     const toneMap = {
       emerald: 'bg-iosEmerald/15 border-iosEmerald/40 text-iosEmerald',
       amber: 'bg-iosAmber/15 border-iosAmber/40 text-iosAmber',
-      red: 'bg-ringMove/15 border-ringMove/40 text-ringMove',
-      blue: 'bg-iosBlue/15 border-iosBlue/40 text-iosBlue'
+      red: 'bg-ringMove/15 border-ringMove/40 text-ringMoveText',
+      blue: 'bg-iosBlue/15 border-iosBlue/40 text-blue-400'
     };
     const cls = toneMap[a.tone] || toneMap.blue;
     return `
       <div class="p-2.5 rounded-xl border ${cls} flex items-start gap-2">
         <i data-lucide="${escapeHtml(a.icon || 'info')}" class="w-4 h-4 shrink-0 mt-0.5"></i>
         <div class="text-xs leading-snug">
-          <strong class="font-bold uppercase tracking-wider block text-[10px]">${escapeHtml(a.title)}</strong>
+          <strong class="font-bold uppercase tracking-wider block text-[11px]">${escapeHtml(a.title)}</strong>
           <span class="text-zinc-200 font-normal">${escapeHtml(a.text)}</span>
         </div>
       </div>
@@ -217,8 +219,8 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     }
     const pillBtn = (label, value, isActive) => {
       const cls = isActive
-        ? 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold shrink-0 transition-ui bg-ringMove text-white border border-ringMove'
-        : 'px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold shrink-0 transition-ui bg-black/50 text-zinc-400 hover:text-white border border-white/10';
+        ? 'px-3 py-2 rounded-full text-[11px] font-mono font-bold shrink-0 transition-ui bg-ringMoveFill text-white border border-ringMoveFill'
+        : 'px-3 py-2 rounded-full text-[11px] font-mono font-semibold shrink-0 transition-ui bg-black/50 text-zinc-300 hover:text-white border border-white/10';
       return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-machine-pill="${escapeHtml(value || '__all__')}" class="${cls}">${escapeHtml(label)}</button>`;
     };
     const pills = [pillBtn('Todas (Geral)', '', !selectedMachine)];
@@ -463,11 +465,13 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   const btnZ2 = document.getElementById('dashCardioLens-z2');
   if (btn4x4 && btnZ2) {
     btn4x4.className = lens === '4x4'
-      ? 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringExercise'
-      : 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
     btnZ2.className = lens === 'z2'
-      ? 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btn4x4.setAttribute('aria-selected', lens === '4x4' ? 'true' : 'false');
+    btnZ2.setAttribute('aria-selected', lens === 'z2' ? 'true' : 'false');
   }
 
   const cardioChartEl = document.getElementById('dashChartCardio');
@@ -488,11 +492,13 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         const estBtn = document.getElementById('dashZ2SurfBtn-esteira');
         if (allBtn && estBtn) {
           allBtn.className = surfFilter === 'all'
-            ? 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-white'
-            : 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+            ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-white'
+            : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
           estBtn.className = surfFilter === 'esteira'
-            ? 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-            : 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+            ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+            : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+          allBtn.setAttribute('aria-selected', surfFilter === 'all' ? 'true' : 'false');
+          estBtn.setAttribute('aria-selected', surfFilter === 'esteira' ? 'true' : 'false');
         }
       } else {
         surfacePillsEl.classList.add('hidden');
@@ -735,11 +741,13 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
   const btnKg = document.getElementById('dashBioLens-kg');
   if (btnPct && btnKg) {
     btnPct.className = lens === 'pct'
-      ? 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald'
-      : 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
     btnKg.className = lens === 'kg'
-      ? 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
+      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+    btnPct.setAttribute('aria-selected', lens === 'pct' ? 'true' : 'false');
+    btnKg.setAttribute('aria-selected', lens === 'kg' ? 'true' : 'false');
   }
 
   const bioBuckets = bucketizeRecords(bioCurr, 'date', periodKey).map(b => {

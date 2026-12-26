@@ -45,6 +45,14 @@ function triggerPRHaptic() {
   } catch (e) {}
 }
 
+function triggerSetCompleteHaptic() {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate(15);
+    }
+  } catch (e) {}
+}
+
 function refreshSetPRUI(idx, shouldCelebrate) {
   const s = appState.sets[idx];
   if (!s) return;
@@ -131,17 +139,34 @@ function openSessionProtectModal(title, desc, onConfirm, options = {}) {
   if (descEl) descEl.textContent = desc;
   if (cancelBtn) cancelBtn.textContent = options.cancelLabel || 'Manter Treino Atual';
   btn.textContent = options.confirmLabel || 'Sim, Substituir';
-  btn.className = options.confirmClass || 'px-4 py-2 rounded-xl bg-ringMove text-white text-xs font-bold';
+  btn.className = options.confirmClass || 'px-4 py-2.5 rounded-xl bg-ringMoveFill text-white text-xs font-bold';
   btn.onclick = () => {
     closeSessionProtectModal();
     onConfirm();
   };
-  modal.classList.remove('hidden');
+  try {
+    if (typeof modal.showModal === 'function') {
+      if (!modal.open) modal.showModal();
+    } else {
+      modal.setAttribute('open', '');
+    }
+  } catch (e) {
+    modal.setAttribute('open', '');
+  }
 }
 
 function closeSessionProtectModal() {
   const modal = document.getElementById('sessionProtectModal');
-  if (modal) modal.classList.add('hidden');
+  if (!modal) return;
+  try {
+    if (typeof modal.close === 'function' && modal.open) {
+      modal.close();
+    } else {
+      modal.removeAttribute('open');
+    }
+  } catch (e) {
+    modal.removeAttribute('open');
+  }
 }
 
 function applySessionPresetData(presetKey, notify = true) {
@@ -199,9 +224,11 @@ function updatePresetButtonsUI(presetKey) {
     const btn = document.getElementById(`presetBtn-${k}`);
     if (!btn) return;
     if (k === presetKey) {
-      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm';
+      btn.className = 'preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm';
+      btn.setAttribute('aria-selected', 'true');
     } else {
-      btn.className = 'preset-btn py-1.5 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent';
+      btn.className = 'preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent';
+      btn.setAttribute('aria-selected', 'false');
     }
   });
 }
@@ -349,13 +376,27 @@ function removeExerciseFromSet(setIdx) {
   if (!target) return;
   const setNum = target.biset;
   const removedMachine = target.machine;
+  const prevSets = appState.sets.map(s => ({ ...s }));
+  const prevCollapsed = { ...(appState.collapsedBisets || {}) };
 
   appState.sets.splice(setIdx, 1);
   normalizeSetsOrder();
   renderBisets();
   updateSummaryMetrics();
   syncState();
-  showToast(`"${removedMachine}" removido do Set ${setNum}.`);
+  showToast(`"${removedMachine}" removido do Set ${setNum}.`, {
+    actionLabel: 'Desfazer',
+    durationMs: 6000,
+    onAction: () => {
+      appState.sets = prevSets;
+      appState.collapsedBisets = prevCollapsed;
+      normalizeSetsOrder();
+      renderBisets();
+      updateSummaryMetrics();
+      syncState();
+      showToast(`"${removedMachine}" restaurado no Set ${setNum}.`);
+    }
+  });
 }
 
 function removeBiset(bisetNum) {
@@ -364,12 +405,27 @@ function removeBiset(bisetNum) {
     showToast('Mantenha pelo menos 1 Set ativo no treino.');
     return;
   }
+  const prevSets = appState.sets.map(s => ({ ...s }));
+  const prevCollapsed = { ...(appState.collapsedBisets || {}) };
+
   appState.sets = remaining;
   normalizeSetsOrder();
   renderBisets();
   updateSummaryMetrics();
   syncState();
-  showToast(`Set ${bisetNum} removido.`);
+  showToast(`Set ${bisetNum} removido.`, {
+    actionLabel: 'Desfazer',
+    durationMs: 6000,
+    onAction: () => {
+      appState.sets = prevSets;
+      appState.collapsedBisets = prevCollapsed;
+      normalizeSetsOrder();
+      renderBisets();
+      updateSummaryMetrics();
+      syncState();
+      showToast(`Set ${bisetNum} restaurado.`);
+    }
+  });
 }
 
 function renderBisets() {
@@ -397,23 +453,23 @@ function renderBisets() {
     const compactSetSummary = group.map(g => `${escapeHtml(g.machine)} (${Number(g.weight) || 0}kg×${Number(g.reps) || 0})`).join(' + ');
 
     if (isBisetCompleted && isCollapsed) {
-      card.className = 'rounded-2xl px-3 py-2 transition-colors bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
+      card.className = 'rounded-2xl px-2.5 py-1.5 transition-colors bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
       card.innerHTML = `
         <div class="flex items-center justify-between gap-1.5">
-          <button onclick="toggleBisetCollapse(${bisetNum})" class="flex-1 min-w-0 flex items-center gap-1.5 text-left py-0.5 focus:outline-none" title="Expandir Set ${bisetNum}">
-            <span class="text-[11px] font-extrabold uppercase tracking-wider text-iosEmerald shrink-0">Set ${bisetNum}</span>
-            <span class="text-zinc-600 shrink-0">•</span>
-            <span class="text-[11px] font-medium text-zinc-200 truncate">${compactSetSummary}</span>
+          <button type="button" onclick="toggleBisetCollapse(${bisetNum})" class="flex-1 min-w-0 min-h-[44px] flex items-center justify-between gap-1.5 text-left py-1 px-1 rounded-xl focus:outline-none" title="Expandir Set ${bisetNum}" aria-label="Expandir Set ${bisetNum} concluído">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-iosEmerald shrink-0">Set ${bisetNum}</span>
+              <span class="text-zinc-400 shrink-0">•</span>
+              <span class="text-xs font-medium text-zinc-200 truncate">${compactSetSummary}</span>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-0.5 shrink-0">
+              <span>OK</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+            </span>
           </button>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button onclick="toggleBisetCollapse(${bisetNum})" class="px-2 py-0.5 rounded-full bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 text-[9px] font-bold uppercase tracking-wider flex items-center gap-0.5">
-              <span>Concluído</span>
-              <i data-lucide="chevron-down" class="w-3 h-3"></i>
-            </button>
-            <button onclick="toggleBisetCompleted(${bisetNum})" class="w-8 h-8 rounded-xl bg-iosEmerald text-black flex items-center justify-center shadow-sm active:scale-95 transition-transform" title="Reabrir Set ${bisetNum}">
-              <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
-            </button>
-          </div>
+          <button type="button" onclick="toggleBisetCompleted(${bisetNum})" class="w-11 h-11 rounded-xl bg-iosEmerald text-black flex items-center justify-center shadow-sm active:scale-95 transition-transform shrink-0" title="Reabrir Set ${bisetNum}" aria-label="Reabrir Set ${bisetNum}">
+            <i data-lucide="check" class="w-5 h-5 stroke-[3]"></i>
+          </button>
         </div>
       `;
       container.appendChild(card);
@@ -423,16 +479,16 @@ function renderBisets() {
     card.className = `rounded-2xl p-2 sm:p-2.5 transition-colors border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
 
     const addExBtnHTML = group.length < 3
-      ? `<button onclick="addExerciseToSet(${bisetNum})" class="px-2 py-0.5 rounded-lg bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-[0.97] text-ringExercise border border-ringExercise/30 text-[10px] font-bold flex items-center gap-1 transition-ui" title="Adicionar exercício a este Set (${group.length}/3)">
-           <i data-lucide="plus" class="w-3 h-3"></i>
+      ? `<button type="button" onclick="addExerciseToSet(${bisetNum})" class="px-2.5 h-11 rounded-xl bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-[0.97] text-ringExercise border border-ringExercise/30 text-[11px] font-bold flex items-center gap-1 transition-ui" title="Adicionar exercício a este Set (${group.length}/3)" aria-label="Adicionar exercício ao Set ${bisetNum}">
+           <i data-lucide="plus" class="w-3.5 h-3.5"></i>
            <span>Exercício</span>
          </button>`
-      : `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-500 border border-white/5">Máx 3/3</span>`;
+      : `<span class="text-[11px] font-mono px-2 py-1 rounded bg-white/5 text-zinc-400 border border-white/5">Máx 3/3</span>`;
 
     const collapseBtnHTML = isBisetCompleted
-      ? `<button onclick="toggleBisetCollapse(${bisetNum})" class="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 flex items-center gap-0.5">
+      ? `<button type="button" onclick="toggleBisetCollapse(${bisetNum})" class="text-[11px] font-bold px-2.5 h-11 rounded-xl bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 flex items-center gap-0.5" aria-label="Recolher Set ${bisetNum}">
            <span>Recolher</span>
-           <i data-lucide="chevron-up" class="w-3 h-3"></i>
+           <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
          </button>`
       : '';
 
@@ -440,10 +496,11 @@ function renderBisets() {
     group.forEach((s, pairIdx) => {
       const isLastExerciseInSet = (pairIdx === group.length - 1);
       const isPR = isSetHistoricalPR(s);
+      const safeMachineLabel = escapeHtml(s.machine);
       const progressionPill = s.badge
-        ? `<span class="text-[9px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
+        ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
         : '';
-      const prPill = `<span id="setPrBadge-${s.index}" data-pr-badge class="${isPR ? '' : 'hidden '}text-[9px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/20 text-ringStand border border-ringStand/40">★ PR</span>`;
+      const prPill = `<span id="setPrBadge-${s.index}" data-pr-badge class="${isPR ? '' : 'hidden '}text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/20 text-ringStand border border-ringStand/40">★ PR</span>`;
 
       const catalogPool = MACHINE_CATALOG.includes(s.machine)
         ? MACHINE_CATALOG
@@ -455,28 +512,28 @@ function renderBisets() {
       }).join('');
 
       const checkBtnHTML = isLastExerciseInSet
-        ? `<button onclick="toggleBisetCompleted(${bisetNum})" class="w-10 sm:w-12 h-9 sm:h-10 rounded-xl flex items-center justify-center transition-ui shrink-0 active:scale-[0.97] ${
+        ? `<button type="button" onclick="toggleBisetCompleted(${bisetNum})" class="w-11 sm:w-12 h-11 rounded-xl flex items-center justify-center transition-ui shrink-0 active:scale-[0.97] ${
             isBisetCompleted
               ? 'bg-iosEmerald text-black shadow-md shadow-iosEmerald/30'
               : 'bg-iosInput hover:bg-zinc-700 text-white border border-white/15'
-          }" title="Concluir Set ${bisetNum}">
+          }" title="Concluir Set ${bisetNum}" aria-label="${isBisetCompleted ? `Reabrir Set ${bisetNum}` : `Concluir Set ${bisetNum}`}">
             <i data-lucide="check" class="w-5 h-5 stroke-[3]"></i>
           </button>`
         : '';
 
       rowsHTML += `
-        <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} ${isPR ? 'pr-record-row' : ''} border space-y-1.5">
+        <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-1.5 sm:p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} ${isPR ? 'pr-record-row' : ''} border space-y-1.5">
           
-          <div class="flex items-start justify-between gap-1.5">
+          <div class="flex items-center justify-between gap-1.5">
             <div class="relative flex-1 min-w-0">
-              <select onchange="updateSetMachine(${s.index}, this.value)" aria-label="Máquina da série ${s.serie} do Set ${bisetNum}" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-1.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
+              <select onchange="updateSetMachine(${s.index}, this.value)" aria-label="Máquina da série ${s.serie} do Set ${bisetNum}" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-2.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
                 ${machineOptions}
               </select>
               <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <div class="flex flex-col items-end justify-center gap-0.5">
-                <span class="text-[10px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+                <span class="text-[11px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
                   Últ: ${Number(s.lastW) || 0}kg×${Number(s.lastR) || 0}
                 </span>
                 <div class="flex items-center gap-1">
@@ -484,31 +541,31 @@ function renderBisets() {
                   ${progressionPill}
                 </div>
               </div>
-              <button onclick="removeExerciseFromSet(${s.index})" class="w-6 h-6 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              <button type="button" onclick="removeExerciseFromSet(${s.index})" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}" aria-label="Remover ${safeMachineLabel} do Set ${bisetNum}">
+                <i data-lucide="x" class="w-4 h-4"></i>
               </button>
             </div>
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <div class="grid grid-cols-2 gap-1.5 flex-1 min-w-0">
+          <div class="flex items-center gap-1 sm:gap-1.5">
+            <div class="grid grid-cols-2 gap-1 sm:gap-1.5 flex-1 min-w-0">
               
-              <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
-                <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
-                <div class="flex-1 min-w-[34px] text-center px-0.5">
-                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${escapeHtml(s.machine)}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
-                  <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
+              <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
+                <button type="button" onclick="adjustWeight(${s.index}, -5)" aria-label="Diminuir carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
+                <div class="flex-1 min-w-0 text-center px-0.5">
+                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${safeMachineLabel}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <span class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
                 </div>
-                <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
+                <button type="button" onclick="adjustWeight(${s.index}, 5)" aria-label="Aumentar carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
               </div>
 
-              <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
-                <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
-                <div class="flex-1 min-w-[28px] text-center px-0.5">
-                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${Number(s.reps) || 0}" aria-label="Repetições para ${escapeHtml(s.machine)}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
-                  <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
+              <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
+                <button type="button" onclick="adjustReps(${s.index}, -1)" aria-label="Diminuir repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
+                <div class="flex-1 min-w-0 text-center px-0.5">
+                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${Number(s.reps) || 0}" aria-label="Repetições para ${safeMachineLabel}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <span class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
                 </div>
-                <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
+                <button type="button" onclick="adjustReps(${s.index}, 1)" aria-label="Aumentar repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
               </div>
 
             </div>
@@ -523,13 +580,13 @@ function renderBisets() {
     card.innerHTML = `
       <div class="flex items-center justify-between mb-1.5 px-0.5 gap-1">
         <div class="flex items-center gap-1.5 min-w-0">
-          <span class="text-[11px] font-extrabold uppercase tracking-wider text-white shrink-0">Set ${bisetNum}</span>
+          <span class="text-xs font-extrabold uppercase tracking-wider text-white shrink-0">Set ${bisetNum}</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           ${addExBtnHTML}
           ${collapseBtnHTML}
-          <button onclick="removeBiset(${bisetNum})" class="text-zinc-500 hover:text-red-400 p-1 rounded-lg hover:bg-white/5 transition-colors" title="Remover Set ${bisetNum} inteiro">
-            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <button type="button" onclick="removeBiset(${bisetNum})" class="w-11 h-11 text-zinc-400 hover:text-red-400 rounded-xl hover:bg-white/5 flex items-center justify-center transition-colors" title="Remover Set ${bisetNum} inteiro" aria-label="Remover Set ${bisetNum} inteiro">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
       </div>
@@ -660,9 +717,11 @@ function toggleBisetCompleted(bisetNum) {
   updateSummaryMetrics();
   syncState();
 
-  if (newStatus && prMachines.length > 0) {
-    triggerPRHaptic();
-    showToast(`Set ${bisetNum} concluído com PR em ${prMachines.join(' + ')}!`);
+  if (newStatus) {
+    triggerSetCompleteHaptic();
+    if (prMachines.length > 0) {
+      showToast(`Set ${bisetNum} concluído com PR em ${prMachines.join(' + ')}!`);
+    }
   }
 }
 
@@ -729,6 +788,11 @@ function updateSummaryMetrics() {
     if (el) el.textContent = txt;
   };
 
+  const ringsSvgEl = document.getElementById('activityRingsSvg');
+  if (ringsSvgEl) {
+    ringsSvgEl.setAttribute('aria-label', `Anéis de progresso: ${doneSetsCount} de ${totalSetsCount} Sets (${pctDone}%), volume ${projectedTon.toLocaleString('pt-BR')} kg, 1RM pico ${peak1RM.toFixed(1).replace('.', ',')} kg`);
+  }
+
   setTxt('ringCenterPct', `${pctDone}%`);
   setTxt('mobileBisetsText', `${doneSetsCount}/${totalSetsCount}`);
   setTxt('mobileTonText', `${projectedTon.toLocaleString('pt-BR')} kg`);
@@ -754,10 +818,10 @@ function updateSummaryMetrics() {
     const idxPct = relStrength.indexPct || 0;
     if (idxPct > 100.2) {
       relBadgeEl.textContent = `+${(idxPct - 100).toFixed(1).replace('.', ',')}% PR`;
-      relBadgeEl.className = 'text-[9px] font-mono font-bold px-1 py-0.5 rounded bg-ringStand/20 text-ringStand';
+      relBadgeEl.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/20 text-ringStand';
     } else {
       relBadgeEl.textContent = `${Math.round(idxPct)}% ref.`;
-      relBadgeEl.className = 'text-[9px] font-mono px-1 py-0.5 rounded bg-white/5 text-zinc-400';
+      relBadgeEl.className = 'text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-300';
     }
   }
   updatePresetHeaderCards();

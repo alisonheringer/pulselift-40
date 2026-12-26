@@ -1,10 +1,10 @@
-function saveCatalog() {
+function saveCatalog(syncCloud = true) {
   safeSetStorage('pulselift40_catalog_v1', JSON.stringify(MACHINE_CATALOG));
   if (typeof MACHINE_AXIS_STORAGE_KEY !== 'undefined') {
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(sanitizeMachineAxisOverrides(appState.machineAxisOverrides)));
   }
   syncState();
-  if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+  if (syncCloud && typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
 }
 
 function getMachineBestPR(machineName) {
@@ -100,13 +100,13 @@ function renderCatalogList() {
   MACHINE_CATALOG.forEach((machineName, idx) => {
     const inUseCount = appState.sets.filter(s => s.machine === machineName).length;
     const usageBadge = inUseCount > 0
-      ? `<span class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-400 border border-white/5 shrink-0">${inUseCount}x</span>`
+      ? `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-300 border border-white/5 shrink-0">${inUseCount}x</span>`
       : '';
 
     const pr = getMachineBestPR(machineName);
     const prBadge = pr
-      ? `<span data-catalog-pr class="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/15 text-ringStand border border-ringStand/30 flex items-center gap-1 shrink-0 tabular-nums"><i data-lucide="trophy" class="w-2.5 h-2.5"></i>PR ${pr.weight}kg×${pr.reps}</span>`
-      : `<span data-catalog-pr class="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-500 border border-white/5 shrink-0">Sem PR</span>`;
+      ? `<span data-catalog-pr class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/15 text-ringStand border border-ringStand/30 flex items-center gap-1 shrink-0 tabular-nums"><i data-lucide="trophy" class="w-3 h-3"></i>PR ${pr.weight}kg×${pr.reps}</span>`
+      : `<span data-catalog-pr class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-400 border border-white/5 shrink-0">Sem PR</span>`;
 
     const currentAxis = typeof classifyMachineAxis === 'function' ? (classifyMachineAxis(machineName) || 'core') : 'core';
     const isCustomAxis = Boolean(appState.machineAxisOverrides && appState.machineAxisOverrides[String(machineName).trim().toLowerCase()]);
@@ -120,7 +120,7 @@ function renderCatalogList() {
     item.innerHTML = `
       <div class="flex items-center justify-between gap-2 min-w-0">
         <div class="flex items-center gap-2 min-w-0">
-          <span class="w-5 h-5 rounded-lg bg-iosInput text-[10px] font-mono font-bold text-zinc-400 flex items-center justify-center shrink-0">${idx + 1}</span>
+          <span class="w-6 h-6 rounded-lg bg-iosInput text-[11px] font-mono font-bold text-zinc-300 flex items-center justify-center shrink-0">${idx + 1}</span>
           <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(machineName)}</span>
           ${usageBadge}
         </div>
@@ -128,17 +128,17 @@ function renderCatalogList() {
       </div>
       <div class="flex items-center justify-between gap-1.5">
         <div class="relative flex-1 min-w-0">
-          <select onchange="changeCatalogMachineAxis(${idx}, this.value)" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-1.5 border focus:outline-none focus:border-iosIndigo truncate">
+          <select onchange="changeCatalogMachineAxis(${idx}, this.value)" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-2.5 border focus:outline-none focus:border-iosIndigo truncate">
             ${selectOptions}
           </select>
-          <i data-lucide="chevron-down" class="w-3 h-3 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
         </div>
-        <button type="button" onclick="openCatalogMachineChart(${idx})" class="px-2.5 h-8 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-ringStand border border-ringStand/30 text-[10px] font-mono font-bold flex items-center gap-1 shrink-0 active:scale-[0.97] transition-ui" title="Abrir gráfico de ${escapeHtml(machineName)}" aria-label="Abrir gráfico de ${escapeHtml(machineName)}">
+        <button type="button" onclick="openCatalogMachineChart(${idx})" class="px-3 h-11 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-ringStand border border-ringStand/30 text-[11px] font-mono font-bold flex items-center gap-1 shrink-0 active:scale-[0.97] transition-ui" title="Abrir gráfico de ${escapeHtml(machineName)}" aria-label="Abrir gráfico de ${escapeHtml(machineName)}">
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
           <span>Gráfico</span>
         </button>
-        <button type="button" onclick="removeCatalogExercise(${idx})" class="w-8 h-8 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-400 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
-          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+        <button type="button" onclick="removeCatalogExercise(${idx})" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
       </div>
     `;
@@ -174,14 +174,31 @@ function removeCatalogExercise(index) {
     showToast('Mantenha pelo menos 1 exercício cadastrado no catálogo.');
     return;
   }
+  const prevCatalog = [...MACHINE_CATALOG];
+  const prevOverrides = { ...(appState.machineAxisOverrides || {}) };
   const removed = MACHINE_CATALOG.splice(index, 1)[0];
   if (removed && appState.machineAxisOverrides) {
     delete appState.machineAxisOverrides[String(removed).trim().toLowerCase()];
   }
-  saveCatalog();
+  saveCatalog(false);
   renderCatalogList();
   renderBisets();
-  showToast(`"${removed}" removido do catálogo.`);
+  showToast(`"${removed}" removido do catálogo.`, {
+    actionLabel: 'Desfazer',
+    durationMs: 6000,
+    onAction: () => {
+      MACHINE_CATALOG = prevCatalog;
+      appState.machineAxisOverrides = prevOverrides;
+      saveCatalog(true);
+      renderCatalogList();
+      renderBisets();
+      if (typeof renderDashboard === 'function') renderDashboard();
+      showToast(`"${removed}" restaurado no catálogo.`);
+    },
+    onExpire: () => {
+      if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+    }
+  });
 }
 
 function resetCatalogDefault() {

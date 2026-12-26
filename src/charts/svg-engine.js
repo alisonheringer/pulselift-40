@@ -152,7 +152,7 @@ function showChartTooltip(chartId, idx, pin = false) {
   });
 
   const rowsHTML = (entry.rows || []).map(r => `
-    <div class="flex items-center justify-between gap-2 text-[10px] font-mono leading-tight">
+    <div class="flex items-center justify-between gap-2 text-[11px] font-mono leading-tight">
       <span class="flex items-center gap-1 text-zinc-300 truncate">
         <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${escapeHtml(r.color)}"></span>
         ${escapeHtml(r.label)}
@@ -162,7 +162,7 @@ function showChartTooltip(chartId, idx, pin = false) {
   `).join('');
 
   tooltipEl.innerHTML = `
-    <div class="text-[9px] font-mono font-bold uppercase tracking-wider text-zinc-400 border-b border-white/10 pb-0.5 mb-1">${escapeHtml(entry.title)}</div>
+    <div class="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 border-b border-white/10 pb-0.5 mb-1">${escapeHtml(entry.title)}</div>
     <div class="space-y-0.5">${rowsHTML}</div>
   `;
   tooltipEl.classList.remove('hidden');
@@ -360,7 +360,7 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
 // =========================================================================
 function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, emptyMsg, barUnit = '', opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
+    return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
@@ -430,7 +430,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
     const hitW = Math.max(24, stepX);
     const hitX = Math.max(0, cx - hitW / 2);
     const ariaText = escapeHtml(`${pt.label}: ${bVal}${barUnit} / ${lVal.toFixed(1)}`);
-    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="graphics-symbol" aria-label="${ariaText}" />`;
   });
 
   const splinePath = buildMonotonicSplinePath(lineCoords);
@@ -451,8 +451,12 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
     }
   });
 
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const chartAriaLabel = opts.ariaLabel || `Gráfico ${chartId} com ${points.length} pontos (${firstPt.label} a ${lastPt.label}): último ${Number(lastPt[barKey]) || 0}${barUnit} e ${(Number(lastPt[lineKey]) || 0).toFixed(1)}`;
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
+    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.24" />
@@ -477,7 +481,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 // =========================================================================
 function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
+    return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
   const zMin = (zones && zones.z2Min) || 134;
   const zMax = (zones && zones.z2Max) || 147;
@@ -555,7 +559,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
     const hitW = Math.max(24, stepX);
     const hitX = Math.max(0, cx - hitW / 2);
     const ariaText = escapeHtml(`${pt.label}: v@FC-alvo ${ef.toFixed(2)} km/h, FC ${Math.round(fc)} bpm`);
-    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="graphics-symbol" aria-label="${ariaText}" />`;
   });
 
   const splinePath = buildMonotonicSplinePath(efCoords);
@@ -571,8 +575,12 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
     }
   });
 
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const chartAriaLabel = opts.ariaLabel || `Gráfico Zona 2 com ${points.length} pontos (${firstPt.label} a ${lastPt.label}): último v@FC-alvo ${(Number(lastPt.ef) || 0).toFixed(2)} km/h e FC ${Math.round(Number(lastPt.fc) || 0)} bpm`;
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
+    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
       <defs>
         <linearGradient id="pl40GradZ2Ef" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#A4FF00" stop-opacity="0.26" />
@@ -598,7 +606,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
 // =========================================================================
 function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
+    return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
@@ -681,7 +689,7 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
     const hitW = Math.max(20, stepX);
     const hitX = Math.max(0, cx - hitW / 2);
     const ariaText = escapeHtml(`${pt.label}: Músculo ${pt.muscle.toFixed(1)}%, Gordura ${pt.fat.toFixed(1)}%, Peso ${pt.weight.toFixed(1)} kg`);
-    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="graphics-symbol" aria-label="${ariaText}" />`;
   });
 
   const weightPath = buildMonotonicSplinePath(weightCoords);
@@ -697,8 +705,12 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
     }
   });
 
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const chartAriaLabel = opts.ariaLabel || `Gráfico de composição corporal com ${points.length} pontos (${firstPt.label} a ${lastPt.label}): último ${(Number(lastPt.muscle) || 0).toFixed(1)}% músculo, ${(Number(lastPt.fat) || 0).toFixed(1)}% gordura e ${(Number(lastPt.weight) || 0).toFixed(1)} kg`;
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
+    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
       <defs>
         <linearGradient id="pl40GradBioPct" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.18" />
@@ -723,7 +735,7 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
 // =========================================================================
 function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
+    return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
@@ -806,7 +818,7 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
     const hitW = Math.max(20, stepX);
     const hitX = Math.max(0, cx - hitW / 2);
     const ariaText = escapeHtml(`${pt.label}: Músculo ${mKg.toFixed(2)} kg, Gordura ${fKg.toFixed(2)} kg, EWMA ${eKg.toFixed(2)} kg`);
-    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="button" aria-label="${ariaText}" />`;
+    hitTargetsSVG += `<rect class="chart-hit-target" data-chart-id="${escapeHtml(chartId)}" data-idx="${idx}" x="${hitX.toFixed(1)}" y="${padT - 8}" width="${hitW.toFixed(1)}" height="${plotH + padB + 4}" fill="transparent" tabindex="0" role="graphics-symbol" aria-label="${ariaText}" />`;
   });
 
   const ewmaPath = buildMonotonicSplinePath(ewmaCoords);
@@ -822,8 +834,12 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
     }
   });
 
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const chartAriaLabel = opts.ariaLabel || `Gráfico de massa magra e EWMA com ${points.length} pontos (${firstPt.label} a ${lastPt.label}): último ${(Number(lastPt.muscleKg) || 0).toFixed(1)} kg músculo, ${(Number(lastPt.fatKg) || 0).toFixed(1)} kg gordura e EWMA ${(Number(lastPt.ewmaMuscleKg) || 0).toFixed(1)} kg`;
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible">
+    <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
       <defs>
         <linearGradient id="pl40GradBioEwma" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.24" />

@@ -1,0 +1,52 @@
+name: Rollback Apps Script Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Apps Script version number to redeploy in place (e.g. 12)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  rollback-apps-script:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Install pinned clasp
+        run: npm install -g @google/clasp@3.4.1
+
+      - name: Configure clasp credentials
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          CLASP_SCRIPT_ID: ${{ secrets.CLASP_SCRIPT_ID }}
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ] || [ -z "$CLASP_SCRIPT_ID" ] || [ -z "$CLASP_DEPLOYMENT_ID" ]; then
+            echo "Erro: configure CLASPRC_JSON, CLASP_SCRIPT_ID e CLASP_DEPLOYMENT_ID nos Secrets do GitHub."
+            exit 1
+          fi
+          printf '%s\n' "$CLASPRC_JSON" > ~/.clasprc.json
+          chmod 600 ~/.clasprc.json
+          printf '{"scriptId":"%s","rootDir":"apps-script"}\n' "$CLASP_SCRIPT_ID" > .clasp.json
+
+      - name: Redeploy selected Apps Script version in place
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          if ! printf '%s' "$TARGET_VERSION" | grep -Eq '^[0-9]+$'; then
+            echo "Erro: input version deve ser um inteiro positivo."
+            exit 1
+          fi
+          clasp deploy -i "$CLASP_DEPLOYMENT_ID" -V "$TARGET_VERSION" -d "Rollback to v${TARGET_VERSION}"

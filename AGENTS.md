@@ -7,7 +7,7 @@ Orienta agentes de codigo neste repositorio. Regras globais de postura e seguran
 1. **Modulos em `src/`:** mantenha cada arquivo abaixo de **1.300 linhas**.
 2. **Artefato gerado:** nunca edite `dist/index.html` manualmente; edite em `src/` e gere com `npm run build`.
 3. **Contrato unico (`SCHEMA_PL40`):** mantenha `src/data/schema.js` e `apps-script/Code.gs` estritamente sincronizados.
-4. **Testes em ASCII puro:** mantenha `scripts/test.mjs` em ASCII puro (`0x00..0x7F`).
+4. **Testes em ASCII puro:** mantenha `scripts/test.mjs` e todos os arquivos em `tests/unit/*.mjs` em ASCII puro (`0x00..0x7F`) e abaixo de **800 linhas** por arquivo.
 5. **Validacao obrigatoria:** execute `npm run verify:quiet` (`build` + `test` em 1 linha) e, quando alterar UI/fluxos/build, `npm run verify:quiet -- --e2e`, garantindo 100% de aprovacao antes de concluir.
 6. **Seguranca e deploy:** nunca exponha segredos/tokens no front-end (publicado no GitHub Pages), mantenha `.claspignore` restrito a `apps-script/Code.gs` e `apps-script/appsscript.json`, e nunca rode `clasp push`/`deploy` manualmente (deploy automatico via `.github/workflows/ci-deploy.yml` na `main` apos aprovacao explicita de `git push`).
 

@@ -360,7 +360,7 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
 // =========================================================================
 function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, emptyMsg, barUnit = '', opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
+    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
@@ -477,7 +477,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 // =========================================================================
 function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
+    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
   const zMin = (zones && zones.z2Min) || 134;
   const zMax = (zones && zones.z2Max) || 147;
@@ -598,7 +598,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
 // =========================================================================
 function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
+    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);
@@ -723,7 +723,7 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
 // =========================================================================
 function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
-    return `<div class="text-xs font-mono text-zinc-500 text-center">${emptyMsg}</div>`;
+    return `<div class="text-xs font-mono text-zinc-500 text-center">${escapeHtml(emptyMsg)}</div>`;
   }
 
   const vw = opts.viewportWidth || (typeof window !== 'undefined' ? window.innerWidth : 1024);

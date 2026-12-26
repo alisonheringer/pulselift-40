@@ -244,6 +244,7 @@ async function postToSheetsWebhook(payload) {
 
   if (!res.ok) {
     const err = new Error((parsed && parsed.message) || `Erro HTTP ${res.status} no Apps Script.`);
+    err.httpStatus = res.status;
     err.isServerError = res.status >= 500;
     err.code = (parsed && parsed.code) || `HTTP_${res.status}`;
     throw err;
@@ -251,6 +252,7 @@ async function postToSheetsWebhook(payload) {
 
   if (!parsed || parsed.status !== 'ok') {
     const err = new Error((parsed && parsed.message) || 'Resposta inválida do Apps Script.');
+    err.httpStatus = res.status;
     err.code = (parsed && parsed.code) || 'INVALID_RESPONSE';
     err.isServerError = err.code === 'INTERNAL_ERROR';
     throw err;
@@ -271,17 +273,19 @@ async function syncFromGoogleSheets(manualNotify = false) {
   let syncErrorCode = '';
   let syncErrorMessage = '';
 
-  // 1. Canal primário: Webhook Apps Script (doGet?action=sync) — funciona com planilha privada no Safari iOS
+  // Canal único: Webhook Apps Script via POST (token no corpo text/plain, sem preflight CORS)
   const activeWebhookUrl = (appState.sheetsWebhookUrl || '').trim();
   if (activeWebhookUrl && activeWebhookUrl.startsWith('https://')) {
     try {
-      const tokenParam = appState.sheetsApiToken
-        ? `&token=${encodeURIComponent(appState.sheetsApiToken)}`
-        : '';
-      const sep = activeWebhookUrl.includes('?') ? '&' : '?';
-      const res = await fetch(`${activeWebhookUrl}${sep}action=sync${tokenParam}&_=${Date.now()}`, {
-        method: 'GET',
-        redirect: 'follow'
+      const reqBody = { action: 'sync' };
+      if (appState.sheetsApiToken) {
+        reqBody.token = appState.sheetsApiToken;
+      }
+      const res = await fetch(activeWebhookUrl, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(reqBody)
       });
       if (res.ok) {
         const text = await res.text();
@@ -302,10 +306,18 @@ async function syncFromGoogleSheets(manualNotify = false) {
               });
             }
             if (Array.isArray(data.allHiit)) {
-              dashboardData.hiitSessions = mergeByKey([], data.allHiit, 'dateISO');
+              const normalizedHiit = data.allHiit.map((item, idx) => ({
+                ...item,
+                createdAt: item.createdAt || (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`)
+              }));
+              dashboardData.hiitSessions = mergeByKey([], normalizedHiit, 'dateISO');
             }
             if (Array.isArray(data.allZ2)) {
-              dashboardData.z2Sessions = mergeByKey([], data.allZ2, 'dateISO');
+              const normalizedZ2 = data.allZ2.map((item, idx) => ({
+                ...item,
+                createdAt: item.createdAt || (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`)
+              }));
+              dashboardData.z2Sessions = mergeByKey([], normalizedZ2, 'dateISO');
             }
             if (Array.isArray(data.allBio)) {
               dashboardData.bioHistory = mergeByKey([], data.allBio, 'date');
@@ -331,156 +343,6 @@ async function syncFromGoogleSheets(manualNotify = false) {
       syncErrorCode = 'NETWORK_ERROR';
       syncErrorMessage = 'Falha de rede/CORS ao conectar no Apps Script.';
     }
-  }
-
-  // 2. Fallback opcional via gviz (somente se webhook não respondeu e SPREADSHEET_ID estiver definido)
-  if (!updatedFromCloud && SPREADSHEET_ID) {
-    try {
-      const minRow = SCHEMA_PL40.tables.hipertrofia.minDataRow;
-      const rows = await fetchGvizTableSafe('Treinos', `B${minRow}:X600`);
-      const sessionsByDate = {};
-      let latestDateObj = null;
-      const parsedHiit = [];
-      const parsedZ2 = [];
-
-      rows.forEach(r => {
-        const c = r.c;
-        if (!c) return;
-
-        // Banco 1: Hipertrofia (B:H -> c[0..6])
-        if (c[0]) {
-          const dInfo = parseGvizDateCell(c[0]);
-          if (dInfo) {
-            const orderStr = c[1] && (c[1].v || c[1].f) ? String(c[1].v || c[1].f).trim() : '';
-            const machine = c[2] && (c[2].v || c[2].f) ? String(c[2].v || c[2].f).trim() : '';
-            const weight = c[3] && c[3].v !== null && c[3].v !== undefined ? parseFloat(String(c[3].v).replace(',', '.')) : NaN;
-            const reps = c[4] && c[4].v !== null && c[4].v !== undefined ? parseInt(String(c[4].v), 10) : NaN;
-
-            if (machine && !isNaN(weight) && !isNaN(reps) && reps > 0) {
-              if (!sessionsByDate[dInfo.full]) {
-                sessionsByDate[dInfo.full] = { dateInfo: dInfo, sets: [] };
-              }
-              const currentIdx = sessionsByDate[dInfo.full].sets.length;
-              const parsedBiset = parseSetNumberFromOrderText(orderStr) || Math.ceil((currentIdx + 1) / 2);
-
-              sessionsByDate[dInfo.full].sets.push({
-                order: orderStr,
-                biset: parsedBiset,
-                machine,
-                weight: Math.round(weight),
-                reps: Math.round(reps)
-              });
-
-              if (!latestDateObj || dInfo.sortKey >= latestDateObj.sortKey) {
-                latestDateObj = dInfo;
-              }
-            }
-          }
-        }
-
-        // Banco 2: 4x4 Norueguês (J:P -> c[8..14])
-        if (c[8]) {
-          const dHiit = parseGvizDateCell(c[8]);
-          if (dHiit) {
-            const spTiro = parseFloat(String(c[9]?.v ?? c[9]?.f ?? '').replace(',', '.'));
-            const spDesc = parseFloat(String(c[10]?.v ?? c[10]?.f ?? '').replace(',', '.'));
-            const fcMed = parseInt(String(c[11]?.v ?? c[11]?.f ?? ''), 10);
-            const fcFin = parseInt(String(c[12]?.v ?? c[12]?.f ?? ''), 10);
-            const hrr = parseInt(String(c[13]?.v ?? c[13]?.f ?? ''), 10);
-            if (!isNaN(spTiro) && spTiro > 0) {
-              const drop = (!isNaN(fcFin) && !isNaN(hrr)) ? (hrr < 60 ? hrr : Math.max(0, fcFin - hrr)) : null;
-              parsedHiit.push({
-                dateISO: brDateToISO(dHiit.full),
-                speedTiro: spTiro,
-                speedDesc: isNaN(spDesc) ? null : spDesc,
-                fcMedia: isNaN(fcMed) ? null : fcMed,
-                fcFinal: isNaN(fcFin) ? null : fcFin,
-                hrr60: isNaN(hrr) ? null : hrr,
-                dropBpm: drop
-              });
-            }
-          }
-        }
-
-        // Banco 3: Corrida Zona 2 (R:X -> c[16..22], 7 colunas reais)
-        if (c[16]) {
-          const dZ2 = parseGvizDateCell(c[16]);
-          if (dZ2) {
-            const dist = parseFloat(String(c[17]?.v ?? c[17]?.f ?? '').replace(',', '.'));
-            const timeMin = parseFloat(String(c[18]?.v ?? c[18]?.f ?? '').replace(',', '.'));
-            const pace = String(c[19]?.v ?? c[19]?.f ?? '').trim();
-            const fc = parseInt(String(c[20]?.v ?? c[20]?.f ?? ''), 10);
-            const fcMax = parseInt(String(c[21]?.v ?? c[21]?.f ?? ''), 10);
-            const speed = (!isNaN(dist) && dist > 0 && !isNaN(timeMin) && timeMin > 0)
-              ? Number((dist / (timeMin / 60)).toFixed(1))
-              : null;
-            if (!isNaN(dist) && dist > 0) {
-              parsedZ2.push({
-                dateISO: brDateToISO(dZ2.full),
-                dist,
-                timeMin: isNaN(timeMin) ? null : timeMin,
-                pace,
-                speed,
-                fc: isNaN(fc) ? null : fc,
-                fcMax: isNaN(fcMax) ? null : fcMax
-              });
-            }
-          }
-        }
-      });
-
-      dashboardData.hypertrophySessions = [];
-      Object.keys(sessionsByDate).forEach(fullDateKey => {
-        upsertHypertrophySessionInHistory(fullDateKey, sessionsByDate[fullDateKey].sets);
-      });
-      dashboardData.hiitSessions = mergeByKey([], parsedHiit, 'dateISO');
-      dashboardData.z2Sessions = mergeByKey([], parsedZ2, 'dateISO');
-
-      if (latestDateObj && sessionsByDate[latestDateObj.full] && sessionsByDate[latestDateObj.full].sets.length > 0) {
-        applyNewLastWorkoutData(latestDateObj.full, sessionsByDate[latestDateObj.full].sets, 'Google Sheets', false);
-        updatedFromCloud = true;
-        syncSource = 'Google Sheets';
-      }
-    } catch (gvizErr) {}
-
-    try {
-      const bioRows = await fetchGvizTableSafe('Página1', 'A2:H400');
-      const parsedBioList = [];
-      bioRows.forEach(r => {
-        const c = r.c;
-        if (!c || !c[0] || !c[1]) return;
-        const dBio = parseGvizDateCell(c[0]);
-        const isoDate = dBio ? dBio.iso : normalizeToISODate(c[0].v ?? c[0].f ?? '');
-        const w = parseFloat(String(c[1].v ?? c[1].f ?? '').replace(',', '.'));
-        if (!isoDate || isNaN(w) || w <= 0) return;
-
-        let fatVal = parseFloat(String(c[3]?.v ?? c[3]?.f ?? '').replace('%', '').replace(',', '.'));
-        let musVal = parseFloat(String(c[4]?.v ?? c[4]?.f ?? '').replace('%', '').replace(',', '.'));
-        if (!isNaN(fatVal) && fatVal > 0 && fatVal < 1) fatVal = Number((fatVal * 100).toFixed(1));
-        if (!isNaN(musVal) && musVal > 0 && musVal < 1) musVal = Number((musVal * 100).toFixed(1));
-
-        const bmiVal = parseFloat(String(c[2]?.v ?? c[2]?.f ?? '').replace(',', '.'));
-        const rmVal = parseInt(String(c[5]?.v ?? c[5]?.f ?? ''), 10);
-        const ageVal = parseInt(String(c[6]?.v ?? c[6]?.f ?? ''), 10);
-        const viscVal = parseInt(String(c[7]?.v ?? c[7]?.f ?? ''), 10);
-
-        parsedBioList.push({
-          date: isoDate,
-          weight: w,
-          bmi: isNaN(bmiVal) ? null : bmiVal,
-          fat: isNaN(fatVal) ? null : fatVal,
-          muscle: isNaN(musVal) ? null : musVal,
-          rm: isNaN(rmVal) ? null : rmVal,
-          age: isNaN(ageVal) ? null : ageVal,
-          visceral: isNaN(viscVal) ? null : viscVal
-        });
-      });
-
-      if (parsedBioList.length > 0) {
-        dashboardData.bioHistory = mergeByKey([], parsedBioList, 'date');
-        updatedFromCloud = true;
-      }
-    } catch (e) {}
   }
 
   lastSyncErrorCode = updatedFromCloud ? '' : syncErrorCode;
@@ -582,9 +444,7 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         }
       } catch (err) {
         if (err.isNetworkError || err.isServerError) {
-          const queue = getPendingSyncQueue();
-          queue.push(payload);
-          savePendingSyncQueue(queue);
+          enqueuePendingSync(payload);
           deliveredOrQueued = true;
           showToast('Sem conexão confiável: salvo na Fila Offline (e copiado no clipboard)!');
         } else {
@@ -619,6 +479,7 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10) || 134;
         dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
           dateISO,
+          createdAt: new Date().toISOString(),
           speedTiro,
           speedDesc,
           fcMedia,
@@ -640,6 +501,7 @@ async function submitToSheets(target, bypassPartialCheck = false) {
         const metrics = computeZone2Metrics(dist, speed);
         dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions, [{
           dateISO,
+          createdAt: new Date().toISOString(),
           dist,
           timeMin: metrics.timeMin,
           pace: metrics.paceStr,

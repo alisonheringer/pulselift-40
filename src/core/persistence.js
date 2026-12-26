@@ -1,11 +1,15 @@
 let isRestoringState = false;
 let wakeLockSentinel = null;
 let isSyncInProgress = false;
+let isFlushing = false;
 let deepSyncTimer = null;
 let pendingDeepSnapshot = null;
 const inFlightSubmissions = {};
 let lastSubmittedHash = '';
 let lastSubmittedAt = 0;
+
+const SYNC_BACKOFF_BASE_MS = 5000;
+const SYNC_BACKOFF_MAX_MS = 15 * 60 * 1000;
 
 const MACHINE_AXIS_STORAGE_KEY = 'pulselift40_machine_axes_v1';
 const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'quad', 'hip', 'core'];
@@ -103,15 +107,6 @@ function flushDeepSync() {
   const snapshotToPersist = pendingDeepSnapshot;
   pendingDeepSnapshot = null;
 
-  try {
-    if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
-      const encoded = encodeSnapshotToHash(snapshotToPersist);
-      if (encoded) {
-        window.history.replaceState(null, '', '#pl40=' + encoded);
-      }
-    }
-  } catch (e) {}
-
   saveToIndexedDB(snapshotToPersist);
 }
 
@@ -152,51 +147,18 @@ function syncState(immediateDeep = false) {
 
   const serialized = JSON.stringify(fullSnapshot);
 
-  // Camada Rápida (0 ms): localStorage + window.name
+  // Camada Rápida (0 ms): localStorage
   safeSetStorage(SNAPSHOT_STORAGE_KEY, serialized);
-
-  try {
-    window.name = 'PL40_V5:' + serialized;
-  } catch (e) {}
 
   updateAutoSaveBadge(now);
 
-  // Camada Profunda (Debounced 350 ms para evitar throttling no Safari iOS)
+  // Camada Profunda (Debounced 350 ms para evitar throttling no Safari iOS): IndexedDB
   pendingDeepSnapshot = fullSnapshot;
   if (immediateDeep) {
     flushDeepSync();
   } else {
     if (deepSyncTimer) clearTimeout(deepSyncTimer);
     deepSyncTimer = setTimeout(flushDeepSync, DEEP_SYNC_DEBOUNCE_MS);
-  }
-}
-
-
-function encodeSnapshotToHash(snapshot) {
-  try {
-    const json = JSON.stringify(snapshot);
-    const bytes = new TextEncoder().encode(json);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i++) {
-      binary += String.fromCharCode(bytes[i]);
-    }
-    return btoa(binary);
-  } catch (e) {
-    return '';
-  }
-}
-
-function decodeSnapshotFromHash(b64) {
-  try {
-    const binary = atob(b64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    const json = new TextDecoder().decode(bytes);
-    return JSON.parse(json);
-  } catch (e) {
-    return null;
   }
 }
 
@@ -279,24 +241,6 @@ async function findBestSavedSnapshot() {
   const candidates = [];
 
   try {
-    if (window.location.hash && window.location.hash.startsWith('#pl40=')) {
-      const fromHash = decodeSnapshotFromHash(window.location.hash.slice(6));
-      if (fromHash && Array.isArray(fromHash.sets) && fromHash.sets.length > 0) {
-        candidates.push(fromHash);
-      }
-    }
-  } catch (e) {}
-
-  try {
-    if (window.name && window.name.startsWith('PL40_V5:')) {
-      const fromWin = JSON.parse(window.name.slice(8));
-      if (fromWin && Array.isArray(fromWin.sets) && fromWin.sets.length > 0) {
-        candidates.push(fromWin);
-      }
-    }
-  } catch (e) {}
-
-  try {
     const rawV5 = safeGetStorage(SNAPSHOT_STORAGE_KEY);
     if (rawV5) {
       const fromLS = JSON.parse(rawV5);
@@ -343,40 +287,188 @@ async function requestWakeLock() {
 function getPendingSyncQueue() {
   try {
     const raw = safeGetStorage(PENDING_QUEUE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
   } catch (e) {
     return [];
   }
 }
 
 function savePendingSyncQueue(queue) {
-  safeSetStorage(PENDING_QUEUE_KEY, JSON.stringify(queue));
-  updateSheetsConnectorIndicator();
+  safeSetStorage(PENDING_QUEUE_KEY, JSON.stringify(Array.isArray(queue) ? queue : []));
+  if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
+}
+
+function getDeadLetterQueue() {
+  try {
+    const raw = safeGetStorage(DEAD_LETTER_QUEUE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDeadLetterQueue(list) {
+  safeSetStorage(DEAD_LETTER_QUEUE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
+  if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
+}
+
+function enqueuePendingSync(payload) {
+  const queue = getPendingSyncQueue();
+  const item = {
+    ...payload,
+    requestId: (payload && payload.requestId) ? String(payload.requestId) : buildRequestId(),
+    enqueuedAt: Date.now(),
+    attempts: 0,
+    nextAttemptAt: 0
+  };
+  queue.push(item);
+  savePendingSyncQueue(queue);
+  return item;
+}
+
+function classifySyncError(err) {
+  const code = String((err && err.code) || '').toUpperCase();
+  const httpStatus = Number(err && err.httpStatus) || 0;
+  if (code === 'UNAUTHORIZED' || httpStatus === 401 || httpStatus === 403) {
+    return 'UNAUTHORIZED';
+  }
+  if (
+    (err && (err.isNetworkError || err.isServerError)) ||
+    code === 'INTERNAL_ERROR' ||
+    code === 'NETWORK_ERROR' ||
+    code === 'NO_WEBHOOK' ||
+    httpStatus >= 500 ||
+    /^HTTP_5\d\d$/.test(code)
+  ) {
+    return 'TRANSIENT';
+  }
+  if (
+    code === 'INVALID_TARGET' ||
+    code === 'INVALID_ROWS' ||
+    code === 'INVALID_COLUMNS' ||
+    code === 'EMPTY_BODY' ||
+    code === 'SHEET_NOT_FOUND' ||
+    code === 'INVALID_PREFS' ||
+    code === 'PREFS_TOO_LARGE' ||
+    (httpStatus >= 400 && httpStatus < 500) ||
+    /^HTTP_4\d\d$/.test(code)
+  ) {
+    return 'VALIDATION';
+  }
+  return 'TRANSIENT';
+}
+
+function computeSyncBackoffMs(attemptsCount) {
+  const n = Math.max(0, Number(attemptsCount) || 0);
+  return Math.min(SYNC_BACKOFF_MAX_MS, Math.pow(2, n) * SYNC_BACKOFF_BASE_MS);
 }
 
 async function flushPendingSyncQueue(silent = false) {
+  if (isFlushing) return { skipped: true, reason: 'locked' };
   const queue = getPendingSyncQueue();
-  if (queue.length === 0) return;
-  if (!appState.sheetsWebhookUrl || !appState.sheetsWebhookUrl.startsWith('https://')) return;
+  if (queue.length === 0) return { sent: 0, remaining: 0, deadLettered: 0, pausedAuth: false };
+  if (!appState.sheetsWebhookUrl || !appState.sheetsWebhookUrl.startsWith('https://')) {
+    return { sent: 0, remaining: queue.length, deadLettered: 0, pausedAuth: false };
+  }
 
+  isFlushing = true;
+  const now = Date.now();
   const remaining = [];
+  const deadLetters = getDeadLetterQueue();
   let sentCount = 0;
-  for (const item of queue) {
-    try {
-      await postToSheetsWebhook(item);
-      sentCount++;
-    } catch (err) {
-      remaining.push(item);
+  let deadLetteredCount = 0;
+  let pausedAuth = false;
+
+  try {
+    for (let i = 0; i < queue.length; i++) {
+      const item = queue[i];
+      if (!item || typeof item !== 'object') continue;
+      if (!item.requestId) item.requestId = buildRequestId();
+
+      if (silent && Number(item.nextAttemptAt) > now) {
+        remaining.push(item);
+        continue;
+      }
+
+      try {
+        await postToSheetsWebhook(item);
+        sentCount++;
+      } catch (err) {
+        const category = classifySyncError(err);
+        if (category === 'UNAUTHORIZED') {
+          pausedAuth = true;
+          if (typeof lastSyncErrorCode !== 'undefined') lastSyncErrorCode = 'UNAUTHORIZED';
+          remaining.push(item);
+          for (let j = i + 1; j < queue.length; j++) {
+            remaining.push(queue[j]);
+          }
+          break;
+        } else if (category === 'VALIDATION') {
+          deadLetters.push({
+            ...item,
+            failedAt: Date.now(),
+            errorCode: (err && err.code) || 'VALIDATION_ERROR',
+            errorMessage: (err && err.message) || 'Erro de validação no Apps Script.'
+          });
+          deadLetteredCount++;
+        } else {
+          const prevAttempts = Number(item.attempts) || 0;
+          const delayMs = computeSyncBackoffMs(prevAttempts);
+          remaining.push({
+            ...item,
+            attempts: prevAttempts + 1,
+            lastError: (err && err.message) || 'Falha transitória de rede/servidor.',
+            nextAttemptAt: Date.now() + delayMs
+          });
+        }
+      }
     }
-  }
-  savePendingSyncQueue(remaining);
-  if (!silent) {
-    if (remaining.length === 0 && sentCount > 0) {
-      showToast('Todos os registros pendentes foram sincronizados com a planilha!');
-    } else if (remaining.length > 0) {
-      showToast(`${remaining.length} envio(s) ainda aguardam conexão válida com o Apps Script.`);
+
+    savePendingSyncQueue(remaining);
+    if (deadLetteredCount > 0) {
+      saveDeadLetterQueue(deadLetters);
     }
+
+    if (pausedAuth) {
+      showToast('Fila pausada: informe ou corrija seu API_TOKEN no ícone da nuvem.');
+    } else if (!silent) {
+      if (remaining.length === 0 && sentCount > 0 && deadLetteredCount === 0) {
+        showToast('Todos os registros pendentes foram sincronizados com a planilha!');
+      } else if (deadLetteredCount > 0) {
+        showToast(`${deadLetteredCount} envio(s) com erro de validação movido(s) para revisão na nuvem.`);
+      } else if (remaining.length > 0) {
+        showToast(`${remaining.length} envio(s) ainda aguardam conexão válida com o Apps Script.`);
+      }
+    }
+    return { sent: sentCount, remaining: remaining.length, deadLettered: deadLetteredCount, pausedAuth };
+  } finally {
+    isFlushing = false;
   }
+}
+
+function retryDeadLetterItem(index) {
+  const deadLetters = getDeadLetterQueue();
+  const idx = parseInt(index, 10);
+  if (isNaN(idx) || idx < 0 || idx >= deadLetters.length) return;
+  const [item] = deadLetters.splice(idx, 1);
+  saveDeadLetterQueue(deadLetters);
+  const { failedAt, errorCode, errorMessage, ...cleanPayload } = item;
+  enqueuePendingSync({ ...cleanPayload, requestId: buildRequestId() });
+  showToast('Registro recolocado na fila para reenvio.');
+  if (typeof navigator !== 'undefined' && navigator.onLine) {
+    flushPendingSyncQueue(false);
+  }
+}
+
+function discardDeadLetterItem(index) {
+  const deadLetters = getDeadLetterQueue();
+  const idx = parseInt(index, 10);
+  if (isNaN(idx) || idx < 0 || idx >= deadLetters.length) return;
+  deadLetters.splice(idx, 1);
+  saveDeadLetterQueue(deadLetters);
+  showToast('Registro rejeitado descartado.');
 }
 
 function buildConfigBackupPayload() {

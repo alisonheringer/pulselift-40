@@ -206,12 +206,20 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
 
   const pillsEl = document.getElementById('dashHipMachinePills');
   if (pillsEl) {
+    if (!pillsEl.dataset.pl40Delegated) {
+      pillsEl.dataset.pl40Delegated = '1';
+      pillsEl.addEventListener('click', (evt) => {
+        const btn = evt.target && evt.target.closest ? evt.target.closest('button[data-machine-pill]') : null;
+        if (!btn) return;
+        const rawVal = btn.getAttribute('data-machine-pill');
+        setDashboardMachineFilter(rawVal === '__all__' ? '' : (rawVal || ''));
+      });
+    }
     const pillBtn = (label, value, isActive) => {
       const cls = isActive
         ? 'px-2.5 py-1 rounded-full text-[10px] font-mono font-bold shrink-0 transition-ui bg-ringMove text-white border border-ringMove'
         : 'px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold shrink-0 transition-ui bg-black/50 text-zinc-400 hover:text-white border border-white/10';
-      const safeVal = escapeHtml(value).replace(/'/g, '&#39;');
-      return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-machine-pill="${escapeHtml(value || '__all__')}" onclick="setDashboardMachineFilter('${safeVal}')" class="${cls}">${escapeHtml(label)}</button>`;
+      return `<button type="button" role="tab" aria-selected="${isActive ? 'true' : 'false'}" data-machine-pill="${escapeHtml(value || '__all__')}" class="${cls}">${escapeHtml(label)}</button>`;
     };
     const pills = [pillBtn('Todas (Geral)', '', !selectedMachine)];
     allMachines.forEach(m => {
@@ -263,7 +271,7 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
         'peak1RM',
         '#FA114F',
         '#00F5EA',
-        `Nenhum registro de ${escapeHtml(selectedMachine)} neste período.`,
+        `Nenhum registro de ${selectedMachine} neste período.`,
         'kg',
         { chartId: 'hip' }
       );

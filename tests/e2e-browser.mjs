@@ -282,24 +282,32 @@ async function run() {
     assert.ok(mobileInit.a11y.appleTouchHref.endsWith('.png'), `apple-touch-icon must be PNG for iOS, got ${mobileInit.a11y.appleTouchHref}`);
     console.log(`[PASS] E2E Mobile 390x844 Zero-CDN + CWV/A11y (CLS=${mobileInit.cwv.cls.toFixed(4)}, LCP=${Math.round(mobileInit.cwv.lcp)}ms, ${mobileInit.svgIcons} SVGs, 0 a11y gaps)`);
 
-    // 2. Stepper +5 kg + Set 1 completion (auto-collapse) + reload persistence
-    const afterStep = await cdp.evalJS(`(() => {
+    // 2. Stepper +5 kg + Set 1 completion (auto-collapse) + reload persistence (localStorage + IndexedDB, zero hash/window.name)
+    const afterStep = await cdp.evalJS(`(async () => {
       adjustWeight(0, 5);
       toggleBisetCompleted(1);
       syncState(true);
+      await new Promise(r => setTimeout(r, 150));
+      const idbSnap = await loadFromIndexedDB();
       return {
         w0: Number(document.getElementById('weightInput-0')?.value || appState.sets[0].weight),
         ringPct: document.getElementById('ringCenterPct')?.textContent,
         collapsed1: Boolean(appState.collapsedBisets[1]),
-        hasHash: window.location.hash.startsWith('#pl40=')
+        hasHash: window.location.hash.startsWith('#pl40='),
+        hasWindowName: Boolean(window.name && window.name.startsWith('PL40_')),
+        hasLS: Boolean(localStorage.getItem(SNAPSHOT_STORAGE_KEY)),
+        hasIDB: Boolean(idbSnap && Array.isArray(idbSnap.sets) && idbSnap.sets.length > 0)
       };
     })()`);
 
     assert.equal(afterStep.w0, mobileInit.w0 + 5, 'Weight stepper must increment by +5 kg');
     assert.equal(afterStep.collapsed1, true, 'Completing Set 1 must auto-collapse it');
     assert.ok(afterStep.ringPct !== '0%', 'SVG ring percentage must advance after completing Set 1');
-    assert.equal(afterStep.hasHash, true, 'Deep sync must write #pl40= URL hash');
-    console.log(`[PASS] E2E Stepper +5kg, auto-collapse, ring (${afterStep.ringPct}), and #pl40 hash`);
+    assert.equal(afterStep.hasHash, false, 'Health data must NOT be written to location.hash');
+    assert.equal(afterStep.hasWindowName, false, 'Health data must NOT be written to window.name');
+    assert.equal(afterStep.hasLS, true, 'Snapshot must persist in localStorage');
+    assert.equal(afterStep.hasIDB, true, 'Snapshot must persist in IndexedDB');
+    console.log(`[PASS] E2E Stepper +5kg, auto-collapse, ring (${afterStep.ringPct}), localStorage+IDB persistence (no hash/window.name)`);
 
     // Reload page and verify state survived across reload!
     await cdp.send('Page.reload', { ignoreCache: false });
@@ -593,11 +601,30 @@ async function run() {
     assert.equal(deskCheck.mobileColDisplay, 'none', `Mobile md:hidden panel must be hidden on desktop, got ${deskCheck.mobileColDisplay}`);
     console.log('[PASS] E2E Desktop 1280x800 layout, responsive breakpoints & static header verified');
 
-    // 5. Zero external CDN/network requests, zero runtime exceptions & zero console errors
+    // 5. Zero external CDN/network requests, zero runtime exceptions & zero console errors (including CSP violations)
     assert.deepEqual(cdp.externalRequests, [], `Zero-CDN E2E violation - external requests detected: ${JSON.stringify(cdp.externalRequests)}`);
     assert.deepEqual(cdp.exceptions, [], `Uncaught JS exceptions: ${JSON.stringify(cdp.exceptions)}`);
     assert.deepEqual(cdp.consoleErrors, [], `Console error messages: ${JSON.stringify(cdp.consoleErrors)}`);
     console.log('[PASS] E2E Zero external requests (100% offline Zero-CDN), zero uncaught JS exceptions, zero console.error');
+
+    // 6. CSP enforcement probe: external fetch outside connect-src whitelist must be blocked
+    const cspProbe = await cdp.evalJS(`(async () => {
+      let violationDirective = '';
+      const onViolation = (e) => { violationDirective = e.violatedDirective || e.effectiveDirective || 'csp'; };
+      document.addEventListener('securitypolicyviolation', onViolation, { once: true });
+      let fetchFailed = false;
+      try {
+        await fetch('https://example.com/csp-probe');
+      } catch (e) {
+        fetchFailed = true;
+      }
+      await new Promise(r => setTimeout(r, 80));
+      document.removeEventListener('securitypolicyviolation', onViolation);
+      return { fetchFailed, violationDirective };
+    })()`);
+    assert.equal(cspProbe.fetchFailed, true, 'CSP must block fetch to unauthorized external domain');
+    assert.ok(cspProbe.violationDirective.includes('connect-src'), `Expected CSP connect-src violation, got: ${cspProbe.violationDirective}`);
+    console.log('[PASS] E2E CSP meta enforced (0 app violations; unauthorized external fetch blocked by connect-src)');
   } finally {
     if (cdp) cdp.close();
     try { chrome.kill(); } catch (e) {}

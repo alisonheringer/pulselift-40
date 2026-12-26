@@ -1,5 +1,5 @@
 const SCHEMA_PL40 = {
-  version: '2.0.0',
+  version: '2.1.0',
   tables: {
     hipertrofia: {
       sheet: 'Treinos',
@@ -67,7 +67,7 @@ let LAST_WORKOUT_DATE_FULL = '';
 let LAST_WORKOUT_SETS = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
 
 // Configuracao de nuvem fica exclusivamente no armazenamento local do usuario (seguro para GitHub Pages publico)
-const SPREADSHEET_ID = '';
+const APP_VERSION = '2.1.0';
 const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
 const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';
@@ -76,6 +76,8 @@ const USER_PROFILE_STORAGE_KEY = 'pulselift40_user_profile_v1';
 const SNAPSHOT_STORAGE_KEY = 'pulselift40_snapshot_v5';
 const CLOUD_HISTORY_CACHE_KEY = 'pulselift40_cloud_history_v3';
 const PENDING_QUEUE_KEY = 'pulselift40_pending_queue_v1';
+const DEAD_LETTER_QUEUE_KEY = 'pulselift40_dead_letter_v1';
+const APPS_SCRIPT_REPO_URL = 'https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs';
 const IDB_NAME = 'PulseLift40DB';
 const IDB_STORE = 'snapshots';
 

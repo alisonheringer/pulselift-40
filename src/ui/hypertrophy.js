@@ -394,7 +394,7 @@ function renderBisets() {
     const isCollapsed = Boolean(appState.collapsedBisets[bisetNum]);
 
     const card = document.createElement('div');
-    const compactSetSummary = group.map(g => `${escapeHtml(g.machine)} (${g.weight}kg×${g.reps})`).join(' + ');
+    const compactSetSummary = group.map(g => `${escapeHtml(g.machine)} (${Number(g.weight) || 0}kg×${Number(g.reps) || 0})`).join(' + ');
 
     if (isBisetCompleted && isCollapsed) {
       card.className = 'rounded-2xl px-3 py-2 transition-colors bg-iosCard/60 border border-iosEmerald/50 shadow-sm';
@@ -477,7 +477,7 @@ function renderBisets() {
             <div class="flex items-center gap-1 shrink-0">
               <div class="flex flex-col items-end justify-center gap-0.5">
                 <span class="text-[10px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
-                  Últ: ${s.lastW}kg×${s.lastR}
+                  Últ: ${Number(s.lastW) || 0}kg×${Number(s.lastR) || 0}
                 </span>
                 <div class="flex items-center gap-1">
                   ${prPill}
@@ -496,7 +496,7 @@ function renderBisets() {
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
                 <button onclick="adjustWeight(${s.index}, -5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
                 <div class="flex-1 min-w-[34px] text-center px-0.5">
-                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${s.weight}" aria-label="Carga em kg para ${escapeHtml(s.machine)}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${escapeHtml(s.machine)}" onchange="setExactWeight(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
                 </div>
                 <button onclick="adjustWeight(${s.index}, 5)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
@@ -505,7 +505,7 @@ function renderBisets() {
               <div class="flex items-center justify-between bg-iosCard p-1 rounded-xl border border-white/10 min-w-0">
                 <button onclick="adjustReps(${s.index}, -1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
                 <div class="flex-1 min-w-[28px] text-center px-0.5">
-                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${s.reps}" aria-label="Repetições para ${escapeHtml(s.machine)}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
+                  <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${Number(s.reps) || 0}" aria-label="Repetições para ${escapeHtml(s.machine)}" onchange="setExactReps(${s.index}, this.value)" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
                   <span class="block text-[8px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
                 </div>
                 <button onclick="adjustReps(${s.index}, 1)" class="w-7 sm:w-9 h-8 sm:h-9 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>

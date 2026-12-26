@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -89,11 +90,23 @@ function compactJsModule(jsText) {
     .trimEnd();
 }
 
+const CSP_POLICY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
+  "img-src 'self' data: blob:",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'"
+].join('; ');
+
 function build() {
+  const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const appVersion = String(pkg.version || '2.1.0').trim();
   const shell = readChecked('src/ui/shell.html');
   const css = readChecked('src/styles/theme.css');
   const jsParts = JS_MODULES.map(readChecked);
-  const appsScriptSource = fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8').replace(/\r\n/g, '\n');
   const buildWebhookUrl = resolveBuildWebhookUrl();
 
   if (!shell.content.includes('/* __INJECT_CSS__ */')) {
@@ -113,10 +126,7 @@ function build() {
 
   const bundledJs = jsParts
     .map(part => {
-      let resolvedContent = part.content.replace(
-        '__INJECT_APPS_SCRIPT_JSON__',
-        () => JSON.stringify(appsScriptSource)
-      );
+      let resolvedContent = part.content;
       if (part.relPath === 'src/data/schema.js' && buildWebhookUrl) {
         resolvedContent = resolvedContent.replace(
           "const DEFAULT_WEBHOOK_URL = '';",
@@ -127,8 +137,10 @@ function build() {
     })
     .join('\n');
 
+  const cspMetaTag = `<meta http-equiv="Content-Security-Policy" content="${CSP_POLICY}" />`;
   const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
   let output = compactHtmlShell(shell.content)
+    .replace('<!-- __INJECT_CSP__ -->', () => cspMetaTag)
     .replace('/* __INJECT_CSS__ */', () => bundledCss)
     .replace('/* __INJECT_JS__ */', () => bundledJs);
 
@@ -137,18 +149,27 @@ function build() {
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(DIST_HTML, output, 'utf8');
 
+  const buildHash = crypto.createHash('sha256').update(output).digest('hex').slice(0, 8);
+  const swCacheSuffix = `${appVersion}-${buildHash}`;
+
   const pwaDir = path.join(ROOT, 'src', 'pwa');
   const pwaAssets = ['manifest.webmanifest', 'sw.js', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
   for (const asset of pwaAssets) {
     const srcAsset = path.join(pwaDir, asset);
-    if (fs.existsSync(srcAsset)) {
+    if (!fs.existsSync(srcAsset)) continue;
+    if (asset === 'sw.js') {
+      const swContent = fs.readFileSync(srcAsset, 'utf8')
+        .replace(/\r\n/g, '\n')
+        .replace('__BUILD_HASH__', swCacheSuffix);
+      fs.writeFileSync(path.join(DIST_DIR, asset), swContent, 'utf8');
+    } else {
       fs.copyFileSync(srcAsset, path.join(DIST_DIR, asset));
     }
   }
 
   const totalBytes = Buffer.byteLength(output, 'utf8');
   const totalLines = output.split('\n').length;
-  console.log(`Built dist/index.html (${totalLines} lines, ${totalBytes} bytes) + ${pwaAssets.length} PWA assets from ${JS_MODULES.length + 2} src files.`);
+  console.log(`Built dist/index.html (${totalLines} lines, ${totalBytes} bytes, sw=${swCacheSuffix}) + ${pwaAssets.length} PWA assets from ${JS_MODULES.length + 2} src files.`);
 }
 
 build();

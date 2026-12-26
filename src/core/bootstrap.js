@@ -103,6 +103,7 @@ function registerPwaServiceWorker() {
         window.location.reload();
       });
       navigator.serviceWorker.register('./sw.js').then((reg) => {
+        pendingSwRegistration = reg;
         if (reg.waiting && navigator.serviceWorker.controller) {
           showSwUpdateBanner(reg);
         }
@@ -216,7 +217,17 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (!savedAxes && bestSnapshot.machineAxisOverrides) {
         appState.machineAxisOverrides = sanitizeMachineAxisOverrides(bestSnapshot.machineAxisOverrides);
       }
-      appState.sets = bestSnapshot.sets;
+      appState.sets = bestSnapshot.sets.map((s, idx) => ({
+        ...s,
+        serie: Number(s && s.serie) || (idx + 1),
+        biset: Math.max(1, Number(s && s.biset) || Math.ceil((idx + 1) / 2)),
+        machine: String((s && s.machine) || '').slice(0, 80),
+        weight: Math.max(0, Number(s && s.weight) || 0),
+        reps: Math.max(0, Number(s && s.reps) || 0),
+        lastW: Math.max(0, Number(s && s.lastW) || 0),
+        lastR: Math.max(0, Number(s && s.lastR) || 0),
+        completed: Boolean(s && s.completed)
+      }));
       normalizeSetsOrder();
       applyFormValues(bestSnapshot.forms);
 
@@ -266,8 +277,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (navigator.onLine) {
-      flushPendingSyncQueue(true);
-      syncFromGoogleSheets(false);
+      await flushPendingSyncQueue(true);
+      await syncFromGoogleSheets(false);
     }
   } catch (initErr) {
     isRestoringState = false;
@@ -279,6 +290,12 @@ document.addEventListener('visibilitychange', () => {
     syncState(true);
   } else {
     requestWakeLock();
+    if (pendingSwRegistration && typeof pendingSwRegistration.update === 'function') {
+      try { pendingSwRegistration.update(); } catch (e) {}
+    }
+    if (navigator.onLine) {
+      flushPendingSyncQueue(true);
+    }
   }
 });
 
@@ -303,6 +320,17 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (!wakeLockSentinel) requestWakeLock();
+  const dlBtn = e.target && e.target.closest ? e.target.closest('button[data-dl-action]') : null;
+  if (dlBtn) {
+    const action = dlBtn.getAttribute('data-dl-action');
+    const idx = parseInt(dlBtn.getAttribute('data-dl-idx'), 10);
+    if (action === 'retry' && typeof retryDeadLetterItem === 'function') {
+      retryDeadLetterItem(idx);
+    } else if (action === 'discard' && typeof discardDeadLetterItem === 'function') {
+      discardDeadLetterItem(idx);
+    }
+    return;
+  }
   if (!e.target || !e.target.closest || !e.target.closest('.chart-hit-target')) {
     ['hip', 'cardio', 'bio'].forEach(cid => {
       if (typeof hideChartTooltip === 'function') hideChartTooltip(cid, true);
@@ -315,9 +343,9 @@ window.addEventListener('resize', () => {
   if (dashboardResizeTimer) clearTimeout(dashboardResizeTimer);
   dashboardResizeTimer = setTimeout(() => renderDashboard(), 180);
 });
-window.addEventListener('online', () => {
-  flushPendingSyncQueue(true);
-  syncFromGoogleSheets(false);
+window.addEventListener('online', async () => {
+  await flushPendingSyncQueue(true);
+  await syncFromGoogleSheets(false);
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'pulselift40-shell-v9';
+const CACHE_NAME = 'pulselift40-shell-__BUILD_HASH__';
+const NETWORK_TIMEOUT_MS = 3000;
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -8,6 +9,15 @@ const SHELL_ASSETS = [
   './icon-192.png',
   './icon-512.png'
 ];
+
+function fetchWithTimeout(request, timeoutMs) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(request);
+  }
+  const controller = new AbortController();
+  const timerId = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request, { signal: controller.signal }).finally(() => clearTimeout(timerId));
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -41,13 +51,15 @@ self.addEventListener('fetch', (event) => {
 
   const isSameOrigin = url.origin === self.location.origin;
 
-  // Network-first apenas para navegacoes HTML da mesma origem (nunca servir index.html para <script> cross-origin)
+  // Network-first com timeout de 3s para navegacoes HTML da mesma origem (so cacheia se res.ok)
   if (req.mode === 'navigate' || (isSameOrigin && (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')))) {
     event.respondWith(
-      fetch(req)
+      fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+          }
           return res;
         })
         .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
@@ -55,12 +67,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate para ativos locais do app offline-first
+  // Stale-while-revalidate para ativos locais do app offline-first (so cacheia se res.ok)
   event.respondWith(
     caches.match(req).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
-          if (res && (res.status === 200 || res.type === 'opaque')) {
+          if (res && res.ok) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
           }

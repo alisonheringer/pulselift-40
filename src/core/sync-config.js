@@ -1,49 +1,6 @@
 const PREFS_UPDATED_AT_STORAGE_KEY = 'pulselift40_prefs_updated_at_v1';
 let cloudPrefsSyncTimer = null;
 
-function parseGvizDateCell(cell) {
-  if (!cell) return null;
-  const rawVal = cell.v !== undefined && cell.v !== null ? String(cell.v).trim() : '';
-  const formatted = cell.f !== undefined && cell.f !== null ? String(cell.f).trim() : '';
-  const iso = normalizeToISODate(rawVal) || normalizeToISODate(formatted);
-  if (!iso) return null;
-  const [yyyy, mm, dd] = iso.split('-');
-  return {
-    iso,
-    full: `${dd}/${mm}/${yyyy}`,
-    short: `${dd}/${mm}`,
-    sortKey: Number(`${yyyy}${mm}${dd}`)
-  };
-}
-
-async function fetchGvizTableSafe(sheetName, rangeStr) {
-  if (!SPREADSHEET_ID) throw new Error('SPREADSHEET_ID not configured');
-  const urlsToTry = [
-    `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(sheetName)}&range=${encodeURIComponent(rangeStr)}&_=${Date.now()}`
-  ];
-  if (sheetName === 'Página1') {
-    urlsToTry.push(`https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:json&gid=0&range=${encodeURIComponent(rangeStr)}&_=${Date.now()}`);
-  }
-
-  for (const url of urlsToTry) {
-    for (const credMode of ['same-origin', 'omit']) {
-      try {
-        const res = await fetch(url, { method: 'GET', credentials: credMode });
-        if (!res.ok) continue;
-        const text = await res.text();
-        const startIdx = text.indexOf('{');
-        const endIdx = text.lastIndexOf('}');
-        if (startIdx === -1 || endIdx === -1) continue;
-        const json = JSON.parse(text.substring(startIdx, endIdx + 1));
-        if (json && json.table && Array.isArray(json.table.rows) && json.table.rows.length > 0) {
-          return json.table.rows;
-        }
-      } catch (e) {}
-    }
-  }
-  throw new Error('Empty gviz rows');
-}
-
 function getLocalPrefsUpdatedAt() {
   const raw = safeGetStorage(PREFS_UPDATED_AT_STORAGE_KEY);
   const n = Number(raw);
@@ -317,16 +274,45 @@ function saveSheetsWebhookUrl() {
   }
 }
 
+function renderDeadLetterQueueBox() {
+  const box = document.getElementById('deadLetterQueueBox');
+  const listEl = document.getElementById('deadLetterQueueList');
+  if (!box || !listEl) return;
+  const deadLetters = typeof getDeadLetterQueue === 'function' ? getDeadLetterQueue() : [];
+  if (deadLetters.length === 0) {
+    box.classList.add('hidden');
+    listEl.innerHTML = '';
+    return;
+  }
+  box.classList.remove('hidden');
+  listEl.innerHTML = deadLetters.map((item, idx) => {
+    const label = escapeHtml(String(item.target || item.sheet || 'registro'));
+    const reason = escapeHtml(String(item.errorMessage || item.errorCode || 'Erro de validação'));
+    return `<div class="flex items-center justify-between gap-2 bg-black/50 rounded-lg px-2 py-1.5 border border-white/10">
+      <div class="min-w-0">
+        <div class="text-[10px] font-mono font-bold text-white truncate">${label}</div>
+        <div class="text-[10px] text-zinc-400 truncate">${reason}</div>
+      </div>
+      <div class="flex items-center gap-1 shrink-0">
+        <button type="button" data-dl-action="retry" data-dl-idx="${idx}" class="px-2 py-1 rounded bg-iosAmber/20 text-iosAmber text-[10px] font-bold">Reenviar</button>
+        <button type="button" data-dl-action="discard" data-dl-idx="${idx}" class="px-2 py-1 rounded bg-white/10 text-zinc-300 text-[10px] font-bold">Descartar</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
 function updateSheetsConnectorIndicator() {
   const dot = document.getElementById('sheetsStatusDot');
   const badge = document.getElementById('pendingSyncBadge');
   const box = document.getElementById('pendingQueueBox');
   const boxTxt = document.getElementById('pendingQueueText');
   const queue = getPendingSyncQueue();
+  const deadLetters = typeof getDeadLetterQueue === 'function' ? getDeadLetterQueue() : [];
+  const totalBadge = queue.length + deadLetters.length;
 
   if (badge) {
-    if (queue.length > 0) {
-      badge.textContent = String(queue.length);
+    if (totalBadge > 0) {
+      badge.textContent = String(totalBadge);
       badge.classList.remove('hidden');
     } else {
       badge.classList.add('hidden');
@@ -335,22 +321,17 @@ function updateSheetsConnectorIndicator() {
   if (box && boxTxt) {
     if (queue.length > 0) {
       box.classList.remove('hidden');
-      boxTxt.textContent = `${queue.length} envio(s) guardado(s) aguardando internet.`;
+      boxTxt.textContent = `${queue.length} envio(s) guardado(s) aguardando conexão válida.`;
     } else {
       box.classList.add('hidden');
     }
   }
+  renderDeadLetterQueueBox();
 
   if (!dot) return;
-  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://') && !lastSyncErrorCode) {
+  if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://') && !lastSyncErrorCode && deadLetters.length === 0) {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse';
   } else {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-iosAmber';
   }
-}
-
-function copyAppsScriptCode() {
-  const scriptCode = __INJECT_APPS_SCRIPT_JSON__;
-  copyTextToClipboard(scriptCode);
-  showToast('Script Completo (SCHEMA_PL40 v2 + LockService + Idempotência) copiado!');
 }

@@ -58,15 +58,29 @@ function computeZone2Metrics(distKm, speedKmh) {
   };
 }
 
-function buildRequestId(target, sheet, startCol, rows) {
-  const raw = `${target}|${sheet}|${startCol}|${JSON.stringify(rows)}`;
-  let hash = 2166136261;
-  for (let i = 0; i < raw.length; i++) {
-    hash ^= raw.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const bucket = Math.floor(Date.now() / 60000);
-  return `pl40_${target}_${bucket}_${(hash >>> 0).toString(36)}`;
+function generateUUIDv4() {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+      return crypto.randomUUID();
+    }
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(16);
+      crypto.getRandomValues(bytes);
+      bytes[6] = (bytes[6] & 0x0f) | 0x40;
+      bytes[8] = (bytes[8] & 0x3f) | 0x80;
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+    }
+  } catch (e) {}
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : ((r & 0x3) | 0x8);
+    return v.toString(16);
+  });
+}
+
+function buildRequestId() {
+  return generateUUIDv4();
 }
 
 function computeProgressionStep(w, r) {
@@ -107,11 +121,11 @@ function normalizeToISODate(raw, defaultYear = String(new Date().getFullYear()))
   const str = String(raw).trim();
   if (!str) return '';
 
-  const gvizMatch = str.match(/^Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})/);
-  if (gvizMatch) {
-    const yyyy = gvizMatch[1];
-    const mm = String(parseInt(gvizMatch[2], 10) + 1).padStart(2, '0');
-    const dd = String(parseInt(gvizMatch[3], 10)).padStart(2, '0');
+  const dateCtorMatch = str.match(/^Date\((\d{4}),\s*(\d{1,2}),\s*(\d{1,2})/);
+  if (dateCtorMatch) {
+    const yyyy = dateCtorMatch[1];
+    const mm = String(parseInt(dateCtorMatch[2], 10) + 1).padStart(2, '0');
+    const dd = String(parseInt(dateCtorMatch[3], 10)).padStart(2, '0');
     return `${yyyy}-${mm}-${dd}`;
   }
 
@@ -154,21 +168,36 @@ function normalizeToISODate(raw, defaultYear = String(new Date().getFullYear()))
 function mergeByKey(baseList, incomingList, keyName) {
   const map = {};
   const isDateKey = (keyName === 'date' || keyName === 'dateISO');
+  const makeEntryKey = (item) => {
+    const primary = isDateKey ? normalizeToISODate(item[keyName]) : String(item[keyName]);
+    if (!primary) return null;
+    if (item.id !== undefined && item.id !== null && String(item.id).trim() !== '') {
+      return { mapKey: String(item.id).trim(), primary };
+    }
+    if (keyName === 'dateISO' && item.createdAt !== undefined && item.createdAt !== null && String(item.createdAt).trim() !== '') {
+      return { mapKey: `${primary}|${String(item.createdAt).trim()}`, primary };
+    }
+    return { mapKey: primary, primary };
+  };
   (baseList || []).forEach(item => {
     if (!item || !item[keyName]) return;
-    const k = isDateKey ? normalizeToISODate(item[keyName]) : String(item[keyName]);
-    if (k) {
-      map[k] = { ...item, [keyName]: k };
+    const resolved = makeEntryKey(item);
+    if (resolved) {
+      map[resolved.mapKey] = { ...item, [keyName]: resolved.primary };
     }
   });
   (incomingList || []).forEach(item => {
     if (!item || !item[keyName]) return;
-    const k = isDateKey ? normalizeToISODate(item[keyName]) : String(item[keyName]);
-    if (k) {
-      map[k] = { ...item, [keyName]: k };
+    const resolved = makeEntryKey(item);
+    if (resolved) {
+      map[resolved.mapKey] = { ...item, [keyName]: resolved.primary };
     }
   });
-  return Object.values(map).sort((a, b) => String(a[keyName]).localeCompare(String(b[keyName])));
+  return Object.values(map).sort((a, b) => {
+    const cmp = String(a[keyName]).localeCompare(String(b[keyName]));
+    if (cmp !== 0) return cmp;
+    return String(a.createdAt || '').localeCompare(String(b.createdAt || ''));
+  });
 }
 
 function safeCreateIcons() {

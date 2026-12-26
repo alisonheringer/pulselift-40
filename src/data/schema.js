@@ -169,7 +169,10 @@ const PENDING_QUEUE_KEY = 'pulselift40_pending_queue_v1';
 const DEAD_LETTER_QUEUE_KEY = 'pulselift40_dead_letter_v1';
 const APPS_SCRIPT_REPO_URL = 'https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs';
 const IDB_NAME = 'PulseLift40DB';
+const IDB_VERSION = 2;
 const IDB_STORE = 'snapshots';
+const IDB_HR_SESSIONS_STORE = 'hr_sessions';
+const HR_SESSIONS_RETENTION_DAYS = 90;
 
 const FORM_FIELD_IDS = [
   'workoutDate',

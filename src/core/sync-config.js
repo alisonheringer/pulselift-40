@@ -260,23 +260,32 @@ function saveSheetsWebhookUrl() {
     safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
   }
 
-  // Persist local anthropometric & cardiac profile if present in modal
+  // Persist local anthropometric, cardiac & weekly ring targets if present in modal
   const hEl = document.getElementById('profileHeightInput');
   const bEl = document.getElementById('profileBirthYearInput');
   const rEl = document.getElementById('profileRestingHrInput');
   const mEl = document.getElementById('profileMaxHrInput');
-  if (hEl || bEl || rEl || mEl) {
+  const sexEl = document.getElementById('profileSexInput');
+  const fTargetEl = document.getElementById('profileForcaTargetInput');
+  const hTargetEl = document.getElementById('profileHiitTargetInput');
+  const zTargetEl = document.getElementById('profileZ2TargetInput');
+  if (hEl || bEl || rEl || mEl || sexEl || fTargetEl || hTargetEl || zTargetEl) {
     const prevProfile = getUserProfile();
     appState.userProfile = sanitizeUserProfile({
       heightCm: hEl ? hEl.value : prevProfile.heightCm,
       birthYear: bEl ? bEl.value : prevProfile.birthYear,
       restingHr: rEl ? rEl.value : prevProfile.restingHr,
-      maxHr: mEl ? mEl.value : prevProfile.maxHr
+      maxHr: mEl ? mEl.value : prevProfile.maxHr,
+      sex: sexEl ? sexEl.value : prevProfile.sex,
+      weeklyForcaTarget: fTargetEl ? fTargetEl.value : prevProfile.weeklyForcaTarget,
+      weeklyHiitTarget: hTargetEl ? hTargetEl.value : prevProfile.weeklyHiitTarget,
+      weeklyZ2MinTarget: zTargetEl ? zTargetEl.value : prevProfile.weeklyZ2MinTarget
     });
     safeSetStorage(USER_PROFILE_STORAGE_KEY, JSON.stringify(appState.userProfile));
     if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
     if (typeof updateZ2Analysis === 'function') updateZ2Analysis();
     if (typeof updateBioAnalysis === 'function') updateBioAnalysis();
+    if (typeof renderDashboard === 'function' && appState.activeTab === 'dashboard') renderDashboard();
     syncState(true);
     syncPreferencesToCloud(true);
   }

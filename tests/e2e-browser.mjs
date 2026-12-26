@@ -877,6 +877,115 @@ async function run() {
     assert.equal(wave8Audit.overflowDashV3, true, '8.x Dashboard must have zero horizontal overflow on 390px');
     console.log('[PASS] E2E Onda 8 (8.4 dual-read v2/v3, 8.5 RIR chips + sRPE modal >=44px, 8.6 volume, 8.7 Foster sRPE)');
 
+    // 3F. Onda 9 E2E: Mocked Web Bluetooth 0x180D/0x2A37 live HR session, HRR60 ("Medindo..." no countdown/audio), auto-fill, Weekly Rings, FRIEND 2022 & Morning Readiness
+    const wave9Audit = await cdp.evalJS(`(async () => {
+      // Mock navigator.bluetooth with Heart Rate Service (0x180D / 0x2A37)
+      let notifyHandler = null;
+      const mockChar = {
+        addEventListener: (evt, fn) => { if (evt === 'characteristicvaluechanged') notifyHandler = fn; },
+        removeEventListener: () => {},
+        startNotifications: async () => {},
+        stopNotifications: async () => {}
+      };
+      const mockDevice = {
+        name: 'Polar H10 E2E',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        gatt: {
+          connected: true,
+          connect: async () => ({
+            getPrimaryService: async () => ({
+              getCharacteristic: async () => mockChar
+            })
+          }),
+          disconnect: () => {}
+        }
+      };
+      Object.defineProperty(navigator, 'bluetooth', {
+        configurable: true,
+        value: { requestDevice: async () => mockDevice }
+      });
+
+      switchTab('cardio', false);
+      switchCardioMode('4x4', false);
+      renderLiveHrPanel();
+
+      const btnConnect = document.getElementById('btnBleConnect');
+      const connectRect = btnConnect ? btnConnect.getBoundingClientRect() : { width: 0, height: 0 };
+      if (btnConnect) btnConnect.click();
+      await new Promise(r => setTimeout(r, 40));
+
+      const emitHr = (bpm, rrRaw) => {
+        if (!notifyHandler) return;
+        const buf = new ArrayBuffer(rrRaw ? 4 : 2);
+        const dv = new DataView(buf);
+        dv.setUint8(0, rrRaw ? 0x10 : 0x00);
+        dv.setUint8(1, bpm);
+        if (rrRaw) dv.setUint16(2, rrRaw, true);
+        notifyHandler({ target: { value: dv } });
+      };
+
+      // Emit effort samples & mark interval
+      emitHr(165, 380);
+      document.getElementById('btnBleNextInterval')?.click();
+      emitHr(174, 360);
+      const bpmShown = document.getElementById('liveHrBpmValue')?.textContent || '';
+      const pctShown = document.getElementById('liveHrPctMax')?.textContent || '';
+
+      // Trigger Fim do esforco -> passive HRR60 capture ("Medindo..." with ZERO countdown digits)
+      document.getElementById('btnBleEffortEnd')?.click();
+      const measuringText = document.getElementById('liveHrr60Status')?.textContent || '';
+
+      // Inject t0+60s sample directly into liveHrState and finalize capture
+      liveHrState.samples.push({ ts: liveHrState.effortEndTs + 60000, bpm: 141 });
+      const hrrDone = finalizeAutoHrr60Capture();
+
+      // Fill speed and auto-fill BLE aggregates into editable 4x4 form
+      const speedEl = document.getElementById('hiitSpeedTiro');
+      if (speedEl) speedEl.value = '12.0';
+      await finishLiveBleSessionAndAutoFill();
+
+      const autoFcFinal = document.getElementById('hiitFcFinal')?.value || '';
+      const autoHrr60 = document.getElementById('hiitHrr60')?.value || '';
+      const vo2BadgeText = document.getElementById('hiitVo2Badge')?.textContent || '';
+      const payload4x4 = buildPayloadForTarget('4x4', { schemaVersion: '3.0.0' });
+      const overflowCardioBle = document.documentElement.scrollWidth <= window.innerWidth;
+
+      // Check Weekly Rings on Dashboard & optional Morning Readiness modal
+      switchTab('dashboard', false);
+      renderDashboard();
+      const ringsText = document.getElementById('dashWeeklyRingsSection')?.textContent || '';
+      const ringsSvgExists = Boolean(document.querySelector('#dashWeeklyRingsSection svg[role="img"]'));
+      openMorningReadinessModal();
+      const morningOpen = Boolean(document.getElementById('morningReadinessModal')?.open);
+      closeMorningReadinessModal();
+      const overflowDash9 = document.documentElement.scrollWidth <= window.innerWidth;
+
+      return {
+        connectBtn44: connectRect.width >= 43.9 && connectRect.height >= 43.9,
+        bpmLiveOk: bpmShown.trim() === '174' && pctShown.includes('% FCmáx'),
+        measuringNeutralNoCountdown: measuringText.includes('Medindo') && !/\b[0-5]?\d\s*s\b/.test(measuringText),
+        hrrDropOk: Boolean(hrrDone && hrrDone.available && hrrDone.dropBpm === 33),
+        autoFillEditableOk: autoFcFinal === '174' && autoHrr60 === '141',
+        payloadSourceBle: payload4x4.rows?.hiit4x4?.[0]?.[13] === 'ble' && payload4x4.rows?.hiit4x4?.[0]?.[9] === 'ble',
+        friendPercentileShown: vo2BadgeText.includes('FRIEND'),
+        weeklyRingsOk: ringsText.includes('Anéis Semanais') && ringsSvgExists,
+        morningModalOk: morningOpen,
+        zeroOverflow: overflowCardioBle && overflowDash9
+      };
+    })()`);
+    assert.equal(wave9Audit.connectBtn44, true, '9.3 Connect BLE HR button must be >= 44x44px');
+    assert.equal(wave9Audit.bpmLiveOk, true, '9.3 Live BLE panel must display live BPM and %FCmax');
+    assert.equal(wave9Audit.measuringNeutralNoCountdown, true, '9.3 HRR60 capture must show neutral "Medindo..." without countdown');
+    assert.equal(wave9Audit.hrrDropOk, true, '9.2/9.3 Auto HRR60 must compute dropBpm = 33 bpm (174 - 141)');
+    assert.equal(wave9Audit.autoFillEditableOk, true, '9.5 Auto-fill must populate editable 4x4 inputs');
+    assert.equal(wave9Audit.payloadSourceBle, true, '9.5 Schema v3 payload must record Fonte FC = ble and HRR60 fonte = ble');
+    assert.equal(wave9Audit.friendPercentileShown, true, '9.7 Cardio 4x4 must display FRIEND 2022 percentile badge');
+    assert.equal(wave9Audit.weeklyRingsOk, true, '9.6 Dashboard must render Weekly Activity Rings SVG');
+    assert.equal(wave9Audit.morningModalOk, true, '9.8 Optional Morning Readiness modal must open cleanly');
+    assert.equal(wave9Audit.zeroOverflow, true, '9.x Live BLE and Dashboard must have zero horizontal overflow on 390px');
+    console.log('[PASS] E2E Onda 9 (9.1-9.8 mocked BLE HR, HRR60 Medindo... sem countdown, auto-fill ble, Weekly Rings, FRIEND 2022, Prontidao)');
+
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,

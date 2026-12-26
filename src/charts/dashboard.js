@@ -196,6 +196,49 @@ function renderDashboardBentoCockpit(hipCurr) {
     const radarData = computeBiomechanicalRadarData(radarSessions);
     radarEl.innerHTML = buildBiomechanicalRadarSVG(radarData);
   }
+  renderDashboardWeeklyRings();
+}
+
+function renderDashboardWeeklyRings() {
+  const container = document.getElementById('dashWeeklyRingsSection');
+  if (!container || typeof computeWeeklyRingsSummary !== 'function') return;
+  const summary = computeWeeklyRingsSummary(dashboardData, getUserProfile(), getReferenceAnchorDate());
+  const radii = [36, 27, 18];
+  const ringsSvgParts = summary.rings.map((r, idx) => {
+    const rad = radii[idx];
+    const circ = 2 * Math.PI * rad;
+    const offset = circ * (1 - Math.min(1, r.ratio));
+    return `
+      <circle cx="44" cy="44" r="${rad}" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="6" />
+      <circle cx="44" cy="44" r="${rad}" fill="none" stroke="${escapeHtml(r.color)}" stroke-width="6" stroke-linecap="round"
+        stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 44 44)" />
+    `;
+  }).join('');
+
+  const ariaSummary = `Anéis semanais dos últimos 7 dias: Força ${summary.forcaCount} de ${summary.forcaTarget}, 4x4 ${summary.hiitCount} de ${summary.hiitTarget}, Zona 2 ${summary.z2Minutes} de ${summary.z2MinTarget} minutos`;
+
+  container.innerHTML = `
+    <div class="bg-iosCard rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+      <div class="flex items-center gap-3 min-w-0">
+        <svg viewBox="0 0 88 88" class="w-20 h-20 shrink-0" role="img" aria-label="${escapeHtml(ariaSummary)}">
+          ${ringsSvgParts}
+          <text x="44" y="47" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="ui-monospace, monospace">${summary.closedCount}/3</text>
+        </svg>
+        <div class="min-w-0 space-y-1">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-ringExercise">Anéis Semanais (7d)</div>
+          <div class="grid grid-cols-3 gap-2">
+            ${summary.rings.map(r => `
+              <div class="bg-black/50 rounded-xl px-2 py-1.5 border border-white/10">
+                <div class="text-[11px] font-bold truncate" style="color:${escapeHtml(r.color)}">${escapeHtml(r.label)}</div>
+                <div class="text-xs font-mono font-extrabold text-white tabular-nums">${r.value}/${r.target}${escapeHtml(r.unit)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      </div>
+      <button type="button" onclick="openSheetsConfigModal()" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0 transition-ui active:scale-[0.97]">Metas</button>
+    </div>
+  `;
 }
 
 function renderDashboardVolumeAndSrpe() {
@@ -721,10 +764,14 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   });
 
   const lastHiit = hiitCurr.length > 0 ? hiitCurr[hiitCurr.length - 1] : (dashboardData.hiitSessions[dashboardData.hiitSessions.length - 1] || null);
-  const lastVo2 = lastHiit ? computeOperationalVO2(lastHiit.speedTiro, lastHiit.fcFinal || 168, getUserProfile()) : null;
+  const profileObj = getUserProfile();
+  const lastVo2 = lastHiit ? computeOperationalVO2(lastHiit.speedTiro, lastHiit.fcFinal || 168, profileObj) : null;
+  const lastFriend = (lastVo2 && lastVo2.vo2MaxEst > 0 && typeof lookupFriend2022Vo2Percentile === 'function')
+    ? lookupFriend2022Vo2Percentile(lastVo2.vo2MaxEst, computeAgeFromBirthYear(profileObj.birthYear), profileObj.sex)
+    : null;
   setTxt('dashCardioMainVal', lastHiit ? `${lastHiit.speedTiro.toFixed(1).replace('.', ',')} km/h` : 'Sem registros');
   setTxt('dashCardioSubVal', lastHiit
-    ? `Queda HRR60: ${lastHiit.dropBpm} bpm${lastVo2 && lastVo2.vo2MaxEst ? ` • VO2 ~${lastVo2.vo2MaxEst.toFixed(1).replace('.', ',')}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
+    ? `Queda HRR60: ${lastHiit.dropBpm} bpm${lastVo2 && lastVo2.vo2MaxEst ? ` • VO2 ~${lastVo2.vo2MaxEst.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
     : 'Aguardando sessões');
 
   if (hiitPrev.length > 0 && hiitCurr.length > 0) {

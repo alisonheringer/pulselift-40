@@ -1,6 +1,13 @@
 # Changelog — PulseLift 40
 
-## [3.0.0] — 2026-12-26 (Ondas 6, 7 e 8 — Ciência, Ergonomia e Schema v3)
+## [3.0.0] — 2026-12-26 (Ondas 6, 7, 8 e 9 — Ciência, Ergonomia, Schema v3 e Telemetria BLE)
+
+### Telemetria Android / Web Bluetooth e Anéis Semanais (Onda 9)
+- **Web Bluetooth Heart Rate (`src/core/ble-hr.js`):** *feature-detect* de `navigator.bluetooth`, conexão via gesto do usuário ao serviço `0x180D` / característica `0x2A37` (uint8/uint16, Energy Expended e RR-intervals em `1/1024 s`), e reconexão com backoff exponencial em `gattserverdisconnected` (exclusivamente `setTimeout`, sem `setInterval`).
+- **Analítica pura de FC/RR (`src/core/hr-analytics.js`):** tempo em zonas, FC 1ª/2ª metade + drift real, picos por tiro, `HRR60` automático (pico dos últimos 10 s − FC em `t0+60s`), `RMSSD` / `ln(RMSSD)` com filtro de artefato ±20% da mediana.
+- **Painel BLE ao Vivo (`src/ui/live-hr.js`):** BPM grande tabular + `%FCmáx` + zona, `"Próximo tiro"` (timestamp puro), `"Fim do esforço"` com captura passiva de `HRR60` exibindo apenas `"Medindo…"` (sem contagem regressiva e sem áudio), *Screen Wake Lock* ativo e preenchimento automático editável com `Fonte FC = ble`.
+- **IndexedDB v2 (`src/core/persistence.js`):** nova store `hr_sessions` (índice `by_startedAt`) para amostras brutas locais com expurgo automático após 90 dias (somente agregados vão ao Google Sheets).
+- **Anéis Semanais, VO2max FRIEND 2022 e Prontidão Matinal:** anéis de 7 dias com metas ajustáveis no perfil (`2×` força, `1×` 4x4, `150 min` Z2), percentis oficiais de VO2peak da tabela **FRIEND 2022** (*Kaminsky et al., Mayo Clin Proc 2022*) por sexo e idade, e modal opcional de prontidão matinal (`ln(RMSSD)` vs baseline 7d ± 0,5·DP + sono/dor/energia) gravando na aba `Prontidao`.
 
 ### Schema v3 e Backend (Onda 8)
 - **Fonte única `SCHEMA_PL40`:** `scripts/sync-schema.mjs` gera e sincroniza automaticamente o bloco `SCHEMA_PL40` em `apps-script/Code.gs` a partir de `src/data/schema.js` durante `npm run build`.

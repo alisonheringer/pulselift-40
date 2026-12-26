@@ -330,6 +330,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     isRestoringState = false;
     updateHiitAnalysis();
     updateZ2Analysis();
+    if (typeof renderLiveHrPanel === 'function') renderLiveHrPanel();
     updateBioAnalysis();
     updateMotorReadinessUI();
     updateSheetsConnectorIndicator();

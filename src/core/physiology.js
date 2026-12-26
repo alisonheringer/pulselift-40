@@ -1,10 +1,20 @@
 // @ts-check
 // PulseLift 40 - Synapse Physiology Engine (Motor Evolutivo 2.1 - Ciencia Correta)
 
-/** @typedef {{ heightCm: number, birthYear: number, restingHr: number, maxHr: number, restingHrConfigured?: boolean }} UserProfile */
+/** @typedef {{ heightCm: number, birthYear: number, restingHr: number, maxHr: number, restingHrConfigured?: boolean, sex?: 'M' | 'F', weeklyForcaTarget?: number, weeklyHiitTarget?: number, weeklyZ2MinTarget?: number }} UserProfile */
 /** @typedef {{ heightCm: number, birthYear: number, age: number, restingHr: number, restingHrConfigured: boolean, maxHr: number, hrr: number, z2Min: number, z2Max: number, z2Target: number, hiitMin: number, hiitMax: number, hiitCeiling90: number }} KarvonenZones */
 
-const DEFAULT_USER_PROFILE = { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185, restingHrConfigured: false };
+const DEFAULT_USER_PROFILE = {
+  heightCm: 177,
+  birthYear: 1986,
+  restingHr: 58,
+  maxHr: 185,
+  restingHrConfigured: false,
+  sex: 'M',
+  weeklyForcaTarget: 2,
+  weeklyHiitTarget: 1,
+  weeklyZ2MinTarget: 150
+};
 const HRR60_ACTIVE_ALERT_BPM = 12; // Cole et al., NEJM 1999 (active recovery <= 12 bpm)
 const HRR60_PASSIVE_ALERT_BPM = 18;
 const READINESS_HALF_LIFE_DAYS = 14;
@@ -89,7 +99,16 @@ function sanitizeUserProfile(raw) {
   const parsedMax = parseInt(String(src.maxHr ?? ''), 10);
   const minAllowedMax = restingHr + 40;
   const maxHr = Number.isFinite(parsedMax) ? Math.round(clampNumber(parsedMax, minAllowedMax, 220)) : Math.max(minAllowedMax, DEFAULT_USER_PROFILE.maxHr);
-  return { heightCm, birthYear, restingHr, maxHr, restingHrConfigured };
+
+  const sex = String(src.sex || DEFAULT_USER_PROFILE.sex).trim().toUpperCase() === 'F' ? 'F' : 'M';
+  const parsedForca = parseInt(String(src.weeklyForcaTarget ?? ''), 10);
+  const weeklyForcaTarget = Number.isFinite(parsedForca) ? Math.round(clampNumber(parsedForca, 1, 7)) : DEFAULT_USER_PROFILE.weeklyForcaTarget;
+  const parsedHiit = parseInt(String(src.weeklyHiitTarget ?? ''), 10);
+  const weeklyHiitTarget = Number.isFinite(parsedHiit) ? Math.round(clampNumber(parsedHiit, 0, 7)) : DEFAULT_USER_PROFILE.weeklyHiitTarget;
+  const parsedZ2Min = parseInt(String(src.weeklyZ2MinTarget ?? ''), 10);
+  const weeklyZ2MinTarget = Number.isFinite(parsedZ2Min) ? Math.round(clampNumber(parsedZ2Min, 0, 600)) : DEFAULT_USER_PROFILE.weeklyZ2MinTarget;
+
+  return { heightCm, birthYear, restingHr, maxHr, restingHrConfigured, sex, weeklyForcaTarget, weeklyHiitTarget, weeklyZ2MinTarget };
 }
 
 /** @returns {UserProfile} */

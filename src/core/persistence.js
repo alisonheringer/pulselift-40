@@ -46,6 +46,7 @@ let appState = {
   remoteSchemaVersion: SCHEMA_PL40.version,
   userProfile: { ...DEFAULT_USER_PROFILE },
   machineAxisOverrides: {},
+  liveBleTelemetry: { hiit: null, z2: null },
   bioDirty: false,
   hiitDirty: false,
   updatedAt: Date.now()
@@ -172,52 +173,131 @@ function syncState(immediateDeep = false) {
   }
 }
 
+function upgradePulseLiftIDB_(db) {
+  if (!db.objectStoreNames.contains(IDB_STORE)) {
+    db.createObjectStore(IDB_STORE);
+  }
+  if (!db.objectStoreNames.contains(IDB_HR_SESSIONS_STORE)) {
+    const hrStore = db.createObjectStore(IDB_HR_SESSIONS_STORE, { keyPath: 'id' });
+    if (typeof hrStore.createIndex === 'function') {
+      hrStore.createIndex('by_startedAt', 'startedAt', { unique: false });
+    }
+  }
+}
+
+function openPulseLiftIDB() {
+  return new Promise((resolve, reject) => {
+    try {
+      if (typeof indexedDB === 'undefined' || !indexedDB) return resolve(null);
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = (e) => {
+        upgradePulseLiftIDB_(e.target.result);
+      };
+      req.onsuccess = (e) => resolve(e.target.result);
+      req.onerror = (e) => reject(e);
+    } catch (err) {
+      resolve(null);
+    }
+  });
+}
+
+function isHrSessionExpired(record, nowMs = Date.now(), retentionDays = HR_SESSIONS_RETENTION_DAYS) {
+  const startedAt = Number(record && record.startedAt);
+  if (!Number.isFinite(startedAt) || startedAt <= 0) return true;
+  const maxAgeMs = Math.max(1, Number(retentionDays) || 90) * 86400000;
+  return (nowMs - startedAt) > maxAgeMs;
+}
+
+async function saveHrSessionToIDB(sessionRecord) {
+  if (!sessionRecord || typeof sessionRecord !== 'object') return false;
+  const record = {
+    id: String(sessionRecord.id || generateUUIDv4()),
+    mode: String(sessionRecord.mode || '4x4'),
+    dateISO: String(sessionRecord.dateISO || getLocalISODate()),
+    startedAt: Number(sessionRecord.startedAt) || Date.now(),
+    endedAt: Number(sessionRecord.endedAt) || Date.now(),
+    deviceName: String(sessionRecord.deviceName || 'Cinta FC').slice(0, 80),
+    samples: Array.isArray(sessionRecord.samples) ? sessionRecord.samples : [],
+    rrIntervalsMs: Array.isArray(sessionRecord.rrIntervalsMs) ? sessionRecord.rrIntervalsMs : [],
+    intervalMarks: Array.isArray(sessionRecord.intervalMarks) ? sessionRecord.intervalMarks : [],
+    effortEndTs: Number.isFinite(Number(sessionRecord.effortEndTs)) ? Number(sessionRecord.effortEndTs) : null,
+    summary: sessionRecord.summary || null
+  };
+  try {
+    const db = await openPulseLiftIDB();
+    if (!db) return false;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_HR_SESSIONS_STORE, 'readwrite');
+      tx.objectStore(IDB_HR_SESSIONS_STORE).put(record);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = (e) => reject(e);
+    });
+    await pruneOldHrSessionsIDB(HR_SESSIONS_RETENTION_DAYS);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function loadHrSessionsFromIDB() {
+  try {
+    const db = await openPulseLiftIDB();
+    if (!db) return [];
+    return await new Promise((resolve) => {
+      const tx = db.transaction(IDB_HR_SESSIONS_STORE, 'readonly');
+      const getAllReq = tx.objectStore(IDB_HR_SESSIONS_STORE).getAll();
+      getAllReq.onsuccess = () => resolve(Array.isArray(getAllReq.result) ? getAllReq.result : []);
+      getAllReq.onerror = () => resolve([]);
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+async function pruneOldHrSessionsIDB(retentionDays = HR_SESSIONS_RETENTION_DAYS, nowMs = Date.now()) {
+  try {
+    const db = await openPulseLiftIDB();
+    if (!db) return 0;
+    const all = await loadHrSessionsFromIDB();
+    const expiredIds = all.filter(rec => isHrSessionExpired(rec, nowMs, retentionDays)).map(rec => rec.id);
+    if (expiredIds.length === 0) return 0;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(IDB_HR_SESSIONS_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_HR_SESSIONS_STORE);
+      expiredIds.forEach(id => store.delete(id));
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = (e) => reject(e);
+    });
+    return expiredIds.length;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function saveToIndexedDB(snapshot) {
   try {
-    if (!window.indexedDB) return;
-    const req = indexedDB.open(IDB_NAME, 1);
-    req.onupgradeneeded = (e) => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE);
-      }
-    };
-    req.onsuccess = (e) => {
-      const db = e.target.result;
+    openPulseLiftIDB().then((db) => {
+      if (!db) return;
       const tx = db.transaction(IDB_STORE, 'readwrite');
       tx.objectStore(IDB_STORE).put(snapshot, 'latest');
-    };
-    req.onerror = () => {};
+    }).catch(() => {});
   } catch (e) {}
 }
 
 function loadFromIndexedDB() {
-  return new Promise((resolve) => {
-    try {
-      if (!window.indexedDB) return resolve(null);
-      const req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = (e) => {
-        const db = e.target.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = (e) => {
-        try {
-          const db = e.target.result;
-          const tx = db.transaction(IDB_STORE, 'readonly');
-          const getReq = tx.objectStore(IDB_STORE).get('latest');
-          getReq.onsuccess = () => resolve(getReq.result || null);
-          getReq.onerror = () => resolve(null);
-        } catch (err) {
-          resolve(null);
-        }
-      };
-      req.onerror = () => resolve(null);
-    } catch (e) {
-      resolve(null);
-    }
-  });
+  return openPulseLiftIDB().then((db) => {
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const getReq = tx.objectStore(IDB_STORE).get('latest');
+        getReq.onsuccess = () => resolve(getReq.result || null);
+        getReq.onerror = () => resolve(null);
+      } catch (err) {
+        resolve(null);
+      }
+    });
+  }).catch(() => null);
 }
 
 function collectFormValues() {

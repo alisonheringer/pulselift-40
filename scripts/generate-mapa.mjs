@@ -84,6 +84,25 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/core/hr-analytics.js',
+      desc: (l) => [
+        anchor(l, '`computeHrZoneSummary`', 'function computeHrZoneSummary('),
+        anchor(l, '`computeAutoHrr60`', 'function computeAutoHrr60('),
+        anchor(l, '`computeRmssdFromRR`', 'function computeRmssdFromRR('),
+        anchor(l, '`lookupFriend2022Vo2Percentile`', 'function lookupFriend2022Vo2Percentile('),
+        anchor(l, '`computeWeeklyRingsSummary`', 'function computeWeeklyRingsSummary('),
+        anchor(l, '`computeMorningReadinessStatus`', 'function computeMorningReadinessStatus(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/ble-hr.js',
+      desc: (l) => [
+        anchor(l, '`isWebBluetoothSupported`', 'function isWebBluetoothSupported('),
+        anchor(l, '`parseHeartRateMeasurement`', 'function parseHeartRateMeasurement('),
+        anchor(l, '`createBleHrController`', 'function createBleHrController(')
+      ].join(', ')
+    },
+    {
       file: 'src/core/utils.js',
       desc: (l) => [
         anchor(l, '`escapeHtml`', 'function escapeHtml('),
@@ -147,6 +166,16 @@ export function generateMapaMarkdown() {
         anchor(l, '`stepHiitField`', 'function stepHiitField('),
         anchor(l, '`updateHiitAnalysis`', 'function updateHiitAnalysis('),
         anchor(l, '`updateZ2Analysis`', 'function updateZ2Analysis(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/live-hr.js',
+      desc: (l) => [
+        anchor(l, '`connectBleHeartRate`', 'function connectBleHeartRate('),
+        anchor(l, '`startAutoHrr60Capture`', 'function startAutoHrr60Capture('),
+        anchor(l, '`finishLiveBleSessionAndAutoFill`', 'function finishLiveBleSessionAndAutoFill('),
+        anchor(l, '`renderLiveHrPanel`', 'function renderLiveHrPanel('),
+        anchor(l, '`openMorningReadinessModal`', 'function openMorningReadinessModal(')
       ].join(', ')
     },
     {

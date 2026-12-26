@@ -284,6 +284,8 @@
         </div>
       </div>
 
+      <div id="liveHrPanelMount"></div>
+
       <!-- MODULE 2A: 4x4 -->
       <div id="cardioModule-4x4" class="space-y-3">
         <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-3">
@@ -687,6 +689,9 @@
         <div id="dashBentoRadar" class="md:col-span-4"></div>
       </div>
 
+      <!-- ANÉIS SEMANAIS (ALVOS CONFIGURÁVEIS: FORÇA / 4x4 / ZONA 2) -->
+      <div id="dashWeeklyRingsSection"></div>
+
       <!-- VOLUME SEMANAL POR MÚSCULO (10-20 SÉRIES DURAS) + CARGA sRPE & MONOTONIA (FOSTER) -->
       <div id="dashVolumeSrpeSection" class="grid grid-cols-1 md:grid-cols-2 gap-3">
         <div id="dashWeeklyMuscleVolume"></div>
@@ -934,6 +939,27 @@
             <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" oninput="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
         </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <div>
+            <label for="profileSexInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Sexo (FRIEND)</label>
+            <select id="profileSexInput" onchange="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10">
+              <option value="M">Masc. (M)</option>
+              <option value="F">Fem. (F)</option>
+            </select>
+          </div>
+          <div>
+            <label for="profileForcaTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Força/sem</label>
+            <input type="number" inputmode="numeric" id="profileForcaTargetInput" min="1" max="7" value="2" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileHiitTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta 4x4/sem</label>
+            <input type="number" inputmode="numeric" id="profileHiitTargetInput" min="0" max="7" value="1" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileZ2TargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Z2 (min)</label>
+            <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+        </div>
         <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: 134–147 bpm • 4x4: 157–176 bpm</div>
       </div>
 
@@ -1112,13 +1138,37 @@
         <p id="readinessSheetRec" class="text-xs text-zinc-200 leading-snug">Todos os 4 sistemas em zona verde.</p>
       </div>
 
-      <div class="flex items-center justify-between gap-2 pt-0.5">
-        <button type="button" onclick="closeReadinessBottomSheet(); openSheetsConfigModal();" class="px-3 py-2.5 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-semibold text-ringStand flex items-center gap-1.5 transition-ui active:scale-[0.97]">
-          <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
-          <span>Ajustar Perfil</span>
-        </button>
+      <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="closeReadinessBottomSheet(); openMorningReadinessModal();" class="px-3 py-2.5 rounded-xl bg-iosEmerald/20 hover:bg-iosEmerald/30 text-xs font-bold text-iosEmerald flex items-center gap-1.5 transition-ui active:scale-[0.97]">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span>Leitura Matinal</span>
+          </button>
+          <button type="button" onclick="closeReadinessBottomSheet(); openSheetsConfigModal();" class="px-3 py-2.5 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-semibold text-ringStand flex items-center gap-1.5 transition-ui active:scale-[0.97]">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>Ajustar Perfil</span>
+          </button>
+        </div>
         <button type="button" onclick="closeReadinessBottomSheet()" autofocus class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-ui active:scale-[0.97]">Fechar</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: LEITURA MATINAL OPCIONAL (PRONTIDAO / RMSSD) -->
+  <dialog id="morningReadinessModal" closedby="any" aria-labelledby="morningReadinessTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div class="min-w-0">
+          <h2 id="morningReadinessTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="moon" class="w-4 h-4 text-iosEmerald"></i> Prontidão Matinal (Opcional)
+          </h2>
+          <p class="text-[11px] text-zinc-400">Baseline 7d de ln(RMSSD) ± 0,5·DP + sono/dor/energia.</p>
+        </div>
+        <button type="button" onclick="closeMorningReadinessModal()" aria-label="Fechar leitura matinal" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="morningReadinessBody"></div>
     </div>
   </dialog>
 

@@ -231,7 +231,9 @@ function closeReadinessBottomSheet() {
 }
 
 function populateProfileModalInputs() {
-  const p = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185 };
+  const p = typeof getUserProfile === 'function'
+    ? getUserProfile()
+    : { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185, sex: 'M', weeklyForcaTarget: 2, weeklyHiitTarget: 1, weeklyZ2MinTarget: 150 };
   const setVal = (id, v) => {
     const el = document.getElementById(id);
     if (el) el.value = String(v);
@@ -240,6 +242,10 @@ function populateProfileModalInputs() {
   setVal('profileBirthYearInput', p.birthYear);
   setVal('profileRestingHrInput', p.restingHr);
   setVal('profileMaxHrInput', p.maxHr);
+  setVal('profileSexInput', p.sex || 'M');
+  setVal('profileForcaTargetInput', p.weeklyForcaTarget ?? 2);
+  setVal('profileHiitTargetInput', p.weeklyHiitTarget ?? 1);
+  setVal('profileZ2TargetInput', p.weeklyZ2MinTarget ?? 150);
   previewProfileZonesInModal();
 }
 

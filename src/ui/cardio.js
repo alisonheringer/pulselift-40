@@ -20,6 +20,7 @@ function switchCardioMode(mode, shouldSync = true) {
     btnZ2.setAttribute('aria-selected', 'true');
     btn4x4.setAttribute('aria-selected', 'false');
   }
+  if (typeof renderLiveHrPanel === 'function') renderLiveHrPanel();
   if (shouldSync) syncState();
 }
 
@@ -94,9 +95,16 @@ function updateHiitAnalysis() {
   if (targetHrEl) targetHrEl.textContent = `Alvo: ${zones.hiitMin}–${zones.hiitMax}`;
   if (fcFinalTargetEl) fcFinalTargetEl.textContent = `Meta < ${zones.hiitCeiling90}`;
   if (vo2BadgeEl) {
-    vo2BadgeEl.textContent = vo2.vo2Interval > 0
-      ? `VO2 tiro: ${vo2.vo2Interval.toFixed(1).replace('.', ',')} • VO2máx est.: ${vo2.vo2MaxEst.toFixed(1).replace('.', ',')} ml/kg/min`
-      : 'VO2: aguardando dados';
+    if (vo2.vo2Interval > 0) {
+      const age = profile && typeof computeAgeFromBirthYear === 'function' ? computeAgeFromBirthYear(profile.birthYear) : 40;
+      const friend = typeof lookupFriend2022Vo2Percentile === 'function'
+        ? lookupFriend2022Vo2Percentile(vo2.vo2MaxEst, age, profile && profile.sex)
+        : null;
+      const pctSuffix = friend && friend.available ? ` • P${friend.percentile} FRIEND` : '';
+      vo2BadgeEl.textContent = `VO2máx est.: ${vo2.vo2MaxEst.toFixed(1).replace('.', ',')} ml/kg/min${pctSuffix}`;
+    } else {
+      vo2BadgeEl.textContent = 'VO2: aguardando dados';
+    }
   }
 
   const card = document.getElementById('hiitDecisionCard');
@@ -162,6 +170,7 @@ function setZone2Surface(surface, shouldSync = true) {
   }
 
   updateZ2Analysis();
+  if (typeof renderLiveHrPanel === 'function') renderLiveHrPanel();
   if (shouldSync) syncState();
 }
 

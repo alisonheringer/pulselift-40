@@ -664,7 +664,8 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
     hipertrofia: 'btnFinishHipertrofia',
     '4x4': 'btnFinish4x4',
     z2: 'btnFinishZ2',
-    impedancia: 'btnFinishBio'
+    impedancia: 'btnFinishBio',
+    prontidao: 'btnFinishProntidao'
   };
   const btn = document.getElementById(btnIdMap[target]);
   const originalHTML = btn ? btn.innerHTML : '';
@@ -741,6 +742,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
         const hiitNotes = (document.getElementById('hiitNotes')?.value || '').trim();
         recordLocalSession(dateISO, 'hiit', null, hiitNotes);
+        const bleHiit = (appState.liveBleTelemetry && appState.liveBleTelemetry.hiit) || null;
         dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
           id: payload.primaryRowId || generateUUIDv4(),
           sessionId: payload.sessionId || '',
@@ -749,13 +751,18 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
           speedTiro: Number.isFinite(speedTiro) ? speedTiro : 0,
           speedDesc: Number.isFinite(speedDesc) ? speedDesc : 0,
           fcMedia: Number.isFinite(fcMedia) ? fcMedia : null,
+          fcPico: (bleHiit && Number.isFinite(Number(bleHiit.fcPico))) ? Number(bleHiit.fcPico) : null,
           fcFinal: Number.isFinite(fcFinal) ? fcFinal : 0,
           hrr60: Number.isFinite(hrr60) ? hrr60 : 0,
-          fonte: 'manual',
-          protocolo: 'ativo',
+          fonte: (bleHiit && bleHiit.hrr60Fonte === 'ble') ? 'ble' : 'manual',
+          protocolo: (bleHiit && bleHiit.hrr60Protocolo) || 'ativo',
+          intervalPeaks: (bleHiit && bleHiit.intervalPeaks) || '',
+          timeAbove85s: (bleHiit && Number.isFinite(Number(bleHiit.timeAbove85s))) ? Number(bleHiit.timeAbove85s) : null,
+          hrSource: (bleHiit && bleHiit.hrSource === 'ble') ? 'ble' : 'manual',
           dropBpm: (Number.isFinite(fcFinal) && Number.isFinite(hrr60)) ? Math.max(0, fcFinal - hrr60) : null,
           notes: hiitNotes
         }], 'dateISO');
+        if (appState.liveBleTelemetry) appState.liveBleTelemetry.hiit = null;
         appState.hiitDirty = false;
         applyHiitAutoSuggestion(true);
         saveCloudHistoryCache();
@@ -777,6 +784,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         const notes = (document.getElementById('z2Notes')?.value || '').trim();
         const metrics = computeZone2Metrics(dist, speed);
         recordLocalSession(dateISO, 'z2', metrics.timeMin > 0 ? Math.round(metrics.timeMin) : null, notes);
+        const bleZ2 = (appState.liveBleTelemetry && appState.liveBleTelemetry.z2) || null;
         dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions, [{
           id: payload.primaryRowId || generateUUIDv4(),
           sessionId: payload.sessionId || '',
@@ -791,8 +799,11 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
           fcSecondHalf: Number.isFinite(fcSecondHalf) ? fcSecondHalf : null,
           driftPct: driftInfo.available ? driftInfo.driftPct : null,
           fcMax: isNaN(fcMax) ? null : fcMax,
+          timeInZoneSec: (bleZ2 && Number.isFinite(Number(bleZ2.timeInZoneSec))) ? Number(bleZ2.timeInZoneSec) : null,
+          hrSource: (bleZ2 && bleZ2.hrSource === 'ble') ? 'ble' : 'manual',
           notes
         }], 'dateISO');
+        if (appState.liveBleTelemetry) appState.liveBleTelemetry.z2 = null;
         applyHiitAutoSuggestion(false);
         saveCloudHistoryCache();
         renderDashboard();
@@ -818,6 +829,14 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         }], 'date');
         appState.bioDirty = false;
         applyBioAutoFill(true);
+        saveCloudHistoryCache();
+        renderDashboard();
+      } else if (target === 'prontidao' && payload.readinessRecord) {
+        dashboardData.readinessHistory = mergeByKey(
+          dashboardData.readinessHistory || [],
+          [payload.readinessRecord],
+          'dateISO'
+        );
         saveCloudHistoryCache();
         renderDashboard();
       }
@@ -958,6 +977,12 @@ function buildPayloadForTarget(target, options = {}) {
       const spec = SCHEMA_PL40.tables.hiit4x4;
       const rowId = generateUUIDv4();
       const sessionId = generateUUIDv4();
+      const ble = (options && options.bleMeta) || (appState.liveBleTelemetry && appState.liveBleTelemetry.hiit) || null;
+      const hrSource = (ble && ble.hrSource === 'ble') ? 'ble' : 'manual';
+      const hrrFonte = (ble && ble.hrr60Fonte === 'ble') ? 'ble' : 'manual';
+      const fcPicoVal = (ble && Number.isFinite(Number(ble.fcPico)) && Number(ble.fcPico) > 0) ? Math.round(Number(ble.fcPico)) : '';
+      const peaksStr = (ble && ble.intervalPeaks) ? String(ble.intervalPeaks) : '';
+      const above85Val = (ble && Number.isFinite(Number(ble.timeAbove85s)) && Number(ble.timeAbove85s) >= 0) ? Math.round(Number(ble.timeAbove85s)) : '';
       const hiitRow = [
         rowId,
         dateBR,
@@ -965,14 +990,14 @@ function buildPayloadForTarget(target, options = {}) {
         speedTiro,
         Number.isFinite(speedDesc) && speedDesc > 0 ? speedDesc : '',
         Number.isFinite(fcMedia) && fcMedia > 0 ? fcMedia : '',
-        '',
+        fcPicoVal,
         fcFinal,
         Number.isFinite(hrr60) && hrr60 > 0 ? hrr60 : '',
-        'manual',
-        'ativo',
-        '',
-        '',
-        'manual',
+        hrrFonte,
+        (ble && ble.hrr60Protocolo) || 'ativo',
+        peaksStr,
+        above85Val,
+        hrSource,
         notes
       ];
       const sessRow = [
@@ -1049,6 +1074,9 @@ function buildPayloadForTarget(target, options = {}) {
       const spec = SCHEMA_PL40.tables.zona2;
       const rowId = generateUUIDv4();
       const sessionId = generateUUIDv4();
+      const ble = (options && options.bleMeta) || (appState.liveBleTelemetry && appState.liveBleTelemetry.z2) || null;
+      const hrSource = (ble && ble.hrSource === 'ble') ? 'ble' : 'manual';
+      const inZoneSec = (ble && Number.isFinite(Number(ble.timeInZoneSec)) && Number(ble.timeInZoneSec) >= 0) ? Math.round(Number(ble.timeInZoneSec)) : '';
       const z2Row = [
         rowId,
         dateBR,
@@ -1061,8 +1089,8 @@ function buildPayloadForTarget(target, options = {}) {
         fc2,
         driftObj.available ? driftObj.driftPct : '',
         fcMax,
-        '',
-        'manual',
+        inZoneSec,
+        hrSource,
         notes
       ];
       const sessDur = meta.durationMin !== null ? meta.durationMin : (metrics.timeMin > 0 ? Math.round(metrics.timeMin) : '');
@@ -1177,6 +1205,42 @@ function buildPayloadForTarget(target, options = {}) {
       startCol: v2Spec.startCol,
       count: 1,
       rows: [row],
+      tsv
+    };
+  }
+
+  if (target === 'prontidao') {
+    const draft = (options && options.readinessDraft)
+      || (typeof collectMorningReadinessDraft === 'function' ? collectMorningReadinessDraft() : null);
+    if (!draft) return { error: 'Preencha ao menos um indicador de prontidão matinal.' };
+    const dateISO = draft.dateISO || getLocalISODate();
+    const dateBR = formatDateBR(dateISO);
+    const hasAny = [draft.restingHr, draft.rmssd, draft.sleepHours, draft.sleepQuality, draft.soreness, draft.energy]
+      .some(v => v !== null && v !== undefined && Number.isFinite(Number(v)));
+    if (!hasAny) return { error: 'Informe RMSSD, FC repouso, sono, dor ou energia antes de salvar.' };
+    const spec = SCHEMA_PL40.tables.prontidao;
+    const rowId = generateUUIDv4();
+    const row = [
+      rowId,
+      dateBR,
+      draft.restingHr !== null ? Math.round(draft.restingHr) : '',
+      draft.rmssd !== null ? Number(draft.rmssd.toFixed(1)) : '',
+      draft.sleepHours !== null ? Number(draft.sleepHours.toFixed(1)) : '',
+      draft.sleepQuality !== null ? Math.round(draft.sleepQuality) : '',
+      draft.soreness !== null ? Math.round(draft.soreness) : '',
+      draft.energy !== null ? Math.round(draft.energy) : ''
+    ];
+    const tsv = row.map(v => String(v).replace('.', ',')).join('\t');
+    return {
+      target: 'prontidao',
+      schemaVersion: SCHEMA_PL40.version,
+      requestId: buildRequestId(),
+      primaryRowId: rowId,
+      readinessRecord: { id: rowId, dateISO, ...draft },
+      sheet: spec.sheet,
+      startCol: spec.startCol,
+      count: 1,
+      rows: { prontidao: [row] },
       tsv
     };
   }

@@ -654,14 +654,16 @@ function batchDeleteTableRowsV3_(ss, normalizedOps) {
     if (res.errorCode) {
       return res;
     }
-    deletedTotal += res.deleted;
-    notFoundTotal += res.notFound;
+    var opDeleted = typeof res.deleted === 'number' ? res.deleted : 0;
+    var opNotFound = typeof res.notFound === 'number' ? res.notFound : 0;
+    deletedTotal += opDeleted;
+    notFoundTotal += opNotFound;
     results.push({
       target: op.target,
       sheet: res.sheet,
-      deleted: res.deleted,
-      notFound: res.notFound,
-      deletedIds: res.deletedIds
+      deleted: opDeleted,
+      notFound: opNotFound,
+      deletedIds: res.deletedIds || []
     });
   }
 
@@ -1774,9 +1776,9 @@ function doPost(e) {
             return jsonOutput_({ status: 'error', code: upRes.errorCode, message: upRes.message });
           }
           batchResults[entry.key] = upRes;
-          if (!primaryRow) {
+          if (!primaryRow && typeof upRes.row === 'number') {
             primaryRow = upRes.row;
-            primarySheet = upRes.sheet;
+            if (upRes.sheet) primarySheet = upRes.sheet;
           }
         }
       } else {
@@ -1896,8 +1898,9 @@ function doPost(e) {
     }
 
     var nextRow = findNextWritableRow_(sheet, spec.startCol, spec.minDataRow);
+    var resolvedKey = resolved.key;
     var coercedRows = data.rows.map(function(row) {
-      return coerceRowForTable_(resolved.key, row, SCHEMA_PL40.legacyV2.version);
+      return coerceRowForTable_(resolvedKey, row, SCHEMA_PL40.legacyV2.version);
     });
 
     var targetRange = sheet.getRange(nextRow, spec.startCol, coercedRows.length, expectedCols);
@@ -1973,20 +1976,24 @@ function fixSheetFormulasOnce() {
       R5: 'EF ZONA 2 (M/BPM)',
       T5: 'PRS ATIVOS'
     };
-    Object.keys(dashLabels).forEach(function(a1) {
-      var rng = shDash.getRange(a1);
+    var dashLabelKeys = Object.keys(dashLabels);
+    for (var dl = 0; dl < dashLabelKeys.length; dl++) {
+      var dlA1 = dashLabelKeys[dl];
+      var rng = shDash.getRange(dlA1);
       if (typeof rng.setValue === 'function') {
-        rng.setValue(dashLabels[a1]);
-        updated.push('Dashboard!' + a1);
+        rng.setValue(dashLabels[dlA1]);
+        updated.push('Dashboard!' + dlA1);
       }
-    });
+    }
 
     if (isV3) {
       var v3Formulas = buildDashboardV3Formulas_();
-      Object.keys(v3Formulas.kpis).forEach(function(a1) {
-        shDash.getRange(a1).setFormula(v3Formulas.kpis[a1]);
-        updated.push('Dashboard!' + a1);
-      });
+      var v3KpiKeys = Object.keys(v3Formulas.kpis);
+      for (var vk = 0; vk < v3KpiKeys.length; vk++) {
+        var v3A1 = v3KpiKeys[vk];
+        shDash.getRange(v3A1).setFormula(v3Formulas.kpis[v3A1]);
+        updated.push('Dashboard!' + v3A1);
+      }
 
       var progRange = shDash.getRange('C11:I22');
       if (progRange && typeof progRange.setFormulas === 'function') {
@@ -2015,10 +2022,12 @@ function fixSheetFormulasOnce() {
         R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(Treinos!R10:R))*(Treinos!S10:S>0)*(Treinos!T10:T>0)*(Treinos!V10:V>0), (Treinos!S10:S*1000)/(Treinos!T10:T*Treinos!V10:V), ""))), 2), 0)',
         T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)'
       };
-      Object.keys(dashKpis).forEach(function(a1) {
-        shDash.getRange(a1).setFormula(dashKpis[a1]);
-        updated.push('Dashboard!' + a1);
-      });
+      var v2KpiKeys = Object.keys(dashKpis);
+      for (var dk = 0; dk < v2KpiKeys.length; dk++) {
+        var v2A1 = v2KpiKeys[dk];
+        shDash.getRange(v2A1).setFormula(dashKpis[v2A1]);
+        updated.push('Dashboard!' + v2A1);
+      }
 
       var legacyMatrix = [];
       for (var row = 11; row <= 22; row++) {
@@ -2076,10 +2085,12 @@ function fixSheetFormulasOnce() {
       V6: '=IFERROR(AVERAGE(FILTER(V10:V, ISNUMBER(R10:R), V10:V>0)), "-")',
       Y6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(R10:R))*(S10:S>0)*(T10:T>0)*(V10:V>0), (S10:S*1000)/(T10:T*V10:V), ""))), 2), "-")'
     };
-    Object.keys(treinosKpis).forEach(function(a1) {
-      shTreinos.getRange(a1).setFormula(treinosKpis[a1]);
-      updated.push('Treinos!' + a1);
-    });
+    var treinosKpiKeys = Object.keys(treinosKpis);
+    for (var tk = 0; tk < treinosKpiKeys.length; tk++) {
+      var trA1 = treinosKpiKeys[tk];
+      shTreinos.getRange(trA1).setFormula(treinosKpis[trA1]);
+      updated.push('Treinos!' + trA1);
+    }
   }
 
   return { status: 'ok', schemaVersion: activeVersion, updatedCount: updated.length, updated: updated };

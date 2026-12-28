@@ -42,6 +42,7 @@ function detectMachineStagnation(hypertrophySessions, minConsecutive = 3, minDay
     });
   });
 
+  /** @type {Array<{ machine: string, sessionsCount: number, spanDays: number, lastWeight: number, lastReps: number, lastE1RM: number, baselineE1RM: number, sinceDateISO: string, lastDateISO: string, actionHint: string }>} */
   const stagnated = [];
   Object.keys(historyByMachine).forEach(key => {
     const timeline = historyByMachine[key];
@@ -258,7 +259,7 @@ function computeMotorReadinessScore(input) {
     let tonDeltaPct = 0;
     if (hipList.length >= 2) {
       const prevSlice = hipList.slice(Math.max(0, hipList.length - 4), hipList.length - 1);
-      const prevAvg = prevSlice.reduce((a, s) => a + (Number(s.tonnage) || 0), 0) / prevSlice.length;
+      const prevAvg = prevSlice.reduce((/** @type {number} */ a, /** @type {any} */ s) => a + (Number(s.tonnage) || 0), 0) / prevSlice.length;
       if (prevAvg > 0) tonDeltaPct = ((Number(latestHip.tonnage) - prevAvg) / prevAvg) * 100;
     }
     let pts = 20 + (tonDeltaPct >= 2 ? 4 : tonDeltaPct >= -2 ? 2 : tonDeltaPct <= -10 ? -4 : 0) - Math.min(8, stagnatedCount * 2);
@@ -550,7 +551,7 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
     if (setsList.length === 0) return;
     sessionsCount += 1;
 
-    setsList.forEach(s => {
+    setsList.forEach((/** @type {any} */ s) => {
       if (!s || !s.machine) return;
       const axisKey = typeof classifyMachineAxis === 'function'
         ? classifyMachineAxis(s.machine, axisOverrides)
@@ -596,6 +597,7 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
  */
 function computeSessionRpeLoad(sessions, anchorDateInput = null) {
   const list = Array.isArray(sessions) ? sessions : [];
+  /** @type {Array<{ dateISO: string, load: number, srpe: number | null, durationMin: number | null }>} */
   const validItems = [];
 
   list.forEach(item => {

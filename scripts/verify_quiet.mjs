@@ -42,9 +42,11 @@ function printFailure(step) {
 const tscBin = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const steps = [
   { name: 'typecheck', args: [tscBin, '--noEmit'] },
+  { name: 'typecheck:science', args: [tscBin, '-p', 'tsconfig.science.json', '--noEmit'] },
   { name: 'typecheck:sw', args: [tscBin, '-p', 'tsconfig.sw.json', '--noEmit'] },
   { name: 'typecheck:scripts', args: [tscBin, '-p', 'tsconfig.scripts.json', '--noEmit'] },
   { name: 'typecheck:tests', args: [tscBin, '-p', 'tsconfig.tests.json', '--noEmit'] },
+  { name: 'typecheck:gas', args: ['scripts/typecheck-gas.mjs'] },
   { name: 'build', args: ['scripts/build.mjs'] },
   { name: 'test', args: ['scripts/test.mjs'] }
 ];
@@ -73,4 +75,5 @@ const testSummary = mPass ? `${mPass[1]}/${Number(mPass[1]) + Number(mPass[2])} 
 const e2eSummary = includeE2E ? ' | e2e=PASS' : '';
 const sec = ((Date.now() - t0) / 1000).toFixed(2);
 
-console.log(`OK verify:quiet | typecheck=OK(4/4) | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);
+const typecheckCount = steps.filter((s) => s.name.startsWith('typecheck')).length;
+console.log(`OK verify:quiet | typecheck=OK(${typecheckCount}/${typecheckCount}) | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);

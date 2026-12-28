@@ -120,7 +120,7 @@ export function register(test) {
     assert.ok(pkg.scripts.typecheck.includes('tsconfig.tests.json'), 'package.json typecheck must include tsconfig.tests.json');
     const verifyQuiet = readSrc('scripts/verify_quiet.mjs');
     assert.ok(verifyQuiet.includes('tsconfig.tests.json'), 'verify_quiet.mjs must run tsconfig.tests.json');
-    assert.ok(verifyQuiet.includes('typecheck=OK(4/4)'), 'verify_quiet.mjs must report typecheck=OK(4/4)');
+    assert.ok(/typecheck=OK\(/.test(verifyQuiet), 'verify_quiet.mjs must report typecheck=OK(N/N)');
 
     const allCheckedFiles = [
       ...walkFiles(path.join(ROOT, 'src', 'data')),

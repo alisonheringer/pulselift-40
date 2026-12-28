@@ -119,10 +119,10 @@ function createBleHrController(callbacks) {
   /** @type {any} */
   let reconnectTimer = null;
 
-  const setStatus = (nextStatus, info) => {
+  const setStatus = (/** @type {string} */ nextStatus, /** @type {Record<string, any>} */ info = {}) => {
     status = nextStatus;
     if (typeof cb.onStatusChange === 'function') {
-      cb.onStatusChange(nextStatus, info || {});
+      cb.onStatusChange(nextStatus, info);
     }
   };
 
@@ -133,7 +133,7 @@ function createBleHrController(callbacks) {
     }
   };
 
-  const handleCharacteristicValueChanged = (event) => {
+  const handleCharacteristicValueChanged = (/** @type {any} */ event) => {
     const val = event && event.target ? event.target.value : null;
     const parsed = parseHeartRateMeasurement(val);
     if (!parsed) return;
@@ -146,7 +146,7 @@ function createBleHrController(callbacks) {
     }
   };
 
-  const attachNotifications = async (targetDevice) => {
+  const attachNotifications = async (/** @type {any} */ targetDevice) => {
     const server = await targetDevice.gatt.connect();
     const service = await server.getPrimaryService(BLE_HR_SERVICE_UUID);
     const hrChar = await service.getCharacteristic(BLE_HR_MEASUREMENT_UUID);

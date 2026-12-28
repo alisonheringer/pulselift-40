@@ -132,7 +132,9 @@ function computeHalfSessionHr(samplesInput) {
   }
   const firstTs = samples[0].ts;
   const lastTs = samples[samples.length - 1].ts;
+  /** @type {Array<{ ts: number, bpm: number }>} */
   let firstHalf = [];
+  /** @type {Array<{ ts: number, bpm: number }>} */
   let secondHalf = [];
 
   if (lastTs > firstTs) {
@@ -380,7 +382,7 @@ function computeWeeklyRingsSummary(data, profileInput, anchorDateInput) {
     ? (parseISODateToUtcDays(anchorDateInput || new Date()) || parseISODateToUtcDays(new Date()))
     : Math.floor(Date.now() / 86400000);
 
-  const inTrailing7Days = (dateStr) => {
+  const inTrailing7Days = (/** @type {string | Date | null | undefined} */ dateStr) => {
     const d = typeof parseISODateToUtcDays === 'function' ? parseISODateToUtcDays(dateStr) : null;
     if (d === null || anchorDays === null) return false;
     const diff = anchorDays - d;
@@ -418,8 +420,8 @@ function computeWeeklyRingsSummary(data, profileInput, anchorDateInput) {
   const hiitCount = hiitDates.size;
   const z2MinRounded = Math.round(z2Minutes);
 
-  const ratioFor = (val, target) => target <= 0 ? 1 : Math.min(1.5, val / target);
-  const pctFor = (val, target) => target <= 0 ? 100 : Math.min(100, Math.round((val / target) * 100));
+  const ratioFor = (/** @type {number} */ val, /** @type {number} */ target) => target <= 0 ? 1 : Math.min(1.5, val / target);
+  const pctFor = (/** @type {number} */ val, /** @type {number} */ target) => target <= 0 ? 100 : Math.min(100, Math.round((val / target) * 100));
 
   const rings = [
     {
@@ -504,17 +506,22 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     }
   }
 
+  /** @type {number | null} */
   let baselineMean = null;
+  /** @type {number | null} */
   let baselineSd = null;
+  /** @type {number | null} */
   let swcLow = null;
+  /** @type {number | null} */
   let swcHigh = null;
   if (baselineLnValues.length >= 3) {
-    baselineMean = baselineLnValues.reduce((a, b) => a + b, 0) / baselineLnValues.length;
-    const variance = baselineLnValues.reduce((a, v) => a + Math.pow(v - baselineMean, 2), 0) / baselineLnValues.length;
+    const meanVal = baselineLnValues.reduce((a, b) => a + b, 0) / baselineLnValues.length;
+    baselineMean = meanVal;
+    const variance = baselineLnValues.reduce((a, v) => a + Math.pow(v - meanVal, 2), 0) / baselineLnValues.length;
     baselineSd = Math.sqrt(variance);
     const halfSd = Math.max(0.05, 0.5 * baselineSd);
-    swcLow = baselineMean - halfSd;
-    swcHigh = baselineMean + halfSd;
+    swcLow = meanVal - halfSd;
+    swcHigh = meanVal + halfSd;
   }
 
   const latest = today || (hist.length > 0 ? hist[hist.length - 1] : null);

@@ -1,5 +1,17 @@
 # Changelog — PulseLift 40
 
+## [3.6.0] — 2026-12-28 (Onda 16 — Typecheck Estrito no Apps Script `Code.gs` e `"strict": true` no Núcleo Científico)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### Typecheck Estrito para `apps-script/Code.gs` (`types/gas.d.ts` + `scripts/typecheck-gas.mjs`)
+- **Zero dependências externas e `.claspignore` intacto:** declarações ambientais mínimas para os serviços Google Apps Script usados em produção (`SpreadsheetApp`, `LockService`, `CacheService`, `PropertiesService`, `ContentService`, `Utilities`, `DriveApp`, `ScriptApp`) em `types/gas.d.ts`, executadas via `scripts/typecheck-gas.mjs` em diretório temporário (`os.tmpdir()`, limpo em `finally`) sob as 5 flags estritas (`strictNullChecks`, `strictFunctionTypes`, `strictBindCallApply`, `noImplicitThis`, `noFallthroughCasesInSwitch`) sem deixar arquivos auxiliares em `apps-script/`.
+- **Endurecimento real em `apps-script/Code.gs`:** corrigidos 8 alertas de nulidade e estreitamento de tipos em callbacks (`batchDeleteTableRowsV3_`, `upsertTableRowsV3_`, `doPost` legado e `fixSheetFormulasOnce`), com **0 erros** e **zero `@ts-ignore`**.
+
+### `"strict": true` Completo (incluindo `noImplicitAny: true`) no Núcleo Científico e Telemetria (`tsconfig.science.json`)
+- **Rigidez máxima na matemática fisiológica e BLE:** `tsconfig.science.json` habilita `"strict": true` completo (`noImplicitAny: true` + demais flags estritas) sobre `src/data/schema.js`, `src/core/physiology.js`, `src/core/physiology-load.js`, `src/core/hr-analytics.js` e `src/core/ble-hr.js` (isolado com `types/science-ambient.d.ts`).
+- **Gate expandido para 6/6 projetos:** `npm run typecheck`, `npm run verify:quiet` (`typecheck=OK(6/6)`) e CI passam a validar 100% do repositório executável (front-end, núcleo científico `strict: true`, SW, scripts, testes e Apps Script `Code.gs`) com **0 erros** e **zero `@ts-ignore`**.
+
 ## [3.5.0] — 2026-12-28 (Onda 15 — Tipos de Domínio Explícitos, 5 Flags Estritas e Typecheck em 100% dos Testes)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).

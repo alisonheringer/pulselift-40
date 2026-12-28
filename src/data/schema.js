@@ -116,6 +116,7 @@ const CATALOG_AXIS_OPTIONS = [
 ];
 
 const EXPLICIT_MACHINE_AXIS_MAP = (() => {
+  /** @type {Record<string, string[]>} */
   const groups = {
     push_h: ['pectoral', 'chest press', 'supino', 'supino reto', 'supino inclinado', 'supino maquina', 'crucifixo', 'peck deck', 'flexao', 'paralela', 'mergulho'],
     push_v: ['shoulder press', 'desenvolvimento', 'desenvolvimento ombro', 'desenvolvimento militar', 'overhead press', 'elevacao lateral', 'elevacao frontal'],
@@ -127,6 +128,7 @@ const EXPLICIT_MACHINE_AXIS_MAP = (() => {
     calves: ['panturrilha', 'panturrilha em pe', 'panturrilha sentado', 'panturrilha no leg press', 'gemeos', 'calf', 'calf raise', 'standing calf raise', 'seated calf raise'],
     core: ['abdominal crunch', 'abdominal', 'crunch', 'prancha', 'plank', 'core', 'lombar']
   };
+  /** @type {Record<string, string>} */
   const map = {};
   Object.keys(groups).forEach(axis => {
     groups[axis].forEach(name => { map[name] = axis; });
@@ -158,7 +160,7 @@ let LAST_WORKOUT_DATE_FULL = '';
 let LAST_WORKOUT_SETS = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
 
 // Configuracao de nuvem fica exclusivamente no armazenamento local do usuario (seguro para GitHub Pages publico)
-const APP_VERSION = '3.5.0';
+const APP_VERSION = '3.6.0';
 const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
 const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';

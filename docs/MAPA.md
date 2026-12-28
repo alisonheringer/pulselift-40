@@ -14,14 +14,14 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 
 | Arquivo | Linhas | Responsabilidade e Ancoras Principais |
 | :--- | :---: | :--- |
-| `src/data/schema.js` | 194 | Contrato `SCHEMA_PL40` (espelhado em `Code.gs`), constantes e catalogo padrao (DEFAULT_MACHINE_CATALOG (`L87`)) |
+| `src/data/schema.js` | 196 | Contrato `SCHEMA_PL40` (espelhado em `Code.gs`), constantes e catalogo padrao (DEFAULT_MACHINE_CATALOG (`L87`)) |
 | `src/data/icons.js` | 50 | Mapa de SVGs Lucide inline usados no build Zero-CDN |
 | `src/styles/theme.css` | 322 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
 | `src/ui/shell.html` | 941 | Hipertrofia (`L111`) · Cardio (`L262`) · Bio (`L497`) · Dashboard (`L653`) · Catalogo (`L857`) |
 | `src/ui/modals.html` | 345 | SheetsModal (`L2`) · ProtectModal (`L155`) · FinishModal (`L172`) · ReadinessSheet (`L226`) · MorningModal (`L275`) · HistoryModal (`L293`) |
 | `src/core/physiology.js` | 601 | `estimate1RM` (`L160`), `computeProgressionStep` (`L173`), `computeTimeAwareEWMA` (`L225`), `normalizeHrr60` (`L419`), `evaluateHiitSession` (`L459`), `computeZone2Efficiency` (`L536`) |
-| `src/core/physiology-load.js` | 691 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L76`), `computeMotorReadinessScore` (`L139`), `computeWeeklyMuscleVolume` (`L492`), `computeSessionRpeLoad` (`L597`) |
-| `src/core/hr-analytics.js` | 606 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L206`), `computeRmssdFromRR` (`L249`), `lookupFriend2022Vo2Percentile` (`L302`), `computeWeeklyRingsSummary` (`L370`), `computeMorningReadinessStatus` (`L483`) |
+| `src/core/physiology-load.js` | 693 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L140`), `computeWeeklyMuscleVolume` (`L493`), `computeSessionRpeLoad` (`L598`) |
+| `src/core/hr-analytics.js` | 613 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L208`), `computeRmssdFromRR` (`L251`), `lookupFriend2022Vo2Percentile` (`L304`), `computeWeeklyRingsSummary` (`L372`), `computeMorningReadinessStatus` (`L485`) |
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
 | `src/core/utils.js` | 388 | `escapeHtml` (`L9`), `generateUUIDv4` (`L101`), `normalizeToISODate` (`L148`), `mergeByKey` (`L197`), `safeCreateIcons` (`L233`) |
 | `src/core/persistence.js` | 1001 | `saveCloudHistoryCache` (`L78`), `syncState` (`L140`), `enqueuePendingSync` (`L427`), `flushPendingSyncQueue` (`L482`), `buildConfigBackupPayload` (`L588`) |
@@ -47,15 +47,15 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 2134 | `SCHEMA_PL40`, `isAuthorized_` (`L316`), `coerceRowForTable_` (`L417`), `doGet` (`L1412`), `handleSyncRead_` (`L1145`), `doPost` (`L1429`) |
+| `apps-script/Code.gs` | 2145 | `SCHEMA_PL40`, `isAuthorized_` (`L316`), `coerceRowForTable_` (`L417`), `doGet` (`L1414`), `handleSyncRead_` (`L1147`), `doPost` (`L1431`) |
 | `scripts/build.mjs` | 204 | `JS_MODULES` (`L17`), `CSP_POLICY` (`L117`), `build` (`L119`) |
 | `scripts/css-compiler.mjs` | 744 | `compileUtilityDeclaration` (`L195`), `compileUtilitiesCSS` (`L637`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
-| `scripts/verify_quiet.mjs` | 77 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
+| `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
 | `scripts/generate-mapa.mjs` | 410 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
 | `tests/e2e-browser.mjs` | 1139 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
-| `tests/unit/01-governance.mjs` | 220 | Suite unitaria ASCII puro (6 teste(s)) |
+| `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 370 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/03-pwa-and-ui.mjs` | 320 | Suite unitaria ASCII puro (5 teste(s)) |
 | `tests/unit/04-ci-and-sync.mjs` | 257 | Suite unitaria ASCII puro (3 teste(s)) |
@@ -71,6 +71,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/14-wave13-atomic-strict-sw.mjs` | 328 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/15-wave14-full-strict-smoke-inp.mjs` | 91 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/16-wave15-domain-types-strict-tests.mjs` | 143 | Suite unitaria ASCII puro (2 teste(s)) |
+| `tests/unit/17-wave16-gas-and-strict-science.mjs` | 107 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

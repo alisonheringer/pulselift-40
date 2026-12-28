@@ -11,6 +11,9 @@
   },
   "include": [
     "src/core/globals.d.ts",
-    "src/core/*.js"
+    "src/data/*.js",
+    "src/core/*.js",
+    "src/ui/*.js",
+    "src/charts/*.js"
   ]
 }

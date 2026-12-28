@@ -1,3 +1,4 @@
+// @ts-check
 function saveCatalog(syncCloud = true) {
   safeSetStorage('pulselift40_catalog_v1', JSON.stringify(MACHINE_CATALOG));
   if (typeof MACHINE_AXIS_STORAGE_KEY !== 'undefined') {
@@ -149,7 +150,7 @@ function renderCatalogList() {
 }
 
 function addCatalogExercise() {
-  const input = document.getElementById('newExerciseInput');
+  const input = getInputEl('newExerciseInput');
   if (!input) return;
   const name = input.value.trim();
   if (!name) {

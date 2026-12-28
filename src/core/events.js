@@ -130,6 +130,9 @@ function dispatchDeclarativeClick(el) {
     case 'requestDeleteHistoryRecord':
       if (typeof requestDeleteHistoryRecord === 'function') requestDeleteHistoryRecord(arg, arg2);
       break;
+    case 'requestDeleteHistorySession':
+      if (typeof requestDeleteHistorySession === 'function') requestDeleteHistorySession(arg);
+      break;
     case 'undoPendingHistoryDelete':
       if (typeof undoPendingHistoryDelete === 'function') undoPendingHistoryDelete();
       break;

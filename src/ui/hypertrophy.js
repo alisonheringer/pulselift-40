@@ -1,3 +1,4 @@
+// @ts-check
 function getMachineHistoricalPeak1RM(machineName) {
   const targetKey = String(machineName || '').trim().toLowerCase();
   if (!targetKey) return 0;
@@ -129,7 +130,7 @@ function openResetConfirmModal() {
 }
 
 function openSessionProtectModal(title, desc, onConfirm, options = {}) {
-  const modal = document.getElementById('sessionProtectModal');
+  const modal = getDialogEl('sessionProtectModal');
   const titleEl = document.getElementById('protectModalTitle');
   const descEl = document.getElementById('protectModalDesc');
   const cancelBtn = document.getElementById('cancelProtectActionBtn');
@@ -156,7 +157,7 @@ function openSessionProtectModal(title, desc, onConfirm, options = {}) {
 }
 
 function closeSessionProtectModal() {
-  const modal = document.getElementById('sessionProtectModal');
+  const modal = getDialogEl('sessionProtectModal');
   if (!modal) return;
   try {
     if (typeof modal.close === 'function' && modal.open) {
@@ -719,9 +720,9 @@ function adjustWeight(idx, delta) {
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const nextVal = Math.max(0, (parseInt(appState.sets[idx].weight, 10) || 0) + delta);
   appState.sets[idx].weight = nextVal;
-  const inputEl = document.getElementById(`weightInput-${idx}`);
+  const inputEl = getInputEl(`weightInput-${idx}`);
   if (inputEl) {
-    inputEl.value = nextVal;
+    inputEl.value = String(nextVal);
   } else {
     renderBisets();
   }
@@ -735,9 +736,9 @@ function setExactWeight(idx, val) {
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const parsed = Math.max(0, parseInt(val, 10) || 0);
   appState.sets[idx].weight = parsed;
-  const inputEl = document.getElementById(`weightInput-${idx}`);
+  const inputEl = getInputEl(`weightInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
-    inputEl.value = parsed;
+    inputEl.value = String(parsed);
   }
   refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
@@ -749,9 +750,9 @@ function adjustReps(idx, delta) {
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const nextVal = Math.max(1, (parseInt(appState.sets[idx].reps, 10) || 1) + delta);
   appState.sets[idx].reps = nextVal;
-  const inputEl = document.getElementById(`repsInput-${idx}`);
+  const inputEl = getInputEl(`repsInput-${idx}`);
   if (inputEl) {
-    inputEl.value = nextVal;
+    inputEl.value = String(nextVal);
   } else {
     renderBisets();
   }
@@ -765,9 +766,9 @@ function setExactReps(idx, val) {
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const parsed = Math.max(1, parseInt(val, 10) || 1);
   appState.sets[idx].reps = parsed;
-  const inputEl = document.getElementById(`repsInput-${idx}`);
+  const inputEl = getInputEl(`repsInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
-    inputEl.value = parsed;
+    inputEl.value = String(parsed);
   }
   refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
@@ -868,12 +869,12 @@ function updateSummaryMetrics() {
   const ring1RMEl = document.getElementById('ring1RM');
   if (ringSetsEl) {
     const c1 = 314.16;
-    ringSetsEl.style.strokeDashoffset = c1 - (c1 * Math.min(1, doneSetsCount / Math.max(1, totalSetsCount)));
+    ringSetsEl.style.strokeDashoffset = String(c1 - (c1 * Math.min(1, doneSetsCount / Math.max(1, totalSetsCount))));
   }
   if (ringTonEl) {
     const c2 = 232.48;
     const tonRatio = projectedTon > 0 ? Math.min(1, completedTon / projectedTon) : 0;
-    ringTonEl.style.strokeDashoffset = c2 - (c2 * tonRatio);
+    ringTonEl.style.strokeDashoffset = String(c2 - (c2 * tonRatio));
   }
   const relStrength = typeof computeRelativeStrengthIndex === 'function'
     ? computeRelativeStrengthIndex(appState.sets, dashboardData.hypertrophySessions, LAST_WORKOUT_SETS)
@@ -881,7 +882,7 @@ function updateSummaryMetrics() {
 
   if (ring1RMEl) {
     const c3 = 150.80;
-    ring1RMEl.style.strokeDashoffset = c3 - (c3 * relStrength.ratio);
+    ring1RMEl.style.strokeDashoffset = String(c3 - (c3 * relStrength.ratio));
   }
 
   const setTxt = (id, txt) => {

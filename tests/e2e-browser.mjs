@@ -1004,6 +1004,52 @@ async function run() {
     assert.equal(wave9Audit.zeroOverflow, true, '9.x Live BLE and Dashboard must have zero horizontal overflow on 390px');
     console.log('[PASS] E2E Onda 9 (9.1-9.8 mocked BLE HR, HRR60 Medindo... sem countdown, auto-fill ble, Weekly Rings, FRIEND 2022, Prontidao)');
 
+    // 3.9 Wave 12: Grouped hypertrophy session delete + 6s Undo inside #cloudHistoryModal
+    const wave12Audit = await cdp.evalJS(`(() => {
+      dashboardData.hypertrophySessions = [
+        {
+          dateISO: '2026-12-27',
+          date: '27/12/2026',
+          sessionId: 'e2e-sess-1',
+          tonnage: 2200,
+          sets: [
+            { id: 'e2e-set-1', dateISO: '2026-12-27', sessionId: 'e2e-sess-1', order: 'Serie 1', machine: 'Leg press', weight: 100, reps: 10, rir: 2 },
+            { id: 'e2e-set-2', dateISO: '2026-12-27', sessionId: 'e2e-sess-1', order: 'Serie 2', machine: 'Supino', weight: 60, reps: 20, rir: 2 }
+          ]
+        }
+      ];
+      dashboardData.sessions = [
+        { id: 'e2e-sess-1', dateISO: '2026-12-27', type: 'hipertrofia', durationMin: 45, srpe: 7, load: 315, notes: '' }
+      ];
+      openCloudHistoryModal('hipertrofia');
+      const secEl = document.querySelector('[data-hist-session="sid:e2e-sess-1"]');
+      const delBtn = secEl ? secEl.querySelector('button[data-act="requestDeleteHistorySession"]') : null;
+      const btnRect = delBtn ? delBtn.getBoundingClientRect() : { height: 0 };
+      const hadSection = Boolean(secEl && delBtn);
+      if (delBtn) delBtn.click();
+      const afterDeleteSections = document.querySelectorAll('[data-hist-session="sid:e2e-sess-1"]').length;
+      const afterDeleteSessions = (dashboardData.sessions || []).length;
+      const undoVisible = !document.getElementById('cloudHistoryUndoBar')?.classList.contains('hidden');
+      document.getElementById('cloudHistoryUndoBtn')?.click();
+      const afterUndoSections = document.querySelectorAll('[data-hist-session="sid:e2e-sess-1"]').length;
+      const afterUndoSets = (dashboardData.hypertrophySessions[0]?.sets || []).length;
+      const afterUndoLinked = (dashboardData.sessions || []).length;
+      closeCloudHistoryModal();
+      return {
+        hadSection,
+        btnHeight44: btnRect.height >= 43.9,
+        removedBoth: afterDeleteSections === 0 && afterDeleteSessions === 0,
+        undoVisible,
+        restoredAll: afterUndoSections === 1 && afterUndoSets === 2 && afterUndoLinked === 1
+      };
+    })()`);
+    assert.equal(wave12Audit.hadSection, true, '12.2 History modal must group hypertrophy sets by sessionId');
+    assert.equal(wave12Audit.btnHeight44, true, '12.2 Excluir sessao button must be >= 44px tall');
+    assert.equal(wave12Audit.removedBoth, true, '12.2 Clicking Excluir sessao must remove session sets and linked Sessoes row');
+    assert.equal(wave12Audit.undoVisible, true, '12.2 Session deletion must display 6s Undo bar');
+    assert.equal(wave12Audit.restoredAll, true, '12.2 Clicking Desfazer must restore all session sets and linked Sessoes row');
+    console.log('[PASS] E2E Onda 12 (Grouped hypertrophy session delete by sessionId + 6s Undo in #cloudHistoryModal)');
+
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,

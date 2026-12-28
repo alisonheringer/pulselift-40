@@ -1,6 +1,6 @@
 # Governança de Engenharia — PulseLift 40
 
-Este documento define as travas técnicas e o modelo de execução específicos do repositório **PulseLift 40 • Motor Evolutivo (v3.1.0, Schema `3.0.0`)**. Regras gerais de postura e segurança ficam na configuração global do usuário.
+Este documento define as travas técnicas e o modelo de execução específicos do repositório **PulseLift 40 • Motor Evolutivo (v3.2.0, Schema `3.0.0`)**. Regras gerais de postura e segurança ficam na configuração global do usuário.
 
 ## 1. Travas Técnicas do Repositório (Validadas por `npm run verify:quiet`)
 
@@ -8,8 +8,8 @@ Este documento define as travas técnicas e o modelo de execução específicos 
 2. **Fonte única `SCHEMA_PL40` (Schema v3.0.0):** `src/data/schema.js` é a fonte única de verdade; `scripts/sync-schema.mjs` sincroniza automaticamente o bloco `// <SCHEMA_PL40:BEGIN> ... END` em `apps-script/Code.gs` durante `npm run build` (validado em teste automatizado).
 3. **Testes em ASCII puro (`<= 800` linhas/arquivo):** `scripts/test.mjs` e todos os arquivos em `tests/unit/*.mjs` devem conter apenas ASCII (`0x00..0x7F`) e no máximo 800 linhas cada.
 4. **Artefato gerado nunca editado à mão:** `dist/index.html` e `dist/sw.js` são gerados exclusivamente por `npm run build` a partir de `src/`.
-5. **Tipagem estática em `src/core/` (gate local e CI):** todos os arquivos em `src/core/*.js` devem iniciar com `// @ts-check` (`tsconfig.json` com `checkJs: true`, `noEmit: true` e `src/core/globals.d.ts`) e passar em `npm run typecheck` (`tsc --noEmit`), executado em `npm run verify`, `npm run verify:quiet` e `.github/workflows/ci-deploy.yml`.
-6. **Mapa sincronizado:** `docs/MAPA.md` é gerado por `npm run mapa` (`scripts/generate-mapa.mjs`) e validado no teste de governança.
+5. **Tipagem estática em 100% de `src/` (gate local e CI):** todos os módulos JS do bundle (`src/data/*.js`, `src/core/*.js`, `src/ui/*.js`, `src/charts/*.js`) devem iniciar com `// @ts-check` (`tsconfig.json` com `checkJs: true`, `noEmit: true` e `src/core/globals.d.ts` enxuto apenas com tipos ambientais do navegador) e passar em `npm run typecheck` (`tsc --noEmit`), executado em `npm run verify`, `npm run verify:quiet` e `.github/workflows/ci-deploy.yml`.
+6. **Mapa sincronizado e smoke-check pós-deploy:** `docs/MAPA.md` é gerado por `npm run mapa` (`scripts/generate-mapa.mjs`) e validado no teste de governança; após cada deploy em produção, o job `smoke-check` (`scripts/smoke-check.mjs`) valida Pages HTTP 200, CSP SHA-256 estrita, SW versionado, manifest e fail-closed (`UNAUTHORIZED`) no Apps Script.
 7. **Escopo `clasp` estrito e CI/CD seguro:** `.claspignore` permite apenas `apps-script/Code.gs` e `apps-script/appsscript.json`; deploy do Apps Script ocorre exclusivamente via `.github/workflows/ci-deploy.yml` (actions pinadas por SHA) após `git push` aprovado na `main`, com rollback via `.github/workflows/rollback.yml`.
 8. **Hospedagem pública segura (GitHub Pages):** nunca expor segredos/tokens no front-end; `Code.gs` não é embutido no `dist/index.html`.
 9. **Migração de dados reais protegida:** a migração `migrateV3` no Apps Script usa `dryRun: true` por padrão, gera backup + cópia pré-migração, preserva as abas legadas (`_v2_legacy`) e só pode ser executada com `dryRun: false` após aprovação explícita do usuário.

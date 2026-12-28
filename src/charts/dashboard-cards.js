@@ -1,3 +1,4 @@
+// @ts-check
 // PulseLift 40 - Dashboard Cardio & Bioimpedance Lens Cards
 
 function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt) {
@@ -72,6 +73,8 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         estimated: evalZ2.estimated,
         driftPct: evalZ2.driftPct,
         driftLabel: evalZ2.driftLabel,
+        fcFirstHalf: lastRec.fcFirstHalf ?? null,
+        fcSecondHalf: lastRec.fcSecondHalf ?? null,
         surfaceLabel: outdoorBucket ? 'Rua' : 'Esteira 1%'
       };
     });
@@ -311,7 +314,8 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
       muscleKg: Number((avgW * (avgMus / 100)).toFixed(2)),
       fatKg: Number((avgW * (avgFat / 100)).toFixed(2)),
       rm: Math.round(avgRm),
-      visceral: Number(avgVisc.toFixed(1))
+      visceral: Number(avgVisc.toFixed(1)),
+      ewmaMuscleKg: 0
     };
   });
 

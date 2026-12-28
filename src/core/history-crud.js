@@ -426,6 +426,140 @@ function restoreLocalHistorySnapshot(snapshot) {
 }
 
 /**
+ * Build a stable session grouping key for hypertrophy records (UUID sessionId or date fallback).
+ * @param {string} sessionId
+ * @param {string} dateISO
+ * @returns {string}
+ */
+function buildHypertrophySessionGroupKey(sessionId, dateISO) {
+  const cleanSid = String(sessionId || '').trim();
+  if (cleanSid) return `sid:${cleanSid}`;
+  return `date:${normalizeToISODate(dateISO)}`;
+}
+
+/**
+ * Group hypertrophy history records by sessionId (or dateISO fallback), preserving order.
+ * @param {Array<{ id: string, dateISO: string, tableKey: string, title: string, subtitle: string, raw: any, row: Array<any> }>} records
+ */
+function groupHypertrophyHistoryRecords(records) {
+  /** @type {Map<string, { groupKey: string, sessionId: string, dateISO: string, totalTonnage: number, seriesCount: number, records: Array<any> }>} */
+  const map = new Map();
+  (Array.isArray(records) ? records : []).forEach(rec => {
+    if (!rec) return;
+    const raw = rec.raw || {};
+    const sid = String(raw.sessionId || '').trim();
+    const dateISO = normalizeToISODate(rec.dateISO || raw.dateISO || '');
+    const groupKey = buildHypertrophySessionGroupKey(sid, dateISO);
+    let grp = map.get(groupKey);
+    if (!grp) {
+      grp = {
+        groupKey,
+        sessionId: sid,
+        dateISO,
+        totalTonnage: 0,
+        seriesCount: 0,
+        records: []
+      };
+      map.set(groupKey, grp);
+    }
+    const ton = (Number(raw.weight) || 0) * (Number(raw.reps) || 0);
+    grp.totalTonnage += ton;
+    grp.seriesCount += 1;
+    grp.records.push(rec);
+  });
+  return Array.from(map.values());
+}
+
+/**
+ * Remove an entire hypertrophy session (all sets sharing sessionId or legacy dateISO) plus linked Sessoes row.
+ * @param {string} groupKey
+ */
+function applyLocalHypertrophySessionDelete(groupKey) {
+  const rawKey = String(groupKey || '').trim();
+  if (!rawKey) return { ok: false, error: 'Sessão inválida.' };
+
+  const isSidKey = rawKey.startsWith('sid:');
+  const isDateKey = rawKey.startsWith('date:');
+  const targetSid = isSidKey ? rawKey.slice(4).trim() : (!isDateKey ? rawKey : '');
+  const targetDate = isDateKey ? normalizeToISODate(rawKey.slice(5).trim()) : '';
+
+  const prevSnapshot = cloneDashboardHistorySnapshot();
+  /** @type {Array<string>} */
+  const seriesIds = [];
+  let removedTonnage = 0;
+  let matchedDateISO = targetDate;
+  const nextSessions = [];
+
+  (dashboardData.hypertrophySessions || []).forEach(sess => {
+    const sessDate = normalizeToISODate(sess && (sess.dateISO || sess.date));
+    const sessSid = String((sess && sess.sessionId) || '').trim();
+    const sets = Array.isArray(sess && sess.sets) ? sess.sets : [];
+    const kept = [];
+
+    sets.forEach(st => {
+      const stSid = String((st && st.sessionId) || sessSid || '').trim();
+      const stDate = normalizeToISODate((st && st.dateISO) || sessDate);
+      const match = targetSid
+        ? (stSid === targetSid)
+        : (!stSid && stDate === targetDate);
+
+      if (match) {
+        const sid = String((st && st.id) || '').trim();
+        if (sid) seriesIds.push(sid);
+        removedTonnage += (Number(st && st.weight) || 0) * (Number(st && st.reps) || 0);
+        if (!matchedDateISO && stDate) matchedDateISO = stDate;
+      } else {
+        kept.push(st);
+      }
+    });
+
+    if (kept.length > 0) {
+      const ton = kept.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
+      nextSessions.push({ ...sess, sets: kept, tonnage: ton });
+    }
+  });
+
+  if (seriesIds.length === 0) {
+    return { ok: false, error: 'Nenhuma série encontrada para esta sessão.' };
+  }
+
+  dashboardData.hypertrophySessions = nextSessions;
+
+  /** @type {Array<string>} */
+  const linkedSessionIds = [];
+  const hasRemainingForDate = matchedDateISO
+    ? nextSessions.some(s => normalizeToISODate(s && (s.dateISO || s.date)) === matchedDateISO)
+    : true;
+
+  if (Array.isArray(dashboardData.sessions) && dashboardData.sessions.length > 0) {
+    dashboardData.sessions = dashboardData.sessions.filter(item => {
+      if (!item) return true;
+      const itemId = String(item.id || '').trim();
+      const itemDate = normalizeToISODate(item.dateISO || item.date);
+      const isStrengthType = /^(hipertrofia|forca|força|strength)$/i.test(String(item.type || '').trim());
+      const matchBySid = Boolean(targetSid && itemId === targetSid);
+      const matchByLegacyDate = Boolean(!targetSid && !hasRemainingForDate && matchedDateISO && itemDate === matchedDateISO && isStrengthType);
+      if (matchBySid || matchByLegacyDate) {
+        if (itemId) linkedSessionIds.push(itemId);
+        return false;
+      }
+      return true;
+    });
+  }
+
+  refreshHistoryDependentViews();
+  return {
+    ok: true,
+    prevSnapshot,
+    seriesIds,
+    linkedSessionIds,
+    removedSeriesCount: seriesIds.length,
+    dateISO: matchedDateISO,
+    totalTonnage: Math.round(removedTonnage)
+  };
+}
+
+/**
  * Remove one record by UUID from local dashboardData and return rollback snapshot.
  * @param {string} tableKey
  * @param {string} id
@@ -725,4 +859,34 @@ async function sendCloudRowDelete(tableKey, ids) {
     }
     return { ok: false, code: err && err.code ? err.code : 'SYNC_ERROR', error: err && err.message ? err.message : 'Erro ao excluir na nuvem.' };
   }
+}
+
+/**
+ * Persist grouped hypertrophy session deletion (all sets in Hipertrofia + linked row in Sessoes if present).
+ * @param {Array<string>} seriesIds
+ * @param {Array<string>} [linkedSessionIds]
+ */
+async function sendCloudHypertrophySessionDelete(seriesIds, linkedSessionIds = []) {
+  const hipRes = await sendCloudRowDelete('hipertrofia', seriesIds);
+  if (!hipRes || !hipRes.ok) return hipRes || { ok: false, error: 'Falha ao excluir séries de hipertrofia.' };
+
+  const cleanLinked = (Array.isArray(linkedSessionIds) ? linkedSessionIds : []).map(x => String(x || '').trim()).filter(Boolean);
+  if (cleanLinked.length === 0) return hipRes;
+
+  const sessRes = await sendCloudRowDelete('sessoes', cleanLinked);
+  if (!sessRes || !sessRes.ok) {
+    return {
+      ok: true,
+      cloud: Boolean(hipRes.cloud),
+      queued: Boolean(hipRes.queued),
+      localOnly: Boolean(hipRes.localOnly),
+      warning: (sessRes && sessRes.error) || 'Sessão removida em Hipertrofia, mas registro vinculado em Sessoes não pôde ser excluído.'
+    };
+  }
+  return {
+    ok: true,
+    cloud: Boolean(hipRes.cloud && sessRes.cloud),
+    queued: Boolean(hipRes.queued || sessRes.queued),
+    localOnly: Boolean(hipRes.localOnly && sessRes.localOnly)
+  };
 }

@@ -39,12 +39,13 @@ export function register(test) {
     }
   });
 
-  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.1.0 across repo
-  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.1.0 across package, schema, SW, UI, CHANGELOG', () => {
+  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.2.0 across repo
+  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.2.0 across package, schema, SW, UI, CHANGELOG', () => {
     const pkg = JSON.parse(readSrc('package.json'));
-    assert.equal(pkg.version, '3.1.0');
+    assert.equal(pkg.version, '3.2.0');
     assert.ok(String(pkg.engines && pkg.engines.node || '').includes('24'), 'engines.node must require Node 24');
     assert.equal(pkg.scripts.typecheck, 'tsc --noEmit', 'package.json must expose typecheck script');
+    assert.equal(pkg.scripts.smoke, 'node scripts/smoke-check.mjs', 'package.json must expose smoke script');
     assert.ok(String(pkg.scripts.verify || '').includes('npm run typecheck'), 'npm run verify must enforce typecheck');
     assert.ok(pkg.devDependencies && /^\d+\.\d+\.\d+$/.test(pkg.devDependencies.typescript), 'typescript devDependency must be exact-pinned');
     assert.equal(pkg.dependencies, undefined, 'Runtime dependencies must stay empty (Zero-CDN bundle)');
@@ -53,7 +54,7 @@ export function register(test) {
     assert.equal(schemaSyncCheck.inSync, true, 'SCHEMA_PL40 in Code.gs diverged from src/data/schema.js. Run: npm run schema:sync');
 
     const schemaSrc = readSrc('src/data/schema.js');
-    assert.ok(schemaSrc.includes("const APP_VERSION = '3.1.0';"), 'APP_VERSION in schema.js must match package.json 3.1.0');
+    assert.ok(schemaSrc.includes("const APP_VERSION = '3.2.0';"), 'APP_VERSION in schema.js must match package.json 3.2.0');
 
     const frontSchema = loadSchemaFromFile('src/data/schema.js');
     const gasSchema = loadSchemaFromFile('apps-script/Code.gs');
@@ -81,12 +82,12 @@ export function register(test) {
 
     const shellHtml = readSrc('src/ui/shell.html');
     const modalsHtml = readSrc('src/ui/modals.html');
-    assert.ok(shellHtml.includes('v3.1.0'), 'UI shell must display unified version v3.1.0');
-    assert.ok(modalsHtml.includes('v3.1.0'), 'UI modals must display unified version v3.1.0');
+    assert.ok(shellHtml.includes('v3.2.0'), 'UI shell must display unified version v3.2.0');
+    assert.ok(modalsHtml.includes('v3.2.0'), 'UI modals must display unified version v3.2.0');
     const changelog = readSrc('CHANGELOG.md');
-    assert.ok(changelog.includes('## [3.1.0]'), 'CHANGELOG.md must document release 3.1.0');
+    assert.ok(changelog.includes('## [3.2.0]'), 'CHANGELOG.md must document release 3.2.0');
     const distSw = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
-    assert.ok(/pulselift40-shell-3\.1\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
+    assert.ok(/pulselift40-shell-3\.2\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
   });
 
   // 4. Governance: dist/index.html hygiene, CSP, no Code.gs embedded, no window.name, no gviz, no token= in URL
@@ -172,17 +173,23 @@ export function register(test) {
     const expectedMapa = generateMapaMarkdown();
     assert.equal(currentMapa, expectedMapa, 'docs/MAPA.md is out of date. Run: npm run mapa');
 
-    // P.9: every JS file in src/core/ must opt into // @ts-check and tsconfig.json must configure checkJs + noEmit
-    const coreJsFiles = walkFiles(path.join(ROOT, 'src', 'core')).filter(f => f.endsWith('.js'));
-    assert.ok(coreJsFiles.length >= 6, `Expected >= 6 core JS files, found ${coreJsFiles.length}`);
-    for (const f of coreJsFiles) {
-      const content = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
-      const rel = path.relative(ROOT, f);
-      assert.ok(content.startsWith('// @ts-check'), `${rel} must start with // @ts-check`);
+    // P.9 / Wave 12: every app bundle JS file in src/{data,core,ui,charts}/ must opt into // @ts-check
+    const checkedDirs = ['data', 'core', 'ui', 'charts'];
+    let checkedCount = 0;
+    for (const dirName of checkedDirs) {
+      const dirFiles = walkFiles(path.join(ROOT, 'src', dirName)).filter(f => f.endsWith('.js'));
+      checkedCount += dirFiles.length;
+      for (const f of dirFiles) {
+        const content = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '');
+        const rel = path.relative(ROOT, f);
+        assert.ok(content.startsWith('// @ts-check'), `${rel} must start with // @ts-check`);
+      }
     }
+    assert.ok(checkedCount >= 24, `Expected >= 24 @ts-check JS modules in src/, found ${checkedCount}`);
     const tsconfig = JSON.parse(readSrc('tsconfig.json'));
     assert.equal(tsconfig.compilerOptions.checkJs, true, 'tsconfig.json must enable checkJs');
     assert.equal(tsconfig.compilerOptions.noEmit, true, 'tsconfig.json must enable noEmit');
+    assert.ok(Array.isArray(tsconfig.include) && tsconfig.include.includes('src/ui/*.js') && tsconfig.include.includes('src/charts/*.js') && tsconfig.include.includes('src/data/*.js'), 'tsconfig.json must cover data, core, ui, and charts');
 
     // 6.1: / 30 appears in exactly one place across all of src/ (estimate1RM in physiology.js)
     const srcCodeFiles = walkFiles(path.join(ROOT, 'src')).filter(f => /\.(js|html)$/.test(f));

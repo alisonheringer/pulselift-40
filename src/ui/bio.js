@@ -1,5 +1,14 @@
+// @ts-check
+/** @type {any} */
+let lastMotorReadiness = null;
+
+function getLatestMotorReadiness() {
+  if (lastMotorReadiness) return lastMotorReadiness;
+  return updateMotorReadinessUI();
+}
+
 function stepBioField(fieldId, delta, decimals = 1) {
-  const el = document.getElementById(fieldId);
+  const el = getInputEl(fieldId);
   if (!el) return;
   const rawStr = String(el.value || '').trim();
   const seedStr = rawStr !== '' ? rawStr : String((el.dataset && el.dataset.lastValue) || '');
@@ -15,8 +24,8 @@ function stepBioField(fieldId, delta, decimals = 1) {
 }
 
 function autoCalcBMI(markDirty = false) {
-  const rawW = document.getElementById('bioWeight')?.value;
-  const w = rawW !== undefined && String(rawW).trim() !== '' ? parseFloat(rawW) : NaN;
+  const rawW = getInputVal('bioWeight');
+  const w = rawW !== '' ? parseFloat(rawW) : NaN;
   if (!Number.isFinite(w) || w <= 0) {
     updateBioAnalysis();
     return;
@@ -24,7 +33,7 @@ function autoCalcBMI(markDirty = false) {
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177 };
   const hM = (profile.heightCm || 177) / 100;
   const bmi = Math.round((w / (hM * hM)) * 10) / 10;
-  const bmiEl = document.getElementById('bioBmi');
+  const bmiEl = getInputEl('bioBmi');
   if (bmiEl) bmiEl.value = bmi.toFixed(1);
   if (markDirty) {
     appState.bioDirty = true;
@@ -36,22 +45,22 @@ function autoCalcBMI(markDirty = false) {
 }
 
 function collectCurrentPhysioInputs() {
-  const w = parseFloat(document.getElementById('bioWeight')?.value);
-  const fat = parseFloat(document.getElementById('bioFat')?.value);
-  const muscle = parseFloat(document.getElementById('bioMuscle')?.value);
-  const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10);
+  const w = parseFloat(getInputVal('bioWeight'));
+  const fat = parseFloat(getInputVal('bioFat'));
+  const muscle = parseFloat(getInputVal('bioMuscle'));
+  const visceral = parseInt(getInputVal('bioVisceral'), 10);
 
-  const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
-  const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
-  const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
+  const speedTiro = parseFloat(getInputVal('hiitSpeedTiro'));
+  const fcFinal = parseInt(getInputVal('hiitFcFinal'), 10);
+  const hrr60 = parseInt(getInputVal('hiitHrr60'), 10);
 
-  const z2Speed = parseFloat(document.getElementById('z2Speed')?.value);
-  const z2Fc = parseInt(document.getElementById('z2Fc')?.value, 10);
-  const z2Notes = document.getElementById('z2Notes')?.value || '';
+  const z2Speed = parseFloat(getInputVal('z2Speed'));
+  const z2Fc = parseInt(getInputVal('z2Fc'), 10);
+  const z2Notes = getInputVal('z2Notes');
 
   return {
     currentBio: Number.isFinite(w) && w > 0 ? {
-      date: document.getElementById('bioDate')?.value || '',
+      date: getInputVal('bioDate'),
       weight: w,
       fat: Number.isFinite(fat) ? fat : null,
       muscle: Number.isFinite(muscle) ? muscle : null,
@@ -195,7 +204,8 @@ function updateMotorReadinessUI() {
     statusEl.className = pillStyles.bio;
   }
 
-  const sheetDlg = document.getElementById('readinessBottomSheet');
+  lastMotorReadiness = readiness;
+  const sheetDlg = getDialogEl('readinessBottomSheet');
   if (sheetDlg && (sheetDlg.open || sheetDlg.hasAttribute('open'))) {
     renderReadinessBottomSheetContent(readiness);
   }
@@ -206,7 +216,7 @@ function updateMotorReadinessUI() {
 function openReadinessBottomSheet() {
   const readiness = updateMotorReadinessUI();
   renderReadinessBottomSheetContent(readiness);
-  const dialog = document.getElementById('readinessBottomSheet');
+  const dialog = getDialogEl('readinessBottomSheet');
   if (!dialog) return;
   try {
     if (typeof dialog.showModal === 'function') {
@@ -220,7 +230,7 @@ function openReadinessBottomSheet() {
 }
 
 function closeReadinessBottomSheet() {
-  const dialog = document.getElementById('readinessBottomSheet');
+  const dialog = getDialogEl('readinessBottomSheet');
   if (!dialog) return;
   try {
     if (typeof dialog.close === 'function' && dialog.open) {
@@ -238,7 +248,7 @@ function populateProfileModalInputs() {
     ? getUserProfile()
     : { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185, sex: 'M', weeklyForcaTarget: 2, weeklyHiitTarget: 1, weeklyZ2MinTarget: 150 };
   const setVal = (id, v) => {
-    const el = document.getElementById(id);
+    const el = getInputEl(id);
     if (el) el.value = String(v);
   };
   setVal('profileHeightInput', p.heightCm);
@@ -256,34 +266,34 @@ function previewProfileZonesInModal() {
   const el = document.getElementById('profileZonesPreview');
   if (!el || typeof computeKarvonenZones !== 'function') return;
   const draft = sanitizeUserProfile({
-    heightCm: document.getElementById('profileHeightInput')?.value,
-    birthYear: document.getElementById('profileBirthYearInput')?.value,
-    restingHr: document.getElementById('profileRestingHrInput')?.value,
-    maxHr: document.getElementById('profileMaxHrInput')?.value
+    heightCm: getInputVal('profileHeightInput'),
+    birthYear: getInputVal('profileBirthYearInput'),
+    restingHr: getInputVal('profileRestingHrInput'),
+    maxHr: getInputVal('profileMaxHrInput')
   });
   const z = computeKarvonenZones(draft);
   el.textContent = `Idade ${z.age}a • Z2 Karvonen: ${z.z2Min}–${z.z2Max} bpm • 4x4: ${z.hiitMin}–${z.hiitMax} bpm`;
 }
 
 function applyTanakaMaxHrInModal() {
-  const byVal = document.getElementById('profileBirthYearInput')?.value;
+  const byVal = getInputVal('profileBirthYearInput');
   const age = computeAgeFromBirthYear(byVal);
   const tanaka = computeTanakaMaxHr(age);
-  const maxEl = document.getElementById('profileMaxHrInput');
+  const maxEl = getInputEl('profileMaxHrInput');
   if (maxEl) maxEl.value = String(tanaka);
   previewProfileZonesInModal();
 }
 
 function updateBioAnalysis() {
-  const rawW = document.getElementById('bioWeight')?.value;
-  const rawFat = document.getElementById('bioFat')?.value;
-  const rawMus = document.getElementById('bioMuscle')?.value;
-  const rawVisc = document.getElementById('bioVisceral')?.value;
+  const rawW = getInputVal('bioWeight');
+  const rawFat = getInputVal('bioFat');
+  const rawMus = getInputVal('bioMuscle');
+  const rawVisc = getInputVal('bioVisceral');
 
-  const w = rawW !== undefined && String(rawW).trim() !== '' ? parseFloat(rawW) : NaN;
-  const fat = rawFat !== undefined && String(rawFat).trim() !== '' ? parseFloat(rawFat) : NaN;
-  const muscle = rawMus !== undefined && String(rawMus).trim() !== '' ? parseFloat(rawMus) : NaN;
-  const visceral = rawVisc !== undefined && String(rawVisc).trim() !== '' ? parseInt(rawVisc, 10) : NaN;
+  const w = rawW !== '' ? parseFloat(rawW) : NaN;
+  const fat = rawFat !== '' ? parseFloat(rawFat) : NaN;
+  const muscle = rawMus !== '' ? parseFloat(rawMus) : NaN;
+  const visceral = rawVisc !== '' ? parseInt(rawVisc, 10) : NaN;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177 };
 
   const heightBtn = document.getElementById('bioAutoHeightBtn');
@@ -306,7 +316,7 @@ function updateBioAnalysis() {
 
   if (typeof computeBioTelemetry === 'function') {
     const curBio = hasW ? {
-      date: document.getElementById('bioDate')?.value || '',
+      date: getInputVal('bioDate'),
       weight: w,
       fat: hasFat ? fat : null,
       muscle: hasMus ? muscle : null,

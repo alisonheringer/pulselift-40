@@ -22,6 +22,9 @@ export function register(test) {
     assert.ok(wf.includes('npm ci'), 'CI must install devDependencies with npm ci');
     assert.ok(wf.includes('npm run verify'), 'CI must run verify (typecheck + build + unit tests)');
     assert.ok(wf.includes('npm run test:e2e'), 'CI must run offline E2E + CWV/A11y suite');
+    assert.ok(wf.includes('smoke-check:'), 'CI must include automated post-deploy smoke-check job');
+    assert.ok(wf.includes('page_url: ${{ steps.deployment.outputs.page_url }}'), 'deploy-pages must expose page_url output for smoke-check');
+    assert.ok(wf.includes('node scripts/smoke-check.mjs'), 'smoke-check job must invoke scripts/smoke-check.mjs');
 
     const dependabot = readSrc('.github/dependabot.yml');
     assert.ok(dependabot.includes('package-ecosystem: "github-actions"'), 'Dependabot must track github-actions');

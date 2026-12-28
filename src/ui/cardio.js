@@ -1,3 +1,4 @@
+// @ts-check
 function switchCardioMode(mode, shouldSync = true) {
   appState.cardioMode = mode;
   const mod4x4 = document.getElementById('cardioModule-4x4');
@@ -34,7 +35,7 @@ function speedToPace(speedKmh) {
 }
 
 function stepHiitField(fieldId, delta) {
-  const el = document.getElementById(fieldId);
+  const el = getInputEl(fieldId);
   if (!el) return;
   const rawStr = String(el.value || '').trim();
   const seedStr = rawStr !== '' ? rawStr : String((el.dataset && el.dataset.lastValue) || '');
@@ -55,17 +56,17 @@ function stepHiitField(fieldId, delta) {
 }
 
 function updateHiitAnalysis() {
-  const rawSpeedTiro = document.getElementById('hiitSpeedTiro')?.value;
-  const rawSpeedDesc = document.getElementById('hiitSpeedDesc')?.value;
-  const rawFcMedia = document.getElementById('hiitFcMedia')?.value;
-  const rawFcFinal = document.getElementById('hiitFcFinal')?.value;
-  const rawHrr60 = document.getElementById('hiitHrr60')?.value;
+  const rawSpeedTiro = getInputVal('hiitSpeedTiro');
+  const rawSpeedDesc = getInputVal('hiitSpeedDesc');
+  const rawFcMedia = getInputVal('hiitFcMedia');
+  const rawFcFinal = getInputVal('hiitFcFinal');
+  const rawHrr60 = getInputVal('hiitHrr60');
 
-  const speedTiro = rawSpeedTiro !== undefined && String(rawSpeedTiro).trim() !== '' ? parseFloat(rawSpeedTiro) : NaN;
-  const speedDesc = rawSpeedDesc !== undefined && String(rawSpeedDesc).trim() !== '' ? parseFloat(rawSpeedDesc) : NaN;
-  const fcMedia = rawFcMedia !== undefined && String(rawFcMedia).trim() !== '' ? parseInt(rawFcMedia, 10) : NaN;
-  const fcFinal = rawFcFinal !== undefined && String(rawFcFinal).trim() !== '' ? parseInt(rawFcFinal, 10) : NaN;
-  const fcAfter60 = rawHrr60 !== undefined && String(rawHrr60).trim() !== '' ? parseInt(rawHrr60, 10) : NaN;
+  const speedTiro = rawSpeedTiro !== '' ? parseFloat(rawSpeedTiro) : NaN;
+  const speedDesc = rawSpeedDesc !== '' ? parseFloat(rawSpeedDesc) : NaN;
+  const fcMedia = rawFcMedia !== '' ? parseInt(rawFcMedia, 10) : NaN;
+  const fcFinal = rawFcFinal !== '' ? parseInt(rawFcFinal, 10) : NaN;
+  const fcAfter60 = rawHrr60 !== '' ? parseInt(rawHrr60, 10) : NaN;
 
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
   const zones = typeof computeKarvonenZones === 'function'
@@ -160,7 +161,7 @@ function setZone2Surface(surface, shouldSync = true) {
     btnRua.setAttribute('aria-selected', clean === 'rua' ? 'true' : 'false');
   }
 
-  const notesEl = document.getElementById('z2Notes');
+  const notesEl = getInputEl('z2Notes');
   if (notesEl && typeof formatZone2NotesWithSurface === 'function') {
     notesEl.value = formatZone2NotesWithSurface(notesEl.value, clean);
   }
@@ -175,18 +176,18 @@ function setZone2Surface(surface, shouldSync = true) {
 }
 
 function updateZ2Analysis() {
-  const rawDist = document.getElementById('z2Dist')?.value;
-  const rawSpeed = document.getElementById('z2Speed')?.value;
-  const rawFc = document.getElementById('z2Fc')?.value;
-  const rawFc1 = document.getElementById('z2FcFirstHalf')?.value;
-  const rawFc2 = document.getElementById('z2FcSecondHalf')?.value;
-  const dist = rawDist !== undefined && String(rawDist).trim() !== '' ? parseFloat(rawDist) : NaN;
-  const speed = rawSpeed !== undefined && String(rawSpeed).trim() !== '' ? parseFloat(rawSpeed) : NaN;
-  const fcMedia = rawFc !== undefined && String(rawFc).trim() !== '' ? parseInt(rawFc, 10) : NaN;
-  const fcFirstHalf = rawFc1 !== undefined && String(rawFc1).trim() !== '' ? parseInt(rawFc1, 10) : null;
-  const fcSecondHalf = rawFc2 !== undefined && String(rawFc2).trim() !== '' ? parseInt(rawFc2, 10) : null;
+  const rawDist = getInputVal('z2Dist');
+  const rawSpeed = getInputVal('z2Speed');
+  const rawFc = getInputVal('z2Fc');
+  const rawFc1 = getInputVal('z2FcFirstHalf');
+  const rawFc2 = getInputVal('z2FcSecondHalf');
+  const dist = rawDist !== '' ? parseFloat(rawDist) : NaN;
+  const speed = rawSpeed !== '' ? parseFloat(rawSpeed) : NaN;
+  const fcMedia = rawFc !== '' ? parseInt(rawFc, 10) : NaN;
+  const fcFirstHalf = rawFc1 !== '' ? parseInt(rawFc1, 10) : null;
+  const fcSecondHalf = rawFc2 !== '' ? parseInt(rawFc2, 10) : null;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
-  const notesVal = document.getElementById('z2Notes')?.value || '';
+  const notesVal = getInputVal('z2Notes');
   const detectedSurface = typeof detectZone2Surface === 'function' ? detectZone2Surface(notesVal) : (appState.z2Surface || 'esteira');
   appState.z2Surface = detectedSurface;
 

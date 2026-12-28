@@ -1,3 +1,4 @@
+// @ts-check
 // PulseLift 40 - Bento Cockpit OLED Widgets (Score Radial, Heatmap 12s, Radar Grupo Muscular)
 // BIOMECHANICAL_AXES, CATALOG_AXIS_OPTIONS e classifyMachineAxis vivem em src/core/physiology.js (6.8)
 

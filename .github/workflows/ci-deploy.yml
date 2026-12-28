@@ -46,6 +46,8 @@ jobs:
   deploy-pages:
     needs: verify-and-build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -106,3 +108,19 @@ jobs:
           else
             echo "CLASP_DEPLOYMENT_ID nao configurado: codigo enviado ao editor (HEAD), mas Web App /exec nao foi reimplantado."
           fi
+
+  smoke-check:
+    needs: [deploy-pages, deploy-apps-script]
+    if: always() && needs.deploy-pages.result == 'success' && (needs.deploy-apps-script.result == 'success' || needs.deploy-apps-script.result == 'skipped')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Run live production smoke check (Pages, CSP, SW, Apps Script fail-closed)
+        run: node scripts/smoke-check.mjs --url "${{ needs.deploy-pages.outputs.page_url }}" --retries 6 --delay-ms 5000

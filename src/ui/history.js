@@ -1,3 +1,4 @@
+// @ts-check
 // Cloud History v3 Manager Modal (Edit/Delete by UUID + 6s Undo + CSV Export)
 
 const HISTORY_MODAL_STATE = {
@@ -49,16 +50,25 @@ function flushPendingHistoryDeleteNow() {
 }
 
 async function commitCloudHistoryDelete(pending) {
-  if (!pending || !pending.tableKey || !pending.id) return;
-  const res = await sendCloudRowDelete(pending.tableKey, [pending.id]);
-  const modal = document.getElementById('cloudHistoryModal');
+  if (!pending) return;
+  const isSessionDelete = pending.kind === 'hypertrophy_session';
+  if (!isSessionDelete && (!pending.tableKey || !pending.id)) return;
+  if (isSessionDelete && (!Array.isArray(pending.seriesIds) || pending.seriesIds.length === 0)) return;
+
+  const res = isSessionDelete
+    ? await sendCloudHypertrophySessionDelete(pending.seriesIds, pending.linkedSessionIds || [])
+    : await sendCloudRowDelete(pending.tableKey, [pending.id]);
+  const modal = getDialogEl('cloudHistoryModal');
   const isModalOpen = Boolean(modal && modal.open);
   if (res && res.ok) {
+    const entityLabel = isSessionDelete
+      ? `Sessão (${pending.removedSeriesCount || pending.seriesIds.length} séries)`
+      : 'Registro';
     const msg = res.cloud
-      ? 'Registro excluído na nuvem.'
+      ? `${entityLabel} excluído(a) na nuvem.`
       : res.queued
-        ? 'Exclusão salva offline e enfileirada para o Sheets.'
-        : 'Registro excluído localmente.';
+        ? `Exclusão de ${entityLabel.toLowerCase()} salva offline e enfileirada para o Sheets.`
+        : `${entityLabel} excluído(a) localmente.`;
     if (isModalOpen) {
       setCloudHistoryStatus(msg, res.queued ? 'warn' : 'info');
     } else if (typeof showToast === 'function') {
@@ -66,7 +76,9 @@ async function commitCloudHistoryDelete(pending) {
     }
   } else {
     restoreLocalHistorySnapshot(pending.prevSnapshot);
-    const errMsg = (res && res.error) ? `Não foi possível excluir na nuvem (${res.error}). Registro restaurado.` : 'Falha na exclusão na nuvem. Registro restaurado.';
+    const errMsg = (res && res.error)
+      ? `Não foi possível excluir na nuvem (${res.error}). Dados restaurados.`
+      : 'Falha na exclusão na nuvem. Dados restaurados.';
     if (isModalOpen) {
       renderCloudHistoryModalList();
       setCloudHistoryStatus(errMsg, 'error');
@@ -93,13 +105,13 @@ function openCloudHistoryModal(initialTableKey) {
   }
   HISTORY_MODAL_STATE.editingId = null;
   setCloudHistoryStatus('');
-  const searchEl = document.getElementById('cloudHistorySearchInput');
+  const searchEl = getInputEl('cloudHistorySearchInput');
   if (searchEl) searchEl.value = HISTORY_MODAL_STATE.query || '';
 
   updateHistoryTableTabsUI();
   renderCloudHistoryModalList();
 
-  const modal = document.getElementById('cloudHistoryModal');
+  const modal = getDialogEl('cloudHistoryModal');
   if (!modal) return;
   if (!modal.dataset.pl40CloseBound) {
     modal.dataset.pl40CloseBound = '1';
@@ -145,7 +157,7 @@ function promotePendingHistoryDeleteToToast() {
 }
 
 function closeCloudHistoryModal() {
-  const modal = document.getElementById('cloudHistoryModal');
+  const modal = getDialogEl('cloudHistoryModal');
   if (!modal) return;
   try {
     if (typeof modal.close === 'function' && modal.open) {
@@ -248,6 +260,34 @@ function buildInlineEditFormHTML(tableKey, rec) {
     </div>`;
 }
 
+function renderSingleHistoryRecordCardHTML(tableKey, rec) {
+  const isEditing = HISTORY_MODAL_STATE.editingId === rec.id;
+  const safeId = escapeHtml(rec.id);
+  const safeTable = escapeHtml(tableKey);
+  const dateBR = escapeHtml(formatIsoDateToBR(rec.dateISO));
+  return `
+    <div data-hist-row="${safeId}" class="p-2.5 rounded-xl bg-black/60 border border-white/10">
+      <div class="flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">${dateBR}</span>
+            <span class="text-xs font-bold text-white truncate">${escapeHtml(rec.title)}</span>
+          </div>
+          <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">${escapeHtml(rec.subtitle)}</p>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button type="button" data-act="startEditHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Editar registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center active:scale-[0.97] transition-ui">
+            <i data-lucide="sliders" class="w-4 h-4"></i>
+          </button>
+          <button type="button" data-act="requestDeleteHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Excluir registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center active:scale-[0.97] transition-ui">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+      ${isEditing ? buildInlineEditFormHTML(tableKey, rec) : ''}
+    </div>`;
+}
+
 function renderCloudHistoryModalList() {
   const listEl = document.getElementById('cloudHistoryList');
   const countEl = document.getElementById('cloudHistoryCountLabel');
@@ -258,7 +298,7 @@ function renderCloudHistoryModalList() {
   const q = String(HISTORY_MODAL_STATE.query || '').trim().toLowerCase();
   const filtered = q
     ? allRecords.filter(r => (
-        `${r.dateISO} ${formatIsoDateToBR(r.dateISO)} ${r.title} ${r.subtitle} ${r.id}`.toLowerCase().includes(q)
+        `${r.dateISO} ${formatIsoDateToBR(r.dateISO)} ${r.title} ${r.subtitle} ${r.id} ${(r.raw && r.raw.sessionId) || ''}`.toLowerCase().includes(q)
       ))
     : allRecords;
 
@@ -272,34 +312,43 @@ function renderCloudHistoryModalList() {
     return;
   }
 
-  const slice = filtered.slice(0, 60);
-  listEl.innerHTML = slice.map(rec => {
-    const isEditing = HISTORY_MODAL_STATE.editingId === rec.id;
-    const safeId = escapeHtml(rec.id);
-    const safeTable = escapeHtml(tableKey);
-    const dateBR = escapeHtml(formatIsoDateToBR(rec.dateISO));
-    return `
-      <div data-hist-row="${safeId}" class="p-2.5 rounded-xl bg-black/60 border border-white/10">
-        <div class="flex items-center justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-zinc-300">${dateBR}</span>
-              <span class="text-xs font-bold text-white truncate">${escapeHtml(rec.title)}</span>
+  if (tableKey === 'hipertrofia' && typeof groupHypertrophyHistoryRecords === 'function') {
+    const allGroups = groupHypertrophyHistoryRecords(filtered);
+    const visibleGroups = [];
+    let shownCount = 0;
+    for (const grp of allGroups) {
+      if (visibleGroups.length > 0 && shownCount >= 60) break;
+      visibleGroups.push(grp);
+      shownCount += grp.seriesCount;
+    }
+
+    listEl.innerHTML = visibleGroups.map(grp => {
+      const safeGroupKey = escapeHtml(grp.groupKey);
+      const dateBR = escapeHtml(formatIsoDateToBR(grp.dateISO));
+      const tonLabel = `${Math.round(grp.totalTonnage).toLocaleString('pt-BR')} kg`;
+      const seriesLabel = `${grp.seriesCount} ${grp.seriesCount === 1 ? 'série' : 'séries'}`;
+      const cardsHtml = grp.records.map(rec => renderSingleHistoryRecordCardHTML(tableKey, rec)).join('');
+      return `
+        <section data-hist-session="${safeGroupKey}" class="rounded-2xl bg-white/5 border border-white/10 p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-mono font-bold text-white">Sessão ${dateBR}</span>
+                <span class="text-[11px] font-mono text-zinc-400">• ${seriesLabel} • ${tonLabel}</span>
+              </div>
             </div>
-            <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">${escapeHtml(rec.subtitle)}</p>
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button type="button" data-act="startEditHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Editar registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center active:scale-[0.97] transition-ui">
-              <i data-lucide="sliders" class="w-4 h-4"></i>
-            </button>
-            <button type="button" data-act="requestDeleteHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Excluir registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center active:scale-[0.97] transition-ui">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <button type="button" data-act="requestDeleteHistorySession" data-arg="${safeGroupKey}" aria-label="Excluir sessão de ${dateBR} (${seriesLabel})" class="px-2.5 min-h-[44px] rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-200 hover:text-red-400 text-[11px] font-bold flex items-center gap-1.5 shrink-0 active:scale-[0.97] transition-ui">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Excluir sessão</span>
             </button>
           </div>
-        </div>
-        ${isEditing ? buildInlineEditFormHTML(tableKey, rec) : ''}
-      </div>`;
-  }).join('');
+          <div class="space-y-1.5">${cardsHtml}</div>
+        </section>`;
+    }).join('');
+  } else {
+    const slice = filtered.slice(0, 60);
+    listEl.innerHTML = slice.map(rec => renderSingleHistoryRecordCardHTML(tableKey, rec)).join('');
+  }
 
   if (typeof safeCreateIcons === 'function') safeCreateIcons(listEl);
 }
@@ -324,7 +373,7 @@ async function saveEditHistoryRecord(tableKey, id) {
   const inputs = form.querySelectorAll('[data-hist-field]');
   inputs.forEach(inp => {
     const fieldName = inp.getAttribute('data-hist-field');
-    if (fieldName) patch[fieldName] = inp.value;
+    if (fieldName) patch[fieldName] = /** @type {HTMLInputElement} */ (inp).value;
   });
 
   const localRes = applyLocalHistoryUpdate(tableKey, id, patch);
@@ -352,6 +401,26 @@ async function saveEditHistoryRecord(tableKey, id) {
   }
 }
 
+function schedulePendingHistoryDelete(pending, bannerLabel) {
+  const scheduleExpire = (delay) => {
+    pending.timerId = setTimeout(() => {
+      const undoBtn = document.getElementById('cloudHistoryUndoBtn');
+      if (typeof document !== 'undefined' && undoBtn && document.activeElement === undoBtn) {
+        scheduleExpire(2000);
+        return;
+      }
+      if (HISTORY_MODAL_STATE.pendingDelete !== pending) return;
+      HISTORY_MODAL_STATE.pendingDelete = null;
+      hideCloudHistoryUndoBar();
+      commitCloudHistoryDelete(pending);
+    }, delay);
+  };
+
+  HISTORY_MODAL_STATE.pendingDelete = pending;
+  showCloudHistoryUndoBar(bannerLabel);
+  scheduleExpire(6000);
+}
+
 function requestDeleteHistoryRecord(tableKey, id) {
   if (HISTORY_MODAL_STATE.pendingDelete) {
     flushPendingHistoryDeleteNow();
@@ -370,33 +439,47 @@ function requestDeleteHistoryRecord(tableKey, id) {
   renderCloudHistoryModalList();
   setCloudHistoryStatus('');
 
-  const expiresAt = Date.now() + 6000;
-  const pending = {
+  schedulePendingHistoryDelete({
+    kind: 'single',
     tableKey,
     id,
     label,
     prevSnapshot,
-    expiresAt,
+    expiresAt: Date.now() + 6000,
     timerId: null
-  };
+  }, `Removido: ${label}`);
+}
 
-  const scheduleExpire = (delay) => {
-    pending.timerId = setTimeout(() => {
-      const undoBtn = document.getElementById('cloudHistoryUndoBtn');
-      if (typeof document !== 'undefined' && undoBtn && document.activeElement === undoBtn) {
-        scheduleExpire(2000);
-        return;
-      }
-      if (HISTORY_MODAL_STATE.pendingDelete !== pending) return;
-      HISTORY_MODAL_STATE.pendingDelete = null;
-      hideCloudHistoryUndoBar();
-      commitCloudHistoryDelete(pending);
-    }, delay);
-  };
+function requestDeleteHistorySession(groupKey) {
+  if (HISTORY_MODAL_STATE.pendingDelete) {
+    flushPendingHistoryDeleteNow();
+  }
+  const res = applyLocalHypertrophySessionDelete(groupKey);
+  if (!res || !res.ok) {
+    setCloudHistoryStatus((res && res.error) || 'Sessão não encontrada.', 'error');
+    return;
+  }
 
-  HISTORY_MODAL_STATE.pendingDelete = pending;
-  showCloudHistoryUndoBar(`Removido: ${label}`);
-  scheduleExpire(6000);
+  if (HISTORY_MODAL_STATE.editingId && res.seriesIds.includes(HISTORY_MODAL_STATE.editingId)) {
+    HISTORY_MODAL_STATE.editingId = null;
+  }
+  renderCloudHistoryModalList();
+  setCloudHistoryStatus('');
+
+  const dateBR = formatIsoDateToBR(res.dateISO || '');
+  const label = `Sessão ${dateBR} (${res.removedSeriesCount} ${res.removedSeriesCount === 1 ? 'série' : 'séries'})`;
+  schedulePendingHistoryDelete({
+    kind: 'hypertrophy_session',
+    tableKey: 'hipertrofia',
+    groupKey,
+    seriesIds: res.seriesIds,
+    linkedSessionIds: res.linkedSessionIds,
+    removedSeriesCount: res.removedSeriesCount,
+    label,
+    prevSnapshot: res.prevSnapshot,
+    expiresAt: Date.now() + 6000,
+    timerId: null
+  }, `Removida: ${label}`);
 }
 
 function exportActiveHistoryTableCsv() {

@@ -1,5 +1,24 @@
 # Changelog — PulseLift 40
 
+## [3.2.0] — 2026-12-28 (Onda 12 — Typecheck Full-Src, Exclusão Agrupada por Sessão e Smoke-Check Pós-Deploy no CI)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### Tipagem Estática em 100% dos Módulos do App (`tsc --noEmit`)
+- **Cobertura total (`tsconfig.json`, `src/data/*.js`, `src/core/*.js`, `src/ui/*.js`, `src/charts/*.js`):** `// @ts-check` estendido aos 24 módulos JS do bundle com **0 erros** e zero `@ts-ignore`; `src/core/globals.d.ts` enxugado de 127 para 18 linhas (apenas declarações ambientais do navegador, validando assinaturas reais entre módulos).
+- **3 bugs reais capturados pelo `tsc` e corrigidos:**
+  1. `src/charts/dashboard-cards.js`: `z2Buckets` descartava `fcFirstHalf`/`fcSecondHalf` antes do card de alerta de Zona 2 (agora preservados para detecção de drift cardíaco no Dashboard).
+  2. `src/ui/hypertrophy.js` + `src/ui/bio.js`: `executeSmartDeload()` lia `lastMotorReadiness` indefinido; agora `lastMotorReadiness` e `getLatestMotorReadiness()` são mantidos em `src/ui/bio.js`.
+  3. `src/charts/dashboard.js`: `renderDashboardBentoCockpit()` agora reutiliza `getLatestMotorReadiness()` com consistência em todo o app.
+
+### Exclusão Agrupada de Sessão de Hipertrofia no Histórico (`#cloudHistoryModal`)
+- **Agrupamento por `sessionId` (`src/core/history-crud.js`, `src/ui/history.js`, `src/core/events.js`):** a aba Hipertrofia do modal de Histórico agrupa as séries por sessão (`sid:<UUID>` ou fallback `date:<YYYY-MM-DD>` para registros legados), exibindo data, contagem de séries, tonelagem total e botão acessível (`>= 44×44 px`) **"Excluir sessão"**.
+- **Exclusão sincronizada com Undo de 6 s:** remove em 1 toque todas as séries da sessão em `Hipertrofia` e o registro vinculado em `Sessoes` (via `deleteRows` em lote com fallback offline), com barra **"Desfazer"** de 6 s (auto-promovida para toast ao fechar o modal) e rollback integral em caso de falha não transitória.
+
+### Smoke-Check Pós-Deploy Automatizado no CI
+- **Script reutilizável (`scripts/smoke-check.mjs`, `npm run smoke`):** valida produção ao vivo com retry contra latência de CDN — Pages HTTP 200, versão `v3.2.0`, CSP SHA-256 estrita (zero `'unsafe-inline'` em `script-src`, zero `on*=`), Zero-CDN, ausência de `Code.gs`, `/sw.js` versionado, `/manifest.webmanifest` válido, ping `GET` no Apps Script e `POST` sem token fail-closed (`UNAUTHORIZED`).
+- **Pipeline `.github/workflows/ci-deploy.yml`:** novo job `smoke-check` (actions pinadas por SHA) executado automaticamente após `deploy-pages` e `deploy-apps-script` usando `needs.deploy-pages.outputs.page_url`.
+
 ## [3.1.0] — 2026-12-28 (Ondas 10, 11A, 11B e 11C — CSP Estrita, SVG Acessível, CRUD v3, Deload Bell 2023 e Gate `tsc`)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).

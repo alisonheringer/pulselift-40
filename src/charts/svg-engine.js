@@ -1,3 +1,4 @@
+// @ts-check
 // PulseLift 40 - Motor SVG 2.0 (Splines Fritsch-Carlson, Touch Scrubbing 1:1, Lentes Duplas)
 
 const DASHBOARD_CHART_STATE = {};

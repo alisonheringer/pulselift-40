@@ -1,3 +1,4 @@
+// @ts-check
 // PulseLift 40 - Dashboard Cockpit & Dual Lenses Orchestrator (Onda 3)
 
 function setDashboardPeriod(periodKey, shouldSync = true) {
@@ -97,7 +98,7 @@ function getReferenceAnchorDate() {
   (dashboardData.hiitSessions || []).forEach(s => { if (s.dateISO) allDates.push(s.dateISO); });
   (dashboardData.z2Sessions || []).forEach(s => { if (s.dateISO) allDates.push(s.dateISO); });
   (dashboardData.bioHistory || []).forEach(s => { if (s.date) allDates.push(s.date); });
-  const inputDate = document.getElementById('workoutDate')?.value;
+  const inputDate = getInputVal('workoutDate');
   if (inputDate) allDates.push(inputDate);
   allDates.sort();
   const maxISO = allDates.length > 0 ? allDates[allDates.length - 1] : getLocalISODate();
@@ -385,7 +386,8 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     if (!pillsEl.dataset.pl40Delegated) {
       pillsEl.dataset.pl40Delegated = '1';
       pillsEl.addEventListener('click', (evt) => {
-        const btn = evt.target && evt.target.closest ? evt.target.closest('button[data-machine-pill]') : null;
+        const target = /** @type {HTMLElement | null} */ (evt.target);
+        const btn = target && target.closest ? target.closest('button[data-machine-pill]') : null;
         if (!btn) return;
         const rawVal = btn.getAttribute('data-machine-pill');
         setDashboardMachineFilter(rawVal === '__all__' ? '' : (rawVal || ''));

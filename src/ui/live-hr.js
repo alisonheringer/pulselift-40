@@ -1,3 +1,4 @@
+// @ts-check
 // PulseLift 40 - Live BLE Heart Rate Telemetry & Optional Morning Readiness UI (Onda 9.3 / 9.5 / 9.8)
 
 let bleHrControllerInstance = null;
@@ -145,8 +146,8 @@ function finalizeAutoHrr60Capture() {
   liveHrState.hrr60Result = result;
   liveHrState.hrr60State = result.available ? 'ready' : 'idle';
   if (result.available) {
-    const fcFinalEl = document.getElementById('hiitFcFinal');
-    const hrr60El = document.getElementById('hiitHrr60');
+    const fcFinalEl = getInputEl('hiitFcFinal');
+    const hrr60El = getInputEl('hiitHrr60');
     if (fcFinalEl && result.peakEndBpm) fcFinalEl.value = String(result.peakEndBpm);
     if (hrr60El && result.hrAt60Bpm) hrr60El.value = String(result.hrAt60Bpm);
     if (!appState.liveBleTelemetry) appState.liveBleTelemetry = { hiit: null, z2: null };
@@ -186,9 +187,9 @@ async function finishLiveBleSessionAndAutoFill() {
   if (!appState.liveBleTelemetry) appState.liveBleTelemetry = { hiit: null, z2: null };
 
   if (mode === '4x4') {
-    const fcMediaEl = document.getElementById('hiitFcMedia');
-    const fcFinalEl = document.getElementById('hiitFcFinal');
-    const hrr60El = document.getElementById('hiitHrr60');
+    const fcMediaEl = getInputEl('hiitFcMedia');
+    const fcFinalEl = getInputEl('hiitFcFinal');
+    const hrr60El = getInputEl('hiitHrr60');
     if (fcMediaEl && zoneSummary.avgHr) fcMediaEl.value = String(zoneSummary.avgHr);
     if (fcFinalEl) {
       const finalVal = (hrr && hrr.peakEndBpm) ? hrr.peakEndBpm : zoneSummary.maxHr;
@@ -208,10 +209,10 @@ async function finishLiveBleSessionAndAutoFill() {
     appState.hiitDirty = true;
     if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
   } else {
-    const z2FcEl = document.getElementById('z2Fc');
-    const z2FcMaxEl = document.getElementById('z2FcMax');
-    const z2Fc1El = document.getElementById('z2FcFirstHalf');
-    const z2Fc2El = document.getElementById('z2FcSecondHalf');
+    const z2FcEl = getInputEl('z2Fc');
+    const z2FcMaxEl = getInputEl('z2FcMax');
+    const z2Fc1El = getInputEl('z2FcFirstHalf');
+    const z2Fc2El = getInputEl('z2FcSecondHalf');
     if (z2FcEl && zoneSummary.avgHr) z2FcEl.value = String(zoneSummary.avgHr);
     if (z2FcMaxEl && zoneSummary.maxHr) z2FcMaxEl.value = String(zoneSummary.maxHr);
     if (z2Fc1El && halfInfo.fcFirstHalf) z2Fc1El.value = String(halfInfo.fcFirstHalf);
@@ -226,7 +227,7 @@ async function finishLiveBleSessionAndAutoFill() {
   const sessionRecord = {
     id: generateUUIDv4(),
     mode,
-    dateISO: document.getElementById(mode === 'z2' ? 'z2Date' : 'hiitDate')?.value || getLocalISODate(),
+    dateISO: getInputVal(mode === 'z2' ? 'z2Date' : 'hiitDate') || getLocalISODate(),
     startedAt: liveHrState.startedAt || Date.now(),
     endedAt: Date.now(),
     deviceName: liveHrState.deviceName || 'Cinta FC',
@@ -362,7 +363,7 @@ function renderLiveHrPanel() {
 // =========================================================================
 
 function openMorningReadinessModal() {
-  const dlg = document.getElementById('morningReadinessModal');
+  const dlg = getDialogEl('morningReadinessModal');
   if (!dlg) return;
   renderMorningReadinessModalBody();
   try {
@@ -378,7 +379,7 @@ function openMorningReadinessModal() {
 
 function closeMorningReadinessModal() {
   stopMorningRmssdCapture(false);
-  const dlg = document.getElementById('morningReadinessModal');
+  const dlg = getDialogEl('morningReadinessModal');
   if (!dlg) return;
   try {
     if (typeof dlg.close === 'function' && dlg.open) {
@@ -425,8 +426,8 @@ function stopMorningRmssdCapture(applyResult = true) {
     const avgHr = liveHrState.morningSamples.length > 0
       ? Math.round(liveHrState.morningSamples.reduce((a, s) => a + s.bpm, 0) / liveHrState.morningSamples.length)
       : null;
-    const hrEl = document.getElementById('morningRestingHrInput');
-    const rmssdEl = document.getElementById('morningRmssdInput');
+    const hrEl = getInputEl('morningRestingHrInput');
+    const rmssdEl = getInputEl('morningRmssdInput');
     if (hrEl && avgHr) hrEl.value = String(avgHr);
     if (rmssdEl && rmssdStats.available && rmssdStats.rmssd !== null) {
       rmssdEl.value = String(rmssdStats.rmssd);
@@ -454,11 +455,11 @@ function updateMorningReadinessLiveDisplay() {
 }
 
 function collectMorningReadinessDraft() {
-  const dateISO = document.getElementById('morningDateInput')?.value || getLocalISODate();
+  const dateISO = getInputVal('morningDateInput') || getLocalISODate();
   const numOrNull = (id) => {
-    const raw = document.getElementById(id)?.value;
-    if (raw === undefined || String(raw).trim() === '') return null;
-    const n = parseFloat(String(raw));
+    const raw = getInputVal(id);
+    if (raw === '') return null;
+    const n = parseFloat(raw);
     return Number.isFinite(n) ? n : null;
   };
   return {

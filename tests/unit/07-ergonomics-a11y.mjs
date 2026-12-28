@@ -43,6 +43,7 @@ export function register(test) {
     const css = readSrc('src/styles/theme.css');
     const tokens = parseRootTokens(css);
 
+    /** @type {Array<[string, string, number]>} */
     const requiredPairs = [
       ['--fg-primary', '--bg-oled', 4.5],
       ['--fg-primary', '--bg-card', 4.5],
@@ -165,6 +166,7 @@ export function register(test) {
     const catalogSrc = readSrc('src/ui/catalog.js');
     const hypSrc = readSrc('src/ui/hypertrophy.js');
 
+    /** @type {any} */
     let lastToast = null;
     let cloudSyncCalls = 0;
     const sb = {

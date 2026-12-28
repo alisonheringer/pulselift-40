@@ -237,6 +237,7 @@ export function register(test) {
     };
 
     const container = {
+      /** @type {any[]} */
       children: [],
       _innerHTML: '',
       set innerHTML(v) {

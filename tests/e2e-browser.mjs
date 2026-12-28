@@ -90,8 +90,11 @@ class CDPClient {
     this.consoleErrors = [];
     this.exceptions = [];
     this.externalRequests = [];
+    /** @type {WebSocket | null} */
+    this.ws = null;
   }
 
+  /** @returns {Promise<void>} */
   connect() {
     return new Promise((resolve, reject) => {
       if (typeof WebSocket !== 'function') {
@@ -125,6 +128,7 @@ class CDPClient {
 
   send(method, params = {}) {
     return new Promise((res, rej) => {
+      if (!this.ws) return rej(new Error('CDP WebSocket not connected'));
       const id = ++this.id;
       this.pending.set(id, { res, rej });
       this.ws.send(JSON.stringify({ id, method, params }));
@@ -144,7 +148,7 @@ class CDPClient {
   }
 
   close() {
-    try { this.ws.close(); } catch (e) {}
+    try { if (this.ws) this.ws.close(); } catch (e) {}
   }
 }
 
@@ -190,7 +194,7 @@ async function run() {
     `--user-data-dir=${userDataDir}`,
     'about:blank'
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  chrome.stderr.on('data', (chunk) => { chromeStderr += String(chunk); });
+  if (chrome.stderr) chrome.stderr.on('data', (chunk) => { chromeStderr += String(chunk); });
 
   let cdp = null;
   try {

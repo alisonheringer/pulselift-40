@@ -3,25 +3,7 @@
 
 /** @type {any} */
 let bleHrControllerInstance = null;
-/**
- * @type {{
- *   status: string,
- *   deviceName: string,
- *   currentBpm: number | null,
- *   startedAt: number | null,
- *   samples: Array<{ ts: number, bpm: number }>,
- *   rrIntervalsMs: number[],
- *   intervalMarks: number[],
- *   effortEndTs: number | null,
- *   hrr60State: string,
- *   hrr60Result: Record<string, any> | null,
- *   hrr60Timer: ReturnType<typeof setTimeout> | null,
- *   morningCaptureActive: boolean,
- *   morningSamples: Array<{ ts: number, bpm: number }>,
- *   morningRrMs: number[],
- *   morningTimer: ReturnType<typeof setTimeout> | null
- * }}
- */
+/** @type {LiveHrState} */
 let liveHrState = {
   status: 'idle',
   deviceName: '',

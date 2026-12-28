@@ -20,6 +20,7 @@ function loadTelemetrySandbox(extraGlobals = {}) {
   const syncSrc = readSrc('src/core/sync.js');
   const liveHrSrc = readSrc('src/ui/live-hr.js');
 
+  /** @type {Record<string, any>} */
   const sb = {
     console,
     Date,
@@ -224,7 +225,8 @@ export function register(test) {
         };
       },
       transaction: (storeName) => {
-        const map = stores.get(storeName);
+        const map = stores.get(storeName) || new Map();
+        /** @type {{ oncomplete: (() => void) | null, onerror: ((e?: any) => void) | null, objectStore: () => any }} */
         const tx = {
           oncomplete: null,
           onerror: null,
@@ -235,6 +237,7 @@ export function register(test) {
               setTimeout(() => { if (tx.oncomplete) tx.oncomplete(); }, 0);
             },
             getAll: () => {
+              /** @type {{ result: any[], onsuccess: (() => void) | null, onerror: ((e?: any) => void) | null }} */
               const req = { result: [...map.values()], onsuccess: null, onerror: null };
               setTimeout(() => { if (req.onsuccess) req.onsuccess(); }, 0);
               return req;
@@ -253,6 +256,7 @@ export function register(test) {
     const fakeIndexedDB = {
       open: (_name, version) => {
         openedVersion = version;
+        /** @type {{ onupgradeneeded: ((e: any) => void) | null, onsuccess: ((e: any) => void) | null, onerror: ((e: any) => void) | null }} */
         const req = { onupgradeneeded: null, onsuccess: null, onerror: null };
         setTimeout(() => {
           if (!stores.has('hr_sessions') && req.onupgradeneeded) {
@@ -272,7 +276,9 @@ export function register(test) {
     // Trigger v1 -> v2 upgrade via saveHrSessionToIDB
     await sb.saveHrSessionToIDB({ id: 'fresh-10d', mode: 'z2', startedAt: freshTs, samples: [{ ts: freshTs, bpm: 138 }] });
     // Seed an expired 95-day record directly into hr_sessions to verify pruneOldHrSessionsIDB
-    stores.get('hr_sessions').set('old-95d', { id: 'old-95d', mode: '4x4', startedAt: oldTs, samples: [{ ts: oldTs, bpm: 160 }] });
+    const hrStore = stores.get('hr_sessions');
+    assert.ok(hrStore, 'hr_sessions store must exist after v2 upgrade');
+    hrStore.set('old-95d', { id: 'old-95d', mode: '4x4', startedAt: oldTs, samples: [{ ts: oldTs, bpm: 160 }] });
 
     assert.equal(openedVersion, 2);
     assert.equal(stores.has('snapshots'), true);

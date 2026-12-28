@@ -223,6 +223,7 @@ export function register(test) {
     const utilsSrc = readSrc('src/core/utils.js');
     const hypSrc = readSrc('src/ui/hypertrophy.js');
 
+    /** @type {any} */
     let capturedToastOpts = null;
     const sandbox = {
       window: { innerWidth: 390 },
@@ -353,6 +354,7 @@ export function register(test) {
     const posted = [];
     const queued = [];
     const timers = [];
+    /** @type {any} */
     let toastArgs = null;
 
     const fakeModal = {

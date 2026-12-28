@@ -156,6 +156,7 @@ export function register(test) {
     assert.ok(bootSrc.includes('await flushPendingSyncQueue(true);\n  await syncFromGoogleSheets(false);'), 'online event must await flushPendingSyncQueue before syncFromGoogleSheets');
     assert.ok(!persistSrc.includes('setInterval'), 'Queue backoff must never use setInterval');
 
+    /** @type {(url?: any, opts?: any) => Promise<any>} */
     let fetchBehavior = () => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve('{"status":"ok","row":12}') });
     const toasts = [];
     const store = {};
@@ -186,6 +187,7 @@ export function register(test) {
     assert.equal(sandbox.computeSyncBackoffMs(20), 900000);
 
     // 2. Concurrent flush lock (isFlushing)
+    /** @type {any} */
     let releaseSlowFetch;
     const slowPromise = new Promise(r => { releaseSlowFetch = r; });
     fetchBehavior = () => slowPromise.then(() => ({ ok: true, status: 200, text: () => Promise.resolve('{"status":"ok","row":12}') }));

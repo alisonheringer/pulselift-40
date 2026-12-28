@@ -1,7 +1,6 @@
 // @ts-check
 // PulseLift 40 - Synapse Physiology Engine (Motor Evolutivo 2.1 - Ciencia Correta)
 
-/** @typedef {{ heightCm: number, birthYear: number, restingHr: number, maxHr: number, restingHrConfigured: boolean, sex: 'M' | 'F', weeklyForcaTarget: number, weeklyHiitTarget: number, weeklyZ2MinTarget: number }} UserProfile */
 /** @typedef {{ heightCm: number, birthYear: number, age: number, restingHr: number, restingHrConfigured: boolean, maxHr: number, hrr: number, z2Min: number, z2Max: number, z2Target: number, hiitMin: number, hiitMax: number, hiitCeiling90: number }} KarvonenZones */
 
 /** @type {UserProfile} */

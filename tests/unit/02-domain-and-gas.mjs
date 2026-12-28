@@ -350,7 +350,7 @@ export function register(test) {
         return null;
       }
     };
-    gasSandbox.SpreadsheetApp.openById = () => formulaMockSS;
+    gasSandbox.SpreadsheetApp.openById = () => /** @type {any} */ (formulaMockSS);
     const fixRes = cloneRealm(gasSandbox.fixSheetFormulasOnce());
     assert.equal(fixRes.status, 'ok');
     assert.equal(dashFormulas.B6, "=INDEX('P\u00e1gina1'!B2:B, COUNTA('P\u00e1gina1'!B2:B))");

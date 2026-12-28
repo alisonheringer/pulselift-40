@@ -87,6 +87,7 @@ export function register(test) {
 
     // 404 response must NEVER enter cache
     fetchMockResponse = { ok: false, status: 404, clone() { return this; } };
+    /** @type {any} */
     let responded404 = null;
     listeners.fetch({
       request: { method: 'GET', mode: 'navigate', url: 'https://alisonheringer.github.io/pulselift-40/index.html' },
@@ -99,6 +100,7 @@ export function register(test) {
 
     // 200 OK response MUST enter cache
     fetchMockResponse = { ok: true, status: 200, clone() { return this; } };
+    /** @type {any} */
     let responded200 = null;
     listeners.fetch({
       request: { method: 'GET', mode: 'navigate', url: 'https://alisonheringer.github.io/pulselift-40/index.html' },
@@ -124,6 +126,7 @@ export function register(test) {
     const svgSrc = readSrc('src/charts/svg-engine.js');
     const dashSrc = readSrc('src/charts/dashboard.js');
 
+    /** @type {any} */
     let delegatedClickHandler = null;
     const pillsEl = {
       dataset: {},

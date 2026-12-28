@@ -95,6 +95,7 @@ export function register(test) {
     const gasSrc = readSrc('apps-script/Code.gs');
     const dashFormulas = {};
     const dashValues = {};
+    /** @type {any} */
     let batchMatrix = null;
     const mockSS = {
       getSheetByName: (name) => {

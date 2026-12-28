@@ -44,6 +44,7 @@ const steps = [
   { name: 'typecheck', args: [tscBin, '--noEmit'] },
   { name: 'typecheck:sw', args: [tscBin, '-p', 'tsconfig.sw.json', '--noEmit'] },
   { name: 'typecheck:scripts', args: [tscBin, '-p', 'tsconfig.scripts.json', '--noEmit'] },
+  { name: 'typecheck:tests', args: [tscBin, '-p', 'tsconfig.tests.json', '--noEmit'] },
   { name: 'build', args: ['scripts/build.mjs'] },
   { name: 'test', args: ['scripts/test.mjs'] }
 ];
@@ -72,4 +73,4 @@ const testSummary = mPass ? `${mPass[1]}/${Number(mPass[1]) + Number(mPass[2])} 
 const e2eSummary = includeE2E ? ' | e2e=PASS' : '';
 const sec = ((Date.now() - t0) / 1000).toFixed(2);
 
-console.log(`OK verify:quiet | typecheck=OK(3/3) | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);
+console.log(`OK verify:quiet | typecheck=OK(4/4) | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);

@@ -718,7 +718,7 @@ function updateSetMachine(idx, newMachine) {
 function adjustWeight(idx, delta) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
-  const nextVal = Math.max(0, (parseInt(appState.sets[idx].weight, 10) || 0) + delta);
+  const nextVal = Math.max(0, (parseInt(String(appState.sets[idx].weight), 10) || 0) + delta);
   appState.sets[idx].weight = nextVal;
   const inputEl = getInputEl(`weightInput-${idx}`);
   if (inputEl) {
@@ -748,7 +748,7 @@ function setExactWeight(idx, val) {
 function adjustReps(idx, delta) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
-  const nextVal = Math.max(1, (parseInt(appState.sets[idx].reps, 10) || 1) + delta);
+  const nextVal = Math.max(1, (parseInt(String(appState.sets[idx].reps), 10) || 1) + delta);
   appState.sets[idx].reps = nextVal;
   const inputEl = getInputEl(`repsInput-${idx}`);
   if (inputEl) {
@@ -780,7 +780,7 @@ function toggleSetRir(idx, rirVal) {
   const clean = Math.max(0, Math.min(4, parseInt(rirVal, 10)));
   if (isNaN(clean)) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
-  const current = (appState.sets[idx].rir !== null && appState.sets[idx].rir !== undefined && appState.sets[idx].rir !== '')
+  const current = (appState.sets[idx].rir !== null && appState.sets[idx].rir !== undefined)
     ? Number(appState.sets[idx].rir)
     : null;
   appState.sets[idx].rir = (current === clean) ? null : clean;
@@ -832,7 +832,7 @@ function toggleAllBisets() {
   const nextState = !allDone;
   appState.sets.forEach(s => {
     s.completed = nextState;
-    appState.collapsedBisets[s.biset] = nextState;
+    appState.collapsedBisets[s.biset || 1] = nextState;
   });
   renderBisets();
   updateSummaryMetrics();

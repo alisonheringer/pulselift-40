@@ -19,7 +19,12 @@ const SYNC_BACKOFF_MAX_MS = 15 * 60 * 1000;
 const MACHINE_AXIS_STORAGE_KEY = 'pulselift40_machine_axes_v1';
 const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'arms', 'quad', 'hip', 'calves', 'core'];
 
+/**
+ * @param {any} raw
+ * @returns {Record<string, string>}
+ */
 function sanitizeMachineAxisOverrides(raw) {
+  /** @type {Record<string, string>} */
   const clean = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
   Object.keys(raw).slice(0, 120).forEach(k => {
@@ -32,7 +37,7 @@ function sanitizeMachineAxisOverrides(raw) {
   return clean;
 }
 
-/** @type {Record<string, any>} */
+/** @type {AppState} */
 let appState = {
   activeTab: 'hipertrofia',
   activePreset: 'suggested',
@@ -43,20 +48,15 @@ let appState = {
   dashboardZ2SurfaceFilter: 'all',
   dashboardBioLens: 'pct',
   dashboardSelectedMachine: '',
-  /** @type {Record<string, boolean>} */
   collapsedBisets: {},
-  /** @type {Array<Record<string, any>>} */
   customBaseSets: JSON.parse(JSON.stringify(DEFAULT_BASE_SETS)),
-  /** @type {Array<Record<string, any>>} */
   sets: [],
   sheetsWebhookUrl: DEFAULT_WEBHOOK_URL,
   sheetsApiToken: '',
   remoteSchemaVersion: SCHEMA_PL40.version,
   lastCloudSyncISO: '',
   userProfile: { ...DEFAULT_USER_PROFILE },
-  /** @type {Record<string, string>} */
   machineAxisOverrides: {},
-  /** @type {{ hiit: Record<string, any> | null, z2: Record<string, any> | null }} */
   liveBleTelemetry: { hiit: null, z2: null },
   bioDirty: false,
   hiitDirty: false,
@@ -64,7 +64,7 @@ let appState = {
 };
 
 
-/** @type {{ hypertrophySessions: Array<Record<string, any>>, sessions: Array<Record<string, any>>, hiitSessions: Array<Record<string, any>>, z2Sessions: Array<Record<string, any>>, bioHistory: Array<Record<string, any>>, readinessHistory: Array<Record<string, any>> }} */
+/** @type {DashboardData} */
 let dashboardData = {
   hypertrophySessions: [],
   sessions: [],

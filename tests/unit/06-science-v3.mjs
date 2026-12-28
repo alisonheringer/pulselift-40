@@ -7,6 +7,7 @@ function makePhysioSandbox(extraScripts = [], extraGlobals = {}) {
   const physioSrc = readSrc('src/core/physiology.js');
   const physioLoadSrc = readSrc('src/core/physiology-load.js');
   const utilsSrc = readSrc('src/core/utils.js');
+  /** @type {Record<string, any>} */
   const sandbox = {
     window: {},
     console,

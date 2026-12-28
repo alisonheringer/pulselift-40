@@ -577,7 +577,8 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         if (result.duplicate) {
           showToast(`Registro já confirmado na linha ${result.row} da aba ${result.sheet || payload.sheet} (anti-duplicidade).`);
         } else {
-          showToast(`Gravado na linha ${result.row} da aba ${result.sheet || payload.sheet} (${payload.count} registro${payload.count > 1 ? 's' : ''})!`);
+          const rowCount = Number(payload.count || 0);
+          showToast(`Gravado na linha ${result.row} da aba ${result.sheet || payload.sheet} (${rowCount} registro${rowCount > 1 ? 's' : ''})!`);
         }
       } catch (err) {
         if (err.isNetworkError || err.isServerError) {

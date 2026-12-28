@@ -9,6 +9,9 @@ import {
   validateManifest
 } from '../../scripts/smoke-check.mjs';
 
+/**
+ * @param {{ online?: boolean, webhookUrl?: string, fetchImpl?: ((url: any, opts?: any) => Promise<any>) | null }} [opts]
+ */
 function buildHistorySandbox({ online = true, webhookUrl = '', fetchImpl = null } = {}) {
   const files = [
     'src/data/schema.js',

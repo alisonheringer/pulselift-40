@@ -317,6 +317,7 @@ function normalizeSetsOrder() {
     groupMap[key].push(s);
   });
 
+  /** @type {Record<string, boolean>} */
   const newCollapsed = {};
   const rebuiltSets = [];
   let serieCounter = 1;

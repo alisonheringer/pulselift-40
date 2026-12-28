@@ -1,5 +1,17 @@
 # Changelog — PulseLift 40
 
+## [3.5.0] — 2026-12-28 (Onda 15 — Tipos de Domínio Explícitos, 5 Flags Estritas e Typecheck em 100% dos Testes)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### Tipos de Domínio Explícitos (`src/core/globals.d.ts`, `src/core/persistence.js`, `src/ui/live-hr.js`)
+- **Fim do `Record<string, any>` nos estados centrais:** `appState`, `dashboardData` e `liveHrState` agora são tipados por interfaces explícitas de domínio (`AppState`, `DashboardData`, `WorkoutSet`, `HypertrophySession`, `SessionLogEntry`, `HiitSession`, `Z2Session`, `BioEntry`, `ReadinessEntry`, `UserProfile`, `BleLiveTelemetry`, `Hrr60Result`, `LiveHrState`) em `src/core/globals.d.ts`, permitindo ao `tsc` detectar typos de campos e inconsistências estruturais nos 24 módulos de `src/`.
+- **Bug de consistência capturado e corrigido:** em `src/core/history-crud.js` (`applyLocalHistoryUpdate`), mover uma série de hipertrofia para uma nova data passava a criar a nova `HypertrophySession` sem `reps`, `setsCount`, `peak1RM` e `avg1RM`; agora todos os agregados são calculados corretamente. Também corrigidos tipos de retorno/nulidade em `sanitizeMachineAxisOverrides`, `reindexBisetsAndSeries`, `sync-payload.js`, `sync.js` e `hypertrophy.js`.
+
+### 5 Flags Estritas de Compilação + 4º Projeto Estrito (`tsconfig.tests.json`)
+- **Endurecimento transversal:** `tsconfig.json`, `tsconfig.sw.json`, `tsconfig.scripts.json` e o novo `tsconfig.tests.json` habilitam conjuntamente `strictNullChecks`, `strictFunctionTypes`, `strictBindCallApply`, `noImplicitThis` e `noFallthroughCasesInSwitch` com **0 erros** e **zero `@ts-ignore`**, sem adicionar nenhuma dependência npm.
+- **100% da suíte de testes sob typecheck (`tsconfig.tests.json`):** cobre todos os módulos em `tests/unit/*.mjs` e `tests/e2e-browser.mjs` (com declarações ambientais Node em `types/node-scripts.d.ts`), integrado ao `npm run typecheck`, `npm run verify:quiet` (`typecheck=OK(4/4)`) e CI.
+
 ## [3.4.0] — 2026-12-28 (Onda 14 — `strictNullChecks: true` Unificado em 100% de `src/`, Smoke-Check `batchDeleteRows` e Benchmark E2E INP Mediana-de-3)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).

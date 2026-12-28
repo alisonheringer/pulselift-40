@@ -9,6 +9,10 @@
     "noEmit": true,
     "strict": false,
     "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictBindCallApply": true,
+    "noImplicitThis": true,
+    "noFallthroughCasesInSwitch": true,
     "noImplicitAny": false,
     "skipLibCheck": true
   },

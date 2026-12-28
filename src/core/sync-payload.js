@@ -191,7 +191,7 @@ function buildPayloadForTarget(target, options = {}) {
       const hipRows = completedSets.map((s, idx) => {
         const w = Number(s.weight) || 0;
         const r = Number(s.reps) || 0;
-        const rirVal = (s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir)))
+        const rirVal = (s.rir !== null && s.rir !== undefined && Number.isFinite(Number(s.rir)))
           ? Number(s.rir)
           : '';
         const ton = w * r;

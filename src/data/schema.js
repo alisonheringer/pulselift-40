@@ -158,7 +158,7 @@ let LAST_WORKOUT_DATE_FULL = '';
 let LAST_WORKOUT_SETS = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
 
 // Configuracao de nuvem fica exclusivamente no armazenamento local do usuario (seguro para GitHub Pages publico)
-const APP_VERSION = '3.4.0';
+const APP_VERSION = '3.5.0';
 const DEFAULT_WEBHOOK_URL = '';
 const SHEETS_WEBHOOK_STORAGE_KEY = 'pulselift40_sheets_webhook';
 const SHEETS_LAST_CI_WEBHOOK_KEY = 'pulselift40_last_ci_webhook';

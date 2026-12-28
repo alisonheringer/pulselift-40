@@ -669,12 +669,19 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
           existingTarget.tonnage = existingTarget.sets.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
         }
       } else {
+        const w = Number(found.weight) || 0;
+        const r = Number(found.reps) || 0;
+        const estRm = typeof estimate1RM === 'function' ? Number(estimate1RM(w, r, found.rir).toFixed(1)) : w;
         nextSessions.push({
           dateISO: found.dateISO,
           date: formatIsoDateToBR(found.dateISO),
           sessionId: found.sessionId || '',
           sets: [found],
-          tonnage: (Number(found.weight) || 0) * (Number(found.reps) || 0)
+          tonnage: w * r,
+          reps: r,
+          setsCount: 1,
+          peak1RM: estRm,
+          avg1RM: estRm
         });
       }
       nextSessions.sort((a, b) => String(a.dateISO || '').localeCompare(String(b.dateISO || '')));

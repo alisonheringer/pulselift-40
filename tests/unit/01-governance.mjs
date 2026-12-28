@@ -39,13 +39,13 @@ export function register(test) {
     }
   });
 
-  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.3.0 across repo
-  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.3.0 across package, schema, SW, UI, CHANGELOG', () => {
+  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.4.0 across repo
+  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.4.0 across package, schema, SW, UI, CHANGELOG', () => {
     const pkg = JSON.parse(readSrc('package.json'));
-    assert.equal(pkg.version, '3.3.0');
+    assert.equal(pkg.version, '3.4.0');
     assert.ok(String(pkg.engines && pkg.engines.node || '').includes('24'), 'engines.node must require Node 24');
-    assert.ok(String(pkg.scripts.typecheck || '').includes('tsc --noEmit'), 'package.json typecheck must run base tsc');
-    assert.ok(String(pkg.scripts.typecheck || '').includes('tsconfig.strict.json'), 'package.json typecheck must run tsconfig.strict.json');
+    assert.ok(String(pkg.scripts.typecheck || '').includes('tsc --noEmit'), 'package.json typecheck must run base strict tsc');
+    assert.ok(!String(pkg.scripts.typecheck || '').includes('tsconfig.strict.json'), 'package.json typecheck must not reference obsolete tsconfig.strict.json');
     assert.ok(String(pkg.scripts.typecheck || '').includes('tsconfig.sw.json'), 'package.json typecheck must run tsconfig.sw.json');
     assert.ok(String(pkg.scripts.typecheck || '').includes('tsconfig.scripts.json'), 'package.json typecheck must run tsconfig.scripts.json');
     assert.equal(pkg.scripts.smoke, 'node scripts/smoke-check.mjs', 'package.json must expose smoke script');
@@ -57,7 +57,7 @@ export function register(test) {
     assert.equal(schemaSyncCheck.inSync, true, 'SCHEMA_PL40 in Code.gs diverged from src/data/schema.js. Run: npm run schema:sync');
 
     const schemaSrc = readSrc('src/data/schema.js');
-    assert.ok(schemaSrc.includes("const APP_VERSION = '3.3.0';"), 'APP_VERSION in schema.js must match package.json 3.3.0');
+    assert.ok(schemaSrc.includes("const APP_VERSION = '3.4.0';"), 'APP_VERSION in schema.js must match package.json 3.4.0');
 
     const frontSchema = loadSchemaFromFile('src/data/schema.js');
     const gasSchema = loadSchemaFromFile('apps-script/Code.gs');
@@ -85,12 +85,12 @@ export function register(test) {
 
     const shellHtml = readSrc('src/ui/shell.html');
     const modalsHtml = readSrc('src/ui/modals.html');
-    assert.ok(shellHtml.includes('v3.3.0'), 'UI shell must display unified version v3.3.0');
-    assert.ok(modalsHtml.includes('v3.3.0'), 'UI modals must display unified version v3.3.0');
+    assert.ok(shellHtml.includes('v3.4.0'), 'UI shell must display unified version v3.4.0');
+    assert.ok(modalsHtml.includes('v3.4.0'), 'UI modals must display unified version v3.4.0');
     const changelog = readSrc('CHANGELOG.md');
-    assert.ok(changelog.includes('## [3.3.0]'), 'CHANGELOG.md must document release 3.3.0');
+    assert.ok(changelog.includes('## [3.4.0]'), 'CHANGELOG.md must document release 3.4.0');
     const distSw = fs.readFileSync(path.join(ROOT, 'dist', 'sw.js'), 'utf8');
-    assert.ok(/pulselift40-shell-3\.3\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
+    assert.ok(/pulselift40-shell-3\.4\.0-[0-9a-f]{8}/.test(distSw), 'dist/sw.js must carry versioned build hash cache name');
   });
 
   // 4. Governance: dist/index.html hygiene, CSP, no Code.gs embedded, no window.name, no gviz, no token= in URL

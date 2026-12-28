@@ -152,6 +152,10 @@ function hideToastNotification() {
   }
 }
 
+/**
+ * @param {string} msg
+ * @param {Record<string, any> | null} [options]
+ */
 function showToast(msg, options = null) {
   const toast = document.getElementById('toastNotification');
   const msgEl = document.getElementById('toastMessage');

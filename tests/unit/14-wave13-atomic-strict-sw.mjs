@@ -298,15 +298,13 @@ export function register(test) {
     assert.equal(calls[1].operations.length, 2);
   });
 
-  // 13.2 & 13.3 Static typecheck configs governance (strictNullChecks + SW + scripts, zero @ts-ignore)
+  // 13.2 & 13.3 Static typecheck configs governance (unified strictNullChecks + SW + scripts, zero @ts-ignore)
   test('Wave 13.2/13.3: strictNullChecks, SW WebWorker and scripts tsconfigs are active with zero @ts-ignore', () => {
-    const strictCfg = JSON.parse(readSrc('tsconfig.strict.json'));
-    assert.equal(strictCfg.compilerOptions.strictNullChecks, true);
-    assert.ok(strictCfg.include.includes('src/core/physiology.js'));
-    assert.ok(strictCfg.include.includes('src/core/physiology-load.js'));
-    assert.ok(strictCfg.include.includes('src/core/hr-analytics.js'));
-    assert.ok(strictCfg.include.includes('src/core/ble-hr.js'));
-    assert.ok(strictCfg.include.includes('src/core/history-crud.js'));
+    const rootCfg = JSON.parse(readSrc('tsconfig.json'));
+    assert.equal(rootCfg.compilerOptions.strictNullChecks, true);
+    assert.ok(rootCfg.include.includes('src/core/*.js'));
+    assert.ok(rootCfg.include.includes('src/ui/*.js'));
+    assert.ok(rootCfg.include.includes('src/charts/*.js'));
 
     const swCfg = JSON.parse(readSrc('tsconfig.sw.json'));
     assert.equal(swCfg.compilerOptions.strictNullChecks, true);

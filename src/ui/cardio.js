@@ -6,20 +6,22 @@ function switchCardioMode(mode, shouldSync = true) {
   const btn4x4 = document.getElementById('cardioBtn-4x4');
   const btnZ2 = document.getElementById('cardioBtn-z2');
 
-  if (mode === '4x4') {
-    mod4x4.classList.remove('hidden');
-    modZ2.classList.add('hidden');
-    btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
-    btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
-    btn4x4.setAttribute('aria-selected', 'true');
-    btnZ2.setAttribute('aria-selected', 'false');
-  } else {
-    mod4x4.classList.add('hidden');
-    modZ2.classList.remove('hidden');
-    btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
-    btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
-    btnZ2.setAttribute('aria-selected', 'true');
-    btn4x4.setAttribute('aria-selected', 'false');
+  if (mod4x4 && modZ2 && btn4x4 && btnZ2) {
+    if (mode === '4x4') {
+      mod4x4.classList.remove('hidden');
+      modZ2.classList.add('hidden');
+      btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5';
+      btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+      btn4x4.setAttribute('aria-selected', 'true');
+      btnZ2.setAttribute('aria-selected', 'false');
+    } else {
+      mod4x4.classList.add('hidden');
+      modZ2.classList.remove('hidden');
+      btnZ2.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringStand border border-ringStand/50 flex items-center justify-center gap-1.5';
+      btn4x4.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5';
+      btnZ2.setAttribute('aria-selected', 'true');
+      btn4x4.setAttribute('aria-selected', 'false');
+    }
   }
   if (typeof renderLiveHrPanel === 'function') renderLiveHrPanel();
   if (shouldSync) syncState();
@@ -99,7 +101,7 @@ function updateHiitAnalysis() {
     if (vo2.vo2Interval > 0) {
       const age = profile && typeof computeAgeFromBirthYear === 'function' ? computeAgeFromBirthYear(profile.birthYear) : 40;
       const friend = typeof lookupFriend2022Vo2Percentile === 'function'
-        ? lookupFriend2022Vo2Percentile(vo2.vo2MaxEst, age, profile && profile.sex)
+        ? lookupFriend2022Vo2Percentile(vo2.vo2MaxEst, age, (profile && profile.sex) || undefined)
         : null;
       const pctSuffix = friend && friend.available ? ` • P${friend.percentile} FRIEND` : '';
       vo2BadgeEl.textContent = `VO2máx est.: ${vo2.vo2MaxEst.toFixed(1).replace('.', ',')} ml/kg/min${pctSuffix}`;

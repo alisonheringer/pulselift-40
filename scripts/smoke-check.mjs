@@ -136,11 +136,11 @@ function parseArgs(argv) {
   return opts;
 }
 
-async function fetchWithTimeout(url, options, timeoutMs) {
+async function fetchWithTimeout(url, options, timeoutMs, fetchImpl = fetch) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    return await fetchImpl(url, { ...options, signal: controller.signal });
   } finally {
     clearTimeout(timer);
   }
@@ -150,8 +150,14 @@ async function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function checkAppsScriptEndpoint(webhookUrl, timeoutMs) {
-  const pingRes = await fetchWithTimeout(webhookUrl, { method: 'GET', redirect: 'follow' }, timeoutMs);
+/**
+ * Probe Apps Script Web App GET ping + fail-closed unauthenticated POST endpoints (sync + batchDeleteRows).
+ * @param {string} webhookUrl
+ * @param {number} [timeoutMs]
+ * @param {typeof fetch} [fetchImpl]
+ */
+export async function checkAppsScriptEndpoint(webhookUrl, timeoutMs = 15000, fetchImpl = fetch) {
+  const pingRes = await fetchWithTimeout(webhookUrl, { method: 'GET', redirect: 'follow' }, timeoutMs, fetchImpl);
   if (!pingRes.ok) {
     throw new Error(`Apps Script GET ping HTTP ${pingRes.status}`);
   }
@@ -165,7 +171,7 @@ async function checkAppsScriptEndpoint(webhookUrl, timeoutMs) {
     redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify({ action: 'sync' })
-  }, timeoutMs);
+  }, timeoutMs, fetchImpl);
   if (!postRes.ok) {
     throw new Error(`Apps Script unauth POST HTTP ${postRes.status}`);
   }
@@ -173,7 +179,29 @@ async function checkAppsScriptEndpoint(webhookUrl, timeoutMs) {
   if (postJson.status !== 'error' || postJson.code !== 'UNAUTHORIZED') {
     throw new Error(`Apps Script fail-closed violation: expected UNAUTHORIZED, got ${JSON.stringify(postJson)}`);
   }
-  return { schemaVersion: pingJson.schemaVersion || '', failClosed: postJson.code };
+
+  const batchRes = await fetchWithTimeout(webhookUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'batchDeleteRows',
+      operations: [{ target: 'hipertrofia', ids: ['00000000-0000-4000-8000-000000000000'] }]
+    })
+  }, timeoutMs, fetchImpl);
+  if (!batchRes.ok) {
+    throw new Error(`Apps Script unauth batchDeleteRows HTTP ${batchRes.status}`);
+  }
+  const batchJson = JSON.parse(await batchRes.text());
+  if (batchJson.status !== 'error' || batchJson.code !== 'UNAUTHORIZED') {
+    throw new Error(`Apps Script batchDeleteRows fail-closed violation: expected UNAUTHORIZED, got ${JSON.stringify(batchJson)}`);
+  }
+
+  return {
+    schemaVersion: pingJson.schemaVersion || '',
+    failClosed: postJson.code,
+    batchDeleteFailClosed: batchJson.code
+  };
 }
 
 async function runCli() {
@@ -226,7 +254,7 @@ async function runCli() {
   if (webhookUrl) {
     try {
       const gas = await checkAppsScriptEndpoint(webhookUrl, opts.timeoutMs);
-      gasSummary = `ping:ok(schema:${gas.schemaVersion}),fail-closed:${gas.failClosed}`;
+      gasSummary = `ping:ok(schema:${gas.schemaVersion}),fail-closed:${gas.failClosed},batchDelete:${gas.batchDeleteFailClosed}`;
     } catch (err) {
       console.error(`FAIL smoke-check (Apps Script): ${err && err.message ? err.message : String(err)}`);
       process.exit(1);

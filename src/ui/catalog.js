@@ -8,10 +8,15 @@ function saveCatalog(syncCloud = true) {
   if (syncCloud && typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
 }
 
+/**
+ * @param {string} machineName
+ * @returns {{ weight: number, reps: number, e1rm: number, dateISO: string, fromHistory: boolean } | null}
+ */
 function getMachineBestPR(machineName) {
   const targetKey = String(machineName || '').trim().toLowerCase();
   if (!targetKey) return null;
 
+  /** @type {{ weight: number, reps: number, e1rm: number, dateISO: string, fromHistory: boolean } | null} */
   let best = null;
   const inspectSet = (setItem, dateISO, fromHistory) => {
     if (!setItem) return;

@@ -1,5 +1,19 @@
 # Changelog — PulseLift 40
 
+## [3.4.0] — 2026-12-28 (Onda 14 — `strictNullChecks: true` Unificado em 100% de `src/`, Smoke-Check `batchDeleteRows` e Benchmark E2E INP Mediana-de-3)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### `strictNullChecks: true` Unificado em 100% do Código (3/3 Projetos Estritos, Zero Bridge, Zero `@ts-ignore`)
+- **Unificação em `tsconfig.json`:** `strictNullChecks: true` ativado diretamente sobre todos os **24 módulos JS de `src/`**, eliminando os arquivos transitórios `tsconfig.strict.json` e `types/strict-bridge.d.ts` e consolidando `npm run typecheck` e `scripts/verify_quiet.mjs` em **3/3 projetos estritos** (`tsconfig.json`, `tsconfig.sw.json`, `tsconfig.scripts.json`) sem nenhuma nova dependência npm.
+- **Tipagem JSDoc e guards de nulidade reais:** tipagem de `appState`, `dashboardData`, `HISTORY_MODAL_STATE`, `liveHrState`, `showToast`, `submitToSheets` e `getMachineBestPR`; adição de guards explícitos de nulidade em `src/core/persistence.js` (`res.data`), `src/core/sync.js` (`fcMax !== null && Number.isFinite(fcMax)`), `src/ui/cardio.js` (elementos de aba + sexo opcional), `src/ui/history.js` (`localRes.row` e `seriesIds`) e `src/ui/live-hr.js` (`bpm` e `hrrReadyResult`).
+
+### Smoke-Check Pós-Deploy Expandido para `batchDeleteRows`
+- **`scripts/smoke-check.mjs`:** `checkAppsScriptEndpoint` (agora exportada e testável unitariamente) passa a sondar em produção, além do `GET` ping (`schema:3.0.0`) e `POST sync` sem token (`UNAUTHORIZED`), um `POST` sem token para `action: 'batchDeleteRows'` validando resposta fail-closed `{ status: 'error', code: 'UNAUTHORIZED' }` sem tocar em dados reais da planilha.
+
+### Estabilidade do Benchmark E2E INP sob CPU 4× (`tests/e2e-browser.mjs`)
+- **Mediana de 3 interações reais:** o gate `P.4` sob throttling `4x CPU` mede 3 cliques distintos entre abas (`cardio` → `impedancia` → `hipertrofia`) via Event Timing API, exigindo `mediana < 200 ms` (CWV INP bom) e `máximo < 600 ms` (sem travamento catastrófico), eliminando falsos negativos por jitter pontual de agendador do SO.
+
 ## [3.3.0] — 2026-12-28 (Onda 13 — `batchDeleteRows` Atômico no Apps Script, `strictNullChecks` no Core Científico e Typecheck de SW + Scripts)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária; ação `deleteRows` preservada para exclusões unitárias e itens offline legados).

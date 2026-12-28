@@ -1,10 +1,14 @@
 // @ts-check
 let isRestoringState = false;
+/** @type {any} */
 let wakeLockSentinel = null;
 let isSyncInProgress = false;
 let isFlushing = false;
+/** @type {ReturnType<typeof setTimeout> | null} */
 let deepSyncTimer = null;
+/** @type {Record<string, any> | null} */
 let pendingDeepSnapshot = null;
+/** @type {Record<string, boolean>} */
 const inFlightSubmissions = {};
 let lastSubmittedHash = '';
 let lastSubmittedAt = 0;
@@ -28,6 +32,7 @@ function sanitizeMachineAxisOverrides(raw) {
   return clean;
 }
 
+/** @type {Record<string, any>} */
 let appState = {
   activeTab: 'hipertrofia',
   activePreset: 'suggested',
@@ -38,14 +43,20 @@ let appState = {
   dashboardZ2SurfaceFilter: 'all',
   dashboardBioLens: 'pct',
   dashboardSelectedMachine: '',
+  /** @type {Record<string, boolean>} */
   collapsedBisets: {},
+  /** @type {Array<Record<string, any>>} */
   customBaseSets: JSON.parse(JSON.stringify(DEFAULT_BASE_SETS)),
+  /** @type {Array<Record<string, any>>} */
   sets: [],
   sheetsWebhookUrl: DEFAULT_WEBHOOK_URL,
   sheetsApiToken: '',
   remoteSchemaVersion: SCHEMA_PL40.version,
+  lastCloudSyncISO: '',
   userProfile: { ...DEFAULT_USER_PROFILE },
+  /** @type {Record<string, string>} */
   machineAxisOverrides: {},
+  /** @type {{ hiit: Record<string, any> | null, z2: Record<string, any> | null }} */
   liveBleTelemetry: { hiit: null, z2: null },
   bioDirty: false,
   hiitDirty: false,
@@ -53,6 +64,7 @@ let appState = {
 };
 
 
+/** @type {{ hypertrophySessions: Array<Record<string, any>>, sessions: Array<Record<string, any>>, hiitSessions: Array<Record<string, any>>, z2Sessions: Array<Record<string, any>>, bioHistory: Array<Record<string, any>>, readinessHistory: Array<Record<string, any>> }} */
 let dashboardData = {
   hypertrophySessions: [],
   sessions: [],
@@ -973,8 +985,8 @@ async function importConfigBackupFile(fileInput) {
           reader.readAsText(file);
         });
     const res = parseAndValidateConfigBackup(text);
-    if (!res.ok) {
-      showToast(res.error);
+    if (!res.ok || !res.data) {
+      showToast(res.error || 'Backup inválido.');
       return;
     }
     applyConfigBackupObject(res.data);

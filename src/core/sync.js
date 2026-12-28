@@ -502,6 +502,11 @@ async function syncFromGoogleSheets(manualNotify = false) {
   }
 }
 
+/**
+ * @param {string} target
+ * @param {boolean} [bypassPartialCheck]
+ * @param {Record<string, any> | null} [sessionMetaInput]
+ */
 async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInput = null) {
   if (inFlightSubmissions[target]) return;
 
@@ -593,6 +598,12 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
     }
 
     if (deliveredOrQueued) {
+      /**
+       * @param {string} dateISO
+       * @param {string} type
+       * @param {number | null} [fallbackDur]
+       * @param {string} [fallbackNotes]
+       */
       const recordLocalSession = (dateISO, type, fallbackDur = null, fallbackNotes = '') => {
         const dur = sessionMeta.durationMin !== null ? sessionMeta.durationMin : fallbackDur;
         const srpe = sessionMeta.srpe;
@@ -685,7 +696,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
           fcFirstHalf: Number.isFinite(fcFirstHalf) ? fcFirstHalf : null,
           fcSecondHalf: Number.isFinite(fcSecondHalf) ? fcSecondHalf : null,
           driftPct: driftInfo.available ? driftInfo.driftPct : null,
-          fcMax: isNaN(fcMax) ? null : fcMax,
+          fcMax: (fcMax !== null && Number.isFinite(fcMax)) ? fcMax : null,
           timeInZoneSec: (bleZ2 && Number.isFinite(Number(bleZ2.timeInZoneSec))) ? Number(bleZ2.timeInZoneSec) : null,
           hrSource: (bleZ2 && bleZ2.hrSource === 'ble') ? 'ble' : 'manual',
           notes

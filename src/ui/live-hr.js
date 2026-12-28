@@ -1,7 +1,27 @@
 // @ts-check
 // PulseLift 40 - Live BLE Heart Rate Telemetry & Optional Morning Readiness UI (Onda 9.3 / 9.5 / 9.8)
 
+/** @type {any} */
 let bleHrControllerInstance = null;
+/**
+ * @type {{
+ *   status: string,
+ *   deviceName: string,
+ *   currentBpm: number | null,
+ *   startedAt: number | null,
+ *   samples: Array<{ ts: number, bpm: number }>,
+ *   rrIntervalsMs: number[],
+ *   intervalMarks: number[],
+ *   effortEndTs: number | null,
+ *   hrr60State: string,
+ *   hrr60Result: Record<string, any> | null,
+ *   hrr60Timer: ReturnType<typeof setTimeout> | null,
+ *   morningCaptureActive: boolean,
+ *   morningSamples: Array<{ ts: number, bpm: number }>,
+ *   morningRrMs: number[],
+ *   morningTimer: ReturnType<typeof setTimeout> | null
+ * }}
+ */
 let liveHrState = {
   status: 'idle',
   deviceName: '',
@@ -296,11 +316,13 @@ function renderLiveHrPanel() {
   const isConnected = liveHrState.status === 'connected';
   const isBusy = liveHrState.status === 'connecting' || liveHrState.status === 'reconnecting';
   const bpm = liveHrState.currentBpm;
-  const pctMax = (Number.isFinite(bpm) && zones.maxHr > 0) ? Math.round((bpm / zones.maxHr) * 100) : null;
+  const pctMax = (bpm !== null && Number.isFinite(bpm) && zones.maxHr > 0) ? Math.round((bpm / zones.maxHr) * 100) : null;
   const zoneInfo = classifyCurrentHrZone(bpm, zones);
   const mode = appState.cardioMode === 'z2' ? 'z2' : '4x4';
   const isMeasuringHrr = liveHrState.hrr60State === 'measuring';
-  const hasHrrReady = liveHrState.hrr60State === 'ready' && liveHrState.hrr60Result && liveHrState.hrr60Result.available;
+  const hrrReadyResult = (liveHrState.hrr60State === 'ready' && liveHrState.hrr60Result && liveHrState.hrr60Result.available)
+    ? liveHrState.hrr60Result
+    : null;
 
   const statusText = isConnected
     ? `Conectado • ${escapeHtml(liveHrState.deviceName || 'Cinta FC')}`
@@ -340,8 +362,8 @@ function renderLiveHrPanel() {
 
         <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
           <span>Amostras: <strong class="text-white tabular-nums">${liveHrState.samples.length}</strong>${mode === '4x4' ? ` • Tiros: <strong class="text-white tabular-nums">${liveHrState.intervalMarks.length}</strong>` : ''}</span>
-          <span id="liveHrr60Status" aria-live="polite" class="${isMeasuringHrr ? 'text-ringStand font-bold' : (hasHrrReady ? 'text-iosEmerald font-bold' : 'text-zinc-400')}">
-            ${isMeasuringHrr ? 'HRR60: Medindo…' : (hasHrrReady ? `HRR60 pronto (-${liveHrState.hrr60Result.dropBpm} bpm)` : 'HRR60: pronto para marcar')}
+          <span id="liveHrr60Status" aria-live="polite" class="${isMeasuringHrr ? 'text-ringStand font-bold' : (hrrReadyResult ? 'text-iosEmerald font-bold' : 'text-zinc-400')}">
+            ${isMeasuringHrr ? 'HRR60: Medindo…' : (hrrReadyResult ? `HRR60 pronto (-${hrrReadyResult.dropBpm} bpm)` : 'HRR60: pronto para marcar')}
           </span>
         </div>
 

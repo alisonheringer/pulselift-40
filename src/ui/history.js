@@ -1,6 +1,7 @@
 // @ts-check
 // Cloud History v3 Manager Modal (Edit/Delete by UUID + 6s Undo + CSV Export)
 
+/** @type {{ tableKey: string, query: string, editingId: string | null, pendingDelete: Record<string, any> | null }} */
 const HISTORY_MODAL_STATE = {
   tableKey: 'hipertrofia',
   query: '',
@@ -377,7 +378,7 @@ async function saveEditHistoryRecord(tableKey, id) {
   });
 
   const localRes = applyLocalHistoryUpdate(tableKey, id, patch);
-  if (!localRes.ok) {
+  if (!localRes.ok || !localRes.row) {
     setCloudHistoryStatus(localRes.error || 'Erro ao aplicar edição local.', 'error');
     return;
   }
@@ -460,7 +461,8 @@ function requestDeleteHistorySession(groupKey) {
     return;
   }
 
-  if (HISTORY_MODAL_STATE.editingId && res.seriesIds.includes(HISTORY_MODAL_STATE.editingId)) {
+  const seriesIds = Array.isArray(res.seriesIds) ? res.seriesIds : [];
+  if (HISTORY_MODAL_STATE.editingId && seriesIds.includes(HISTORY_MODAL_STATE.editingId)) {
     HISTORY_MODAL_STATE.editingId = null;
   }
   renderCloudHistoryModalList();
@@ -472,7 +474,7 @@ function requestDeleteHistorySession(groupKey) {
     kind: 'hypertrophy_session',
     tableKey: 'hipertrofia',
     groupKey,
-    seriesIds: res.seriesIds,
+    seriesIds,
     linkedSessionIds: res.linkedSessionIds,
     removedSeriesCount: res.removedSeriesCount,
     label,

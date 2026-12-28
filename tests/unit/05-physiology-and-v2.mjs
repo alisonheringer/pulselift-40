@@ -10,8 +10,9 @@ export function register(test) {
     const schemaSrc = readSrc('src/data/schema.js');
     const utilsSrc = readSrc('src/core/utils.js');
     const physioSrc = readSrc('src/core/physiology.js');
+    const physioLoadSrc = readSrc('src/core/physiology-load.js');
     const sandbox = { window: {}, console };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${physioLoadSrc}\n${utilsSrc}`, sandbox);
 
     const defZones = cloneRealm(sandbox.computeKarvonenZones());
     assert.equal(defZones.heightCm, 177);
@@ -282,6 +283,7 @@ export function register(test) {
     const schemaSrc = readSrc('src/data/schema.js');
     const utilsSrc = readSrc('src/core/utils.js');
     const physioSrc = readSrc('src/core/physiology.js');
+    const physioLoadSrc = readSrc('src/core/physiology-load.js');
     const persistSrc = readSrc('src/core/persistence.js');
     const syncCfgSrc = readSrc('src/core/sync-config.js');
 
@@ -304,7 +306,7 @@ export function register(test) {
       console
     };
     vm.runInNewContext(
-      `${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncCfgSrc}\nthis.__getAppState = () => appState; this.__getCatalog = () => MACHINE_CATALOG;`,
+      `${schemaSrc}\n${physioSrc}\n${physioLoadSrc}\n${utilsSrc}\n${persistSrc}\n${syncCfgSrc}\nthis.__getAppState = () => appState; this.__getCatalog = () => MACHINE_CATALOG;`,
       sandbox
     );
 

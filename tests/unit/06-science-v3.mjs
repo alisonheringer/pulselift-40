@@ -5,6 +5,7 @@ import { cloneRealm, readSrc } from './_helpers.mjs';
 function makePhysioSandbox(extraScripts = [], extraGlobals = {}) {
   const schemaSrc = readSrc('src/data/schema.js');
   const physioSrc = readSrc('src/core/physiology.js');
+  const physioLoadSrc = readSrc('src/core/physiology-load.js');
   const utilsSrc = readSrc('src/core/utils.js');
   const sandbox = {
     window: {},
@@ -12,7 +13,7 @@ function makePhysioSandbox(extraScripts = [], extraGlobals = {}) {
     crypto: globalThis.crypto,
     ...extraGlobals
   };
-  vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, ...extraScripts].join('\n'), sandbox);
+  vm.runInNewContext([schemaSrc, physioSrc, physioLoadSrc, utilsSrc, ...extraScripts].join('\n'), sandbox);
   return sandbox;
 }
 

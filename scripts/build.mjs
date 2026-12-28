@@ -18,6 +18,7 @@ const JS_MODULES = [
   'src/data/schema.js',
   'src/data/icons.js',
   'src/core/physiology.js',
+  'src/core/physiology-load.js',
   'src/core/hr-analytics.js',
   'src/core/ble-hr.js',
   'src/core/utils.js',
@@ -33,6 +34,7 @@ const JS_MODULES = [
   'src/charts/bento.js',
   'src/charts/svg-engine.js',
   'src/charts/dashboard.js',
+  'src/charts/dashboard-cards.js',
   'src/core/events.js',
   'src/core/bootstrap.js'
 ];

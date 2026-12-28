@@ -359,7 +359,9 @@ function updateSheetsConnectorIndicator() {
   if (!dot) return;
   if (appState.sheetsWebhookUrl && appState.sheetsWebhookUrl.startsWith('https://') && !lastSyncErrorCode && deadLetters.length === 0) {
     dot.className = 'w-1.5 h-1.5 rounded-full bg-iosEmerald animate-pulse';
+    if (typeof dot.setAttribute === 'function') dot.setAttribute('data-status-state', 'ok');
   } else {
-    dot.className = 'w-1.5 h-1.5 rounded-full bg-iosAmber';
+    dot.className = 'w-1.5 h-1.5 bg-iosAmber status-dot-warn';
+    if (typeof dot.setAttribute === 'function') dot.setAttribute('data-status-state', 'warn');
   }
 }

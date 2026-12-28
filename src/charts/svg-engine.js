@@ -93,12 +93,12 @@ function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabe
   const count = Math.max(0, Number(pointCount) || 0);
   const isNarrow = Number(viewportWidth || 1024) <= 390;
   const w = isNarrow ? 360 : 560;
-  const padL = keepAllXLabels ? (isNarrow ? 14 : 26) : (isNarrow ? 18 : 38);
-  const padR = keepAllXLabels ? (isNarrow ? 14 : 26) : (isNarrow ? 18 : 38);
+  const padL = keepAllXLabels ? (isNarrow ? 26 : 36) : (isNarrow ? 30 : 42);
+  const padR = keepAllXLabels ? (isNarrow ? 28 : 38) : (isNarrow ? 30 : 42);
   const rotateXLabels = keepAllXLabels
     ? (isNarrow ? count > 6 : count > 10)
     : (isNarrow && count > 6);
-  const padT = 26;
+  const padT = 28;
   const padB = rotateXLabels ? 42 : 28;
   const maxXLabels = isNarrow ? 5 : 8;
   const xStride = keepAllXLabels ? 1 : Math.max(1, Math.ceil(count / maxXLabels));
@@ -106,6 +106,46 @@ function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabe
     ? (count <= 6 ? '9.2' : (count <= 10 ? '8.0' : '7.2'))
     : (count <= 8 ? '9.5' : (count <= 13 ? '8.2' : '7.4'));
   return { isNarrow, w, padL, padR, padT, padB, rotateXLabels, xStride, xFontSize };
+}
+
+function formatYAxisTick(val, unit = '', decimals = 0) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '0';
+  if (Math.abs(n) >= 1000) {
+    return `${(n / 1000).toFixed(1).replace('.', ',')}k`;
+  }
+  const numStr = decimals > 0 ? n.toFixed(decimals).replace('.', ',') : String(Math.round(n));
+  return `${numStr}${unit}`;
+}
+
+function buildYAxisScaleSVG({ padL, padR, w, padT, baselineY, leftMaxLabel, leftMinLabel, rightMaxLabel, rightMinLabel, rightColor = '#A1A1AA', isNarrow = false }) {
+  const fs = isNarrow ? '7.2' : '8.0';
+  const lx = (padL - 4).toFixed(1);
+  const rx = (w - padR + 4).toFixed(1);
+  const topY = (padT + 3).toFixed(1);
+  const botY = (baselineY + 3).toFixed(1);
+  return `<g class="chart-y-axis" data-axis="y" data-left-min="${escapeHtml(leftMinLabel)}" data-left-max="${escapeHtml(leftMaxLabel)}" data-right-min="${escapeHtml(rightMinLabel)}" data-right-max="${escapeHtml(rightMaxLabel)}" aria-hidden="true">
+    <text x="${lx}" y="${topY}" fill="#A1A1AA" font-size="${fs}" font-family="SF Mono, monospace" text-anchor="end">${escapeHtml(leftMaxLabel)}</text>
+    <text x="${lx}" y="${botY}" fill="#A1A1AA" font-size="${fs}" font-family="SF Mono, monospace" text-anchor="end">${escapeHtml(leftMinLabel)}</text>
+    <text x="${rx}" y="${topY}" fill="${rightColor}" font-size="${fs}" font-family="SF Mono, monospace" text-anchor="start">${escapeHtml(rightMaxLabel)}</text>
+    <text x="${rx}" y="${botY}" fill="${rightColor}" font-size="${fs}" font-family="SF Mono, monospace" text-anchor="start">${escapeHtml(rightMinLabel)}</text>
+  </g>`;
+}
+
+function computeSafeTooltipPlacement(contW, contH, tipW, tipH, ratioX, ratioY) {
+  const safeW = Math.max(120, Number(contW) || 320);
+  const safeH = Math.max(96, Number(contH) || 176);
+  const safeTipW = Math.max(80, Number(tipW) || 148);
+  const safeTipH = Math.max(40, Number(tipH) || 68);
+  const rx = Math.max(0, Math.min(1, Number.isFinite(Number(ratioX)) ? Number(ratioX) : 0.5));
+  const ry = Math.max(0, Math.min(1, Number.isFinite(Number(ratioY)) ? Number(ratioY) : 0.25));
+
+  const anchorX = Math.round(rx * safeW);
+  const preferredLeft = rx < 0.5 ? (anchorX + 12) : (anchorX - safeTipW - 12);
+  const left = Math.max(6, Math.min(safeW - safeTipW - 6, preferredLeft));
+  const placement = ry < 0.58 ? 'bottom' : 'top';
+  const top = placement === 'bottom' ? Math.max(6, safeH - safeTipH - 8) : 6;
+  return { left, top, placement };
 }
 
 function updateChartLiveReadout(chartId, idx) {
@@ -166,13 +206,25 @@ function showChartTooltip(chartId, idx, pin = false) {
     <div class="space-y-0.5">${rowsHTML}</div>
   `;
   tooltipEl.classList.remove('hidden');
-  tooltipEl.style.opacity = '1';
 
+  const activeDot = container.querySelector(`.chart-active-dot[data-idx="${idx}"]`);
+  const dotRatioY = activeDot ? Number(activeDot.getAttribute('data-ratio-y')) : 0.25;
   const contW = container.clientWidth || 320;
+  const contH = container.clientHeight || 176;
   const tipW = tooltipEl.offsetWidth || 148;
-  const anchorX = Math.round(entry.ratioX * contW);
-  const clampedLeft = Math.max(6, Math.min(contW - tipW - 6, anchorX - Math.round(tipW / 2)));
-  tooltipEl.style.left = `${clampedLeft}px`;
+  const tipH = tooltipEl.offsetHeight || 68;
+  const pos = computeSafeTooltipPlacement(contW, contH, tipW, tipH, entry.ratioX, dotRatioY);
+
+  tooltipEl.setAttribute('data-placement', pos.placement);
+  tooltipEl.style.left = `${pos.left}px`;
+  if (pos.placement === 'bottom') {
+    tooltipEl.style.top = 'auto';
+    tooltipEl.style.bottom = '8px';
+  } else {
+    tooltipEl.style.bottom = 'auto';
+    tooltipEl.style.top = '6px';
+  }
+  tooltipEl.style.opacity = '1';
 
   updateChartLiveReadout(chartId, idx);
 }
@@ -439,16 +491,32 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
   let dotsSVG = '';
   const showAllLineLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 8;
   lineCoords.forEach((c, idx) => {
-    const dotRadius = c.isPR ? '4.8' : '3.8';
     const strokeCol = c.isPR ? '#A4FF00' : lineColor;
-    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${strokeCol}" fill-opacity="0.24" opacity="0" />`;
-    dotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${dotRadius}" fill="#000" stroke="${strokeCol}" stroke-width="2.4" />`;
+    const ratioY = Math.max(0, Math.min(1, c.y / Math.max(1, h))).toFixed(3);
+    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" data-ratio-y="${ratioY}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${strokeCol}" fill-opacity="0.24" opacity="0" />`;
+    if (c.isPR) {
+      const r = 5.4;
+      const pts = `${c.x.toFixed(1)},${(c.y - r).toFixed(1)} ${(c.x + r).toFixed(1)},${c.y.toFixed(1)} ${c.x.toFixed(1)},${(c.y + r).toFixed(1)} ${(c.x - r).toFixed(1)},${c.y.toFixed(1)}`;
+      dotsSVG += `<polygon points="${pts}" fill="#000" stroke="#A4FF00" stroke-width="2.2" data-pr-marker="diamond" />`;
+    } else {
+      dotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="#000" stroke="${strokeCol}" stroke-width="2.4" />`;
+    }
     if (showAllLineLabels || idx === points.length - 1 || idx === 0 || c.isPR) {
       const valStr = opts.lineDecimals === 2
         ? String(c.val.toFixed(2)).replace('.', ',')
         : String(c.val.toFixed(1)).replace('.', ',');
-      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(12, c.y - 8).toFixed(1)}" fill="${strokeCol}" font-size="8.8" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${valStr}</text>`;
+      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(13, c.y - 8).toFixed(1)}" fill="${strokeCol}" font-size="8.8" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${valStr}</text>`;
     }
+  });
+
+  const yAxisSVG = buildYAxisScaleSVG({
+    padL, padR, w, padT, baselineY,
+    leftMaxLabel: formatYAxisTick(maxBar, barUnit.trim() === 'bpm' ? '' : '', 0),
+    leftMinLabel: '0',
+    rightMaxLabel: formatYAxisTick(maxLine, '', opts.lineDecimals === 2 ? 2 : (maxLine < 30 ? 1 : 0)),
+    rightMinLabel: formatYAxisTick(minLine, '', opts.lineDecimals === 2 ? 2 : (maxLine < 30 ? 1 : 0)),
+    rightColor: lineColor,
+    isNarrow: cfg.isNarrow
   });
 
   const firstPt = points[0];
@@ -457,6 +525,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 
   return `
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
+      <title>${escapeHtml(chartAriaLabel)}</title>
       <defs>
         <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.24" />
@@ -464,6 +533,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
         </linearGradient>
       </defs>
       ${gridLines}
+      ${yAxisSVG}
       ${areaPath ? `<path d="${areaPath}" fill="url(#${gradId})" />` : ''}
       ${barsSVG}
       ${scrubberSVG}
@@ -516,7 +586,10 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   const bandTopY = baselineY - (Math.min(maxFc, zMax) / maxFc) * plotH;
   const bandBotY = baselineY - (Math.min(maxFc, zMin) / maxFc) * plotH;
   const bandH = Math.max(6, bandBotY - bandTopY);
-  const karvonenBandSVG = `<rect x="${padL}" y="${bandTopY.toFixed(1)}" width="${plotW.toFixed(1)}" height="${bandH.toFixed(1)}" fill="#00F5EA" fill-opacity="0.08" stroke="#00F5EA" stroke-opacity="0.22" stroke-dasharray="3 3" stroke-width="0.8" />`;
+  const karvonenBandSVG = `
+    <rect x="${padL}" y="${bandTopY.toFixed(1)}" width="${plotW.toFixed(1)}" height="${bandH.toFixed(1)}" fill="#00F5EA" fill-opacity="0.08" stroke="#00F5EA" stroke-opacity="0.22" stroke-dasharray="3 3" stroke-width="0.8" />
+    <text x="${(w - padR - 2).toFixed(1)}" y="${(bandTopY + 8.5).toFixed(1)}" fill="#00F5EA" fill-opacity="0.85" font-size="7.2" font-family="SF Mono, monospace" text-anchor="end">Z2 ${zMin}-${zMax}</text>
+  `;
 
   let barsSVG = '';
   let labelsSVG = '';
@@ -528,15 +601,19 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
     const cx = padL + stepX * idx + stepX / 2;
     const fc = Number(pt.fc) || 0;
     const inZone = fc >= zMin && fc <= zMax;
-    const barColor = inZone ? '#00F5EA' : (fc > zMax ? '#FF9F0A' : '#0A84FF');
+    const isAbove = fc > zMax;
+    const zoneState = inZone ? 'in' : (isAbove ? 'above' : 'below');
+    const barFill = inZone ? '#00F5EA' : (isAbove ? 'url(#pl40HatchZ2High)' : '#0A84FF');
+    const barStroke = inZone ? '' : (isAbove ? ' stroke="#FF9F0A" stroke-dasharray="3 2" stroke-width="1.1"' : ' stroke="#60A5FA" stroke-dasharray="2 2" stroke-width="1.1"');
     const bH = Math.max(6, (fc / maxFc) * plotH);
     const by = baselineY - bH;
 
-    barsSVG += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bH.toFixed(1)}" rx="5" fill="${barColor}" fill-opacity="0.58" />`;
+    barsSVG += `<rect x="${(cx - barW / 2).toFixed(1)}" y="${by.toFixed(1)}" width="${barW.toFixed(1)}" height="${bH.toFixed(1)}" rx="5" fill="${barFill}" fill-opacity="${isAbove ? '0.92' : '0.58'}"${barStroke} data-zone-state="${zoneState}" />`;
 
     const showBarText = cfg.isNarrow ? points.length <= 5 : points.length <= 8;
     if (showBarText) {
-      barsSVG += `<text x="${cx.toFixed(1)}" y="${Math.min(baselineY - 4, by + 13).toFixed(1)}" fill="#FFFFFF" font-size="8.2" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${Math.round(fc)}</text>`;
+      const zoneGlyph = inZone ? '' : (isAbove ? '↑' : '↓');
+      barsSVG += `<text x="${cx.toFixed(1)}" y="${Math.min(baselineY - 4, by + 13).toFixed(1)}" fill="#FFFFFF" font-size="8.2" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${Math.round(fc)}${zoneGlyph}</text>`;
     }
 
     const ef = Number(pt.ef) || 0;
@@ -568,11 +645,22 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   let dotsSVG = '';
   const showAllLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 8;
   efCoords.forEach((c, idx) => {
-    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="#A4FF00" fill-opacity="0.24" opacity="0" />`;
+    const ratioY = Math.max(0, Math.min(1, c.y / Math.max(1, h))).toFixed(3);
+    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" data-ratio-y="${ratioY}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="#A4FF00" fill-opacity="0.24" opacity="0" />`;
     dotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.8" fill="#000" stroke="#A4FF00" stroke-width="2.4" />`;
     if (showAllLabels || idx === 0 || idx === points.length - 1) {
-      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(12, c.y - 8).toFixed(1)}" fill="#A4FF00" font-size="8.6" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(2).replace('.', ',')}</text>`;
+      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(13, c.y - 8).toFixed(1)}" fill="#A4FF00" font-size="8.6" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(2).replace('.', ',')}</text>`;
     }
+  });
+
+  const yAxisSVG = buildYAxisScaleSVG({
+    padL, padR, w, padT, baselineY,
+    leftMaxLabel: formatYAxisTick(maxFc, '', 0),
+    leftMinLabel: '0',
+    rightMaxLabel: formatYAxisTick(maxEf, '', 1),
+    rightMinLabel: formatYAxisTick(minEf, '', 1),
+    rightColor: '#A4FF00',
+    isNarrow: cfg.isNarrow
   });
 
   const firstPt = points[0];
@@ -581,13 +669,19 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
 
   return `
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
+      <title>${escapeHtml(chartAriaLabel)}</title>
       <defs>
         <linearGradient id="pl40GradZ2Ef" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#A4FF00" stop-opacity="0.26" />
           <stop offset="100%" stop-color="#A4FF00" stop-opacity="0.01" />
         </linearGradient>
+        <pattern id="pl40HatchZ2High" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#FF9F0A" fill-opacity="0.58" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="1.5" />
+        </pattern>
       </defs>
       ${gridLines}
+      ${yAxisSVG}
       ${karvonenBandSVG}
       ${areaPath ? `<path d="${areaPath}" fill="url(#pl40GradZ2Ef)" />` : ''}
       ${barsSVG}
@@ -661,8 +755,8 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
     const fY = baselineY - fH;
     const fX = cx + 1;
 
-    colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.85" />`;
-    colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="#FA114F" fill-opacity="0.82" />`;
+    colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.85" data-series="muscle" />`;
+    colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="url(#pl40HatchFatPct)" stroke="#FA114F" stroke-width="0.9" data-series="fat" />`;
 
     const showColVals = cfg.isNarrow
       ? (points.length <= 5 || idx === 0 || idx === points.length - 1)
@@ -698,11 +792,22 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   let weightDotsSVG = '';
   const showAllWeightLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 12;
   weightCoords.forEach((c, idx) => {
-    weightDotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="7.5" fill="#00F5EA" fill-opacity="0.24" opacity="0" />`;
+    const ratioY = Math.max(0, Math.min(1, c.y / Math.max(1, h))).toFixed(3);
+    weightDotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" data-ratio-y="${ratioY}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="7.5" fill="#00F5EA" fill-opacity="0.24" opacity="0" />`;
     weightDotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="#000000" stroke="#00F5EA" stroke-width="2.3" />`;
     if (showAllWeightLabels || idx === 0 || idx === points.length - 1 || (!cfg.isNarrow && idx % 2 === 0)) {
-      weightDotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(11, c.y - 7).toFixed(1)}" fill="#00F5EA" font-size="${weightFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(1).replace('.', ',')}kg</text>`;
+      weightDotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(13, c.y - 7).toFixed(1)}" fill="#00F5EA" font-size="${weightFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(1).replace('.', ',')}kg</text>`;
     }
+  });
+
+  const yAxisSVG = buildYAxisScaleSVG({
+    padL, padR, w, padT, baselineY,
+    leftMaxLabel: formatYAxisTick(maxPct, '%', 0),
+    leftMinLabel: formatYAxisTick(minPct, '%', 0),
+    rightMaxLabel: formatYAxisTick(maxW, '', 1),
+    rightMinLabel: formatYAxisTick(minW, '', 1),
+    rightColor: '#00F5EA',
+    isNarrow: cfg.isNarrow
   });
 
   const firstPt = points[0];
@@ -711,13 +816,19 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
 
   return `
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
+      <title>${escapeHtml(chartAriaLabel)}</title>
       <defs>
         <linearGradient id="pl40GradBioPct" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.18" />
           <stop offset="100%" stop-color="#00F5EA" stop-opacity="0.01" />
         </linearGradient>
+        <pattern id="pl40HatchFatPct" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#FA114F" fill-opacity="0.80" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1.6" />
+        </pattern>
       </defs>
       ${gridLines}
+      ${yAxisSVG}
       ${weightArea ? `<path d="${weightArea}" fill="url(#pl40GradBioPct)" />` : ''}
       ${colsSVG}
       ${scrubberSVG}
@@ -790,8 +901,8 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
     const fY = baselineY - fH;
     const fX = cx + 1;
 
-    colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.72" />`;
-    colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="#FA114F" fill-opacity="0.72" />`;
+    colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.72" data-series="muscle" />`;
+    colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="url(#pl40HatchFatKg)" stroke="#FA114F" stroke-width="0.9" data-series="fat" />`;
 
     const showColVals = cfg.isNarrow
       ? (points.length <= 5 || idx === 0 || idx === points.length - 1)
@@ -827,11 +938,22 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
   let dotsSVG = '';
   const showAllLabels = cfg.isNarrow ? points.length <= 5 : points.length <= 10;
   ewmaCoords.forEach((c, idx) => {
-    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="7.5" fill="#00F5EA" fill-opacity="0.24" opacity="0" />`;
+    const ratioY = Math.max(0, Math.min(1, c.y / Math.max(1, h))).toFixed(3);
+    dotsSVG += `<circle class="chart-active-dot" data-idx="${idx}" data-ratio-y="${ratioY}" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="7.5" fill="#00F5EA" fill-opacity="0.24" opacity="0" />`;
     dotsSVG += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.6" fill="#000" stroke="#00F5EA" stroke-width="2.4" />`;
     if (showAllLabels || idx === 0 || idx === points.length - 1) {
-      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(11, c.y - 7).toFixed(1)}" fill="#00F5EA" font-size="7.8" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(1).replace('.', ',')}kg</text>`;
+      dotsSVG += `<text x="${c.x.toFixed(1)}" y="${Math.max(13, c.y - 7).toFixed(1)}" fill="#00F5EA" font-size="7.8" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${c.val.toFixed(1).replace('.', ',')}kg</text>`;
     }
+  });
+
+  const yAxisSVG = buildYAxisScaleSVG({
+    padL, padR, w, padT, baselineY,
+    leftMaxLabel: formatYAxisTick(maxKgCol, '', 0),
+    leftMinLabel: formatYAxisTick(minKgCol, '', 0),
+    rightMaxLabel: formatYAxisTick(maxEwma, '', 1),
+    rightMinLabel: formatYAxisTick(minEwma, '', 1),
+    rightColor: '#00F5EA',
+    isNarrow: cfg.isNarrow
   });
 
   const firstPt = points[0];
@@ -840,13 +962,19 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
 
   return `
     <svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="${escapeHtml(chartAriaLabel)}">
+      <title>${escapeHtml(chartAriaLabel)}</title>
       <defs>
         <linearGradient id="pl40GradBioEwma" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.24" />
           <stop offset="100%" stop-color="#00F5EA" stop-opacity="0.01" />
         </linearGradient>
+        <pattern id="pl40HatchFatKg" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <rect width="6" height="6" fill="#FA114F" fill-opacity="0.74" />
+          <line x1="0" y1="0" x2="0" y2="6" stroke="#FFFFFF" stroke-opacity="0.34" stroke-width="1.6" />
+        </pattern>
       </defs>
       ${gridLines}
+      ${yAxisSVG}
       ${ewmaArea ? `<path d="${ewmaArea}" fill="url(#pl40GradBioEwma)" />` : ''}
       ${colsSVG}
       ${scrubberSVG}

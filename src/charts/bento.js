@@ -177,15 +177,22 @@ function buildConsistencyHeatmapHTML(heatmapData) {
   };
 
   let colsHTML = '';
+  const glyphByLevel = {
+    0: '',
+    1: '<span aria-hidden="true" class="text-white/85">·</span>',
+    2: '<span aria-hidden="true" class="text-black/80">▪</span>',
+    3: '<span aria-hidden="true" class="text-black">◆</span>'
+  };
   for (let w = 0; w < 12; w++) {
     let colCells = '';
     for (let d = 0; d < 7; d++) {
       const cell = hm.days[w * 7 + d];
       if (!cell) continue;
       const bg = colorByLevel[cell.level] || colorByLevel[0];
-      const glow = cell.level === 3 ? 'box-shadow:0 0 6px rgba(164,255,0,0.45);border:1px solid #FFFFFF;' : '';
+      const glow = cell.level === 3 ? 'border:1px solid #FFFFFF;' : '';
       const border = cell.level === 0 ? 'border:1px solid rgba(255,255,255,0.08);' : (cell.level === 2 ? 'border:1px solid rgba(48,209,88,0.8);' : '');
-      colCells += `<div role="gridcell" tabindex="0" class="heatmap-cell w-full aspect-square rounded-[3px] transition-ui cursor-pointer" data-heatmap-cell="1" data-act="inspectHeatmapCell" data-date="${escapeHtml(cell.iso)}" data-level="${cell.level}" data-summary="${escapeHtml(cell.summary)}" aria-label="${escapeHtml(cell.summary)}" style="background:${bg};${border}${glow}"></div>`;
+      const glyph = glyphByLevel[cell.level] || '';
+      colCells += `<div role="gridcell" tabindex="0" class="heatmap-cell w-full aspect-square rounded-[3px] transition-ui cursor-pointer" data-heatmap-cell="1" data-act="inspectHeatmapCell" data-date="${escapeHtml(cell.iso)}" data-level="${cell.level}" data-summary="${escapeHtml(cell.summary)}" aria-label="${escapeHtml(cell.summary)}" style="background-color:${bg};${border}${glow}">${glyph}</div>`;
     }
     colsHTML += `<div class="grid grid-cols-1 gap-1" role="row">${colCells}</div>`;
   }
@@ -218,10 +225,10 @@ function buildConsistencyHeatmapHTML(heatmapData) {
         <span id="dashHeatmapReadout" aria-live="polite" class="text-zinc-300 truncate">${escapeHtml(defaultReadout)}</span>
         <div class="flex items-center gap-1 shrink-0 text-zinc-400">
           <span>-</span>
-          <span class="w-2.5 h-2.5 rounded-[2px] inline-block" style="background:#141416;border:1px solid rgba(255,255,255,0.12)"></span>
-          <span class="w-2.5 h-2.5 rounded-[2px] inline-block" style="background:rgba(0,245,234,0.38)"></span>
-          <span class="w-2.5 h-2.5 rounded-[2px] inline-block" style="background:#30D158"></span>
-          <span class="w-2.5 h-2.5 rounded-[2px] inline-block" style="background:#A4FF00;border:1px solid #FFFFFF"></span>
+          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px]" data-level="0" style="background-color:#141416;border:1px solid rgba(255,255,255,0.12)" aria-hidden="true"></span>
+          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-white/85" data-level="1" style="background-color:rgba(0,245,234,0.38)" aria-hidden="true">·</span>
+          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-black/80" data-level="2" style="background-color:#30D158" aria-hidden="true">▪</span>
+          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-black" data-level="3" style="background-color:#A4FF00;border:1px solid #FFFFFF" aria-hidden="true">◆</span>
           <span>+</span>
         </div>
       </div>
@@ -326,8 +333,13 @@ function buildBiomechanicalRadarSVG(radarData) {
     const dp = pointFor(ax.angleDeg, valRatio);
     dataPts.push(`${dp.x.toFixed(1)},${dp.y.toFixed(1)}`);
     const isWeak = rd.weakest && rd.weakest.key === ax.key && rd.totalSets > 0 && ax.sets < rd.maxCount;
-    const dotFill = isWeak ? '#FF9F0A' : '#00F5EA';
-    dotsSVG += `<circle cx="${dp.x.toFixed(1)}" cy="${dp.y.toFixed(1)}" r="3.2" fill="#000" stroke="${dotFill}" stroke-width="2" />`;
+    if (isWeak) {
+      const r = 4.6;
+      const dPts = `${dp.x.toFixed(1)},${(dp.y - r).toFixed(1)} ${(dp.x + r).toFixed(1)},${dp.y.toFixed(1)} ${dp.x.toFixed(1)},${(dp.y + r).toFixed(1)} ${(dp.x - r).toFixed(1)},${dp.y.toFixed(1)}`;
+      dotsSVG += `<polygon points="${dPts}" fill="#000" stroke="#FF9F0A" stroke-width="2" data-radar-weak="true" />`;
+    } else {
+      dotsSVG += `<circle cx="${dp.x.toFixed(1)}" cy="${dp.y.toFixed(1)}" r="3.2" fill="#000" stroke="#00F5EA" stroke-width="2" />`;
+    }
   });
 
   const insightText = rd.totalSets > 0 && rd.weakest
@@ -349,6 +361,7 @@ function buildBiomechanicalRadarSVG(radarData) {
 
       <div class="w-full flex items-center justify-center">
         <svg viewBox="0 0 260 192" class="w-full max-w-[260px] h-40 overflow-visible" role="img" aria-label="${escapeHtml(radarAria)}">
+          <title>${escapeHtml(radarAria)}</title>
           <defs>
             <linearGradient id="pl40RadarGrad" x1="0%" y1="0%" x2="100%" y2="100%">
               <stop offset="0%" stop-color="#00F5EA" stop-opacity="0.38" />

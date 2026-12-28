@@ -86,9 +86,17 @@ export function generateMapaMarkdown() {
         anchor(l, '`computeTimeAwareEWMA`', 'function computeTimeAwareEWMA('),
         anchor(l, '`normalizeHrr60`', 'function normalizeHrr60('),
         anchor(l, '`evaluateHiitSession`', 'function evaluateHiitSession('),
-        anchor(l, '`computeZone2Efficiency`', 'function computeZone2Efficiency('),
+        anchor(l, '`computeZone2Efficiency`', 'function computeZone2Efficiency(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/physiology-load.js',
+      desc: (l) => [
         anchor(l, '`detectMachineStagnation`', 'function detectMachineStagnation('),
-        anchor(l, '`computeMotorReadinessScore`', 'function computeMotorReadinessScore(')
+        anchor(l, '`computeRelativeStrengthIndex`', 'function computeRelativeStrengthIndex('),
+        anchor(l, '`computeMotorReadinessScore`', 'function computeMotorReadinessScore('),
+        anchor(l, '`computeWeeklyMuscleVolume`', 'function computeWeeklyMuscleVolume('),
+        anchor(l, '`computeSessionRpeLoad`', 'function computeSessionRpeLoad(')
       ].join(', ')
     },
     {
@@ -241,11 +249,16 @@ export function generateMapaMarkdown() {
     {
       file: 'src/charts/dashboard.js',
       desc: (l) => [
-        anchor(l, '`renderDashboardBento`', 'function renderDashboardBento('),
-        anchor(l, '`renderDashboardHipertrofiaCard`', 'function renderDashboardHipertrofiaCard('),
-        anchor(l, '`renderDashboardCardioCard`', 'function renderDashboardCardioCard('),
-        anchor(l, '`renderDashboardBioCard`', 'function renderDashboardBioCard('),
+        anchor(l, '`renderDashboardBentoCockpit`', 'function renderDashboardBentoCockpit('),
+        anchor(l, '`renderDashboardHypertrophyCard`', 'function renderDashboardHypertrophyCard('),
         anchor(l, '`renderDashboard`', 'function renderDashboard(')
+      ].join(', ')
+    },
+    {
+      file: 'src/charts/dashboard-cards.js',
+      desc: (l) => [
+        anchor(l, '`renderDashboardCardioCard`', 'function renderDashboardCardioCard('),
+        anchor(l, '`renderDashboardBioCard`', 'function renderDashboardBioCard(')
       ].join(', ')
     }
   ];

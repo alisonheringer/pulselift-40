@@ -217,9 +217,10 @@ export function register(test) {
   test('Hypertrophy analytics: detectMachineStagnation enforces >=3 sessions and >=14 days without >2% e1RM gain', () => {
     const schemaSrc = readSrc('src/data/schema.js');
     const physioSrc = readSrc('src/core/physiology.js');
+    const physioLoadSrc = readSrc('src/core/physiology-load.js');
     const utilsSrc = readSrc('src/core/utils.js');
     const sandbox = { window: {}, console };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${physioLoadSrc}\n${utilsSrc}`, sandbox);
 
     assert.deepEqual(cloneRealm(sandbox.detectMachineStagnation([
       { dateISO: '2026-11-01', sets: [{ machine: 'Arm curl', weight: 30, reps: 9 }] },

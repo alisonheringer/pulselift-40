@@ -28,24 +28,58 @@ function setDashboardPeriod(periodKey, shouldSync = true) {
   if (shouldSync) syncState();
 }
 
+function getDashboardRenderContext() {
+  const periodKey = appState.dashboardPeriod || '30d';
+  const windows = getPeriodWindows(periodKey);
+  const setTxt = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  return { periodKey, ...windows, setTxt };
+}
+
 function setDashboardCardioLens(lensKey) {
   appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : '4x4';
-  renderDashboard();
+  const ctx = getDashboardRenderContext();
+  const hiitCurr = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const hiitPrev = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  const z2Curr = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const z2Prev = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
+  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('tab-dashboard');
+  if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
 function setDashboardZ2SurfaceFilter(filterKey) {
   appState.dashboardZ2SurfaceFilter = filterKey === 'esteira' ? 'esteira' : 'all';
-  renderDashboard();
+  const ctx = getDashboardRenderContext();
+  const hiitCurr = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const hiitPrev = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  const z2Curr = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const z2Prev = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
+  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('tab-dashboard');
+  if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
 function setDashboardBioLens(lensKey) {
   appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : 'pct';
-  renderDashboard();
+  const ctx = getDashboardRenderContext();
+  const bioCurr = filterByDateWindow(dashboardData.bioHistory, 'date', ctx.currStart, ctx.currEnd);
+  const bioPrev = filterByDateWindow(dashboardData.bioHistory, 'date', ctx.prevStart, ctx.prevEnd);
+  renderDashboardBioCard(ctx.periodKey, bioCurr, bioPrev, ctx.labelComp, ctx.setTxt);
+  const bioRoot = document.getElementById('dashChartBio')?.closest('section') || document.getElementById('tab-dashboard');
+  if (typeof safeCreateIcons === 'function') safeCreateIcons(bioRoot);
 }
 
 function setDashboardMachineFilter(machineName) {
   appState.dashboardSelectedMachine = String(machineName || '').trim();
-  renderDashboard();
+  const ctx = getDashboardRenderContext();
+  const hipCurr = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const hipPrev = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  renderDashboardHypertrophyCard(ctx.periodKey, hipCurr, hipPrev, ctx.labelComp, ctx.setTxt);
+  const hipRoot = document.getElementById('dashChartHip')?.closest('section') || document.getElementById('tab-dashboard');
+  if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
 }
 
 function openMachineInDashboard(machineName) {
@@ -403,6 +437,7 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
       hipLegendEl.innerHTML = `
         <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Carga (kg)</span>
         <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringStand inline-block"></span>Spline: 1RM Est. (kg)</span>
+        <span class="flex items-center gap-1 text-ringExercise"><span aria-hidden="true">◆</span>PR</span>
       `;
     }
 
@@ -597,535 +632,8 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
   if (hipAlertsEl) hipAlertsEl.innerHTML = renderAlertBoxesHTML(hipAlerts);
 }
 
-function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt) {
-  const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : '4x4';
-  const zones = computeKarvonenZones(getUserProfile());
-
-  const btn4x4 = document.getElementById('dashCardioLens-4x4');
-  const btnZ2 = document.getElementById('dashCardioLens-z2');
-  if (btn4x4 && btnZ2) {
-    btn4x4.className = lens === '4x4'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnZ2.className = lens === 'z2'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btn4x4.setAttribute('aria-selected', lens === '4x4' ? 'true' : 'false');
-    btnZ2.setAttribute('aria-selected', lens === 'z2' ? 'true' : 'false');
-  }
-
-  const cardioChartEl = document.getElementById('dashChartCardio');
-  const cardioLegendEl = document.getElementById('dashCardioLegend');
-  const cardioAlertsEl = document.getElementById('dashAlertsCardio');
-  const surfacePillsEl = document.getElementById('dashZ2SurfacePills');
-
-  if (lens === 'z2') {
-    setTxt('dashCardioCardTitle', `Zona 2 • Eficiência Mitocondrial (${zones.z2Min}–${zones.z2Max} bpm)`);
-    const z2Raw = z2Curr.length > 0 ? z2Curr : (dashboardData.z2Sessions || []);
-    const hasOutdoor = z2Raw.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
-    const surfFilter = appState.dashboardZ2SurfaceFilter === 'esteira' ? 'esteira' : 'all';
-
-    if (surfacePillsEl) {
-      if (hasOutdoor) {
-        surfacePillsEl.classList.remove('hidden');
-        const allBtn = document.getElementById('dashZ2SurfBtn-all');
-        const estBtn = document.getElementById('dashZ2SurfBtn-esteira');
-        if (allBtn && estBtn) {
-          allBtn.className = surfFilter === 'all'
-            ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-white'
-            : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-          estBtn.className = surfFilter === 'esteira'
-            ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-            : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-          allBtn.setAttribute('aria-selected', surfFilter === 'all' ? 'true' : 'false');
-          estBtn.setAttribute('aria-selected', surfFilter === 'esteira' ? 'true' : 'false');
-        }
-      } else {
-        surfacePillsEl.classList.add('hidden');
-      }
-    }
-
-    const z2Source = (surfFilter === 'esteira' && hasOutdoor)
-      ? z2Raw.filter(r => typeof detectZone2Surface !== 'function' || detectZone2Surface(r.notes) !== 'rua')
-      : z2Raw;
-
-    const z2Buckets = bucketizeRecords(z2Source, 'dateISO', periodKey).map(b => {
-      const avgSpd = b.records.reduce((a, r) => a + (Number(r.speed) || 0), 0) / b.records.length;
-      const avgFc = b.records.reduce((a, r) => a + (Number(r.fc) || 0), 0) / b.records.length;
-      const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
-      const lastRec = b.records[b.records.length - 1] || {};
-      const evalZ2 = computeZone2Efficiency(avgSpd, avgFc, {
-        fcFirstHalf: lastRec.fcFirstHalf,
-        fcSecondHalf: lastRec.fcSecondHalf,
-        notes: lastRec.notes
-      }, getUserProfile());
-      return {
-        label: b.label,
-        speed: Number(avgSpd.toFixed(1)),
-        fc: Math.round(avgFc),
-        ef: evalZ2.vTarget !== null ? evalZ2.vTarget : 0,
-        vTarget: evalZ2.vTarget,
-        targetHr: evalZ2.targetHr,
-        estimated: evalZ2.estimated,
-        driftPct: evalZ2.driftPct,
-        driftLabel: evalZ2.driftLabel,
-        surfaceLabel: outdoorBucket ? 'Rua' : 'Esteira 1%'
-      };
-    });
-
-    const latestZ2 = z2Buckets.length > 0 ? z2Buckets[z2Buckets.length - 1] : null;
-    setTxt('dashCardioMainVal', latestZ2 && latestZ2.vTarget !== null
-      ? `v@${latestZ2.targetHr}: ${latestZ2.vTarget.toFixed(2).replace('.', ',')} km/h${latestZ2.estimated ? ' (est.)' : ''}`
-      : 'Sem registros Z2');
-    setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm • ${latestZ2.surfaceLabel}` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
-
-    if (z2Buckets.length >= 2) {
-      const diffV = z2Buckets[z2Buckets.length - 1].ef - z2Buckets[0].ef;
-      const sign = diffV >= 0 ? '+' : '';
-      setTxt('dashCardioDeltaBadge', `${sign}${diffV.toFixed(2).replace('.', ',')} km/h v@FC`);
-    } else {
-      setTxt('dashCardioDeltaBadge', `${z2Source.length}x Z2 no período`);
-    }
-
-    if (cardioLegendEl) {
-      cardioLegendEl.innerHTML = `
-        <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Spline: v@${zones.z2Target} (km/h)</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringStand/60 inline-block"></span>Coluna: FC Média (Faixa ${zones.z2Min}–${zones.z2Max})</span>
-      `;
-    }
-
-    if (cardioChartEl) {
-      cardioChartEl.innerHTML = buildZone2LensChartSVG(
-        z2Buckets,
-        zones,
-        'Nenhuma corrida em Zona 2 registrada neste período.',
-        { chartId: 'cardio' }
-      );
-      const entries = z2Buckets.map((pt, idx) => ({
-        title: `${pt.label} • ${pt.surfaceLabel}`,
-        ratioX: (idx + 0.5) / Math.max(1, z2Buckets.length),
-        rows: [
-          { label: `v@${pt.targetHr}`, value: pt.vTarget !== null ? `${pt.vTarget.toFixed(2).replace('.', ',')} km/h${pt.estimated ? ' (est.)' : ''}` : '—', color: '#A4FF00' },
-          { label: 'FC Média', value: `${pt.fc} bpm`, color: '#00F5EA' },
-          { label: 'Vel. / Drift', value: `${pt.speed.toFixed(1).replace('.', ',')} km/h • ${pt.driftLabel}`, color: '#FF9F0A' }
-        ]
-      }));
-      bindDashboardChartInteractions(cardioChartEl, 'cardio', entries, { readoutId: 'dashCardioLiveReadout' });
-    }
-
-    const z2Alerts = [];
-    if (latestZ2) {
-      const decision = computeZone2Efficiency(latestZ2.speed, latestZ2.fc, {
-        fcFirstHalf: latestZ2.fcFirstHalf,
-        fcSecondHalf: latestZ2.fcSecondHalf
-      }, getUserProfile());
-      const toneMap = { emerald: 'emerald', cyan: 'emerald', amber: 'amber', blue: 'blue' };
-      z2Alerts.push({
-        tone: toneMap[decision.tone] || 'blue',
-        icon: decision.inZone ? 'wind' : 'alert-triangle',
-        title: decision.title,
-        text: decision.recommendation
-      });
-    } else {
-      z2Alerts.push({
-        tone: 'amber',
-        icon: 'wind',
-        title: 'Janela de Base Aeróbica (Zona 2)',
-        text: `Nenhuma sessão Zona 2 encontrada. Rode 5 km em ${zones.z2Min}–${zones.z2Max} bpm para construir eficiência mitocondrial.`
-      });
-    }
-
-    z2Alerts.push({
-      tone: z2Curr.length >= z2Prev.length && z2Curr.length > 0 ? 'emerald' : 'blue',
-      icon: 'heart-handshake',
-      title: 'Frequência Zona 2 no Período',
-      text: `${z2Curr.length} sessão(ões) no período atual (${z2Prev.length} no período anterior ${labelComp}).`
-    });
-    if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(z2Alerts);
-    return;
-  }
-
-  // --- LENTE PADRÃO: 4x4 NORUEGUÊS ---
-  if (surfacePillsEl) surfacePillsEl.classList.add('hidden');
-  setTxt('dashCardioCardTitle', '4x4 & Zona 2 • Condicionamento Cardíaco');
-  if (cardioLegendEl) {
-    cardioLegendEl.innerHTML = `
-      <span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-ringExercise inline-block"></span>Spline: Vel. 4x4 (km/h)</span>
-      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringStand/60 inline-block"></span>Coluna: Queda HRR60 (bpm)</span>
-    `;
-  }
-
-  const hiitBuckets = bucketizeRecords(hiitCurr, 'dateISO', periodKey).map(b => {
-    const avgSpd = b.records.reduce((a, r) => a + (r.speedTiro || 0), 0) / b.records.length;
-    const avgDrop = b.records.reduce((a, r) => a + (r.dropBpm || 0), 0) / b.records.length;
-    const avgFcFinal = b.records.reduce((a, r) => a + (r.fcFinal || 168), 0) / b.records.length;
-    const vo2 = computeOperationalVO2(avgSpd, avgFcFinal, getUserProfile());
-    return { label: b.label, dropBpm: Math.round(avgDrop), speedTiro: Number(avgSpd.toFixed(1)), vo2Max: vo2.vo2MaxEst };
-  });
-
-  const lastHiit = hiitCurr.length > 0 ? hiitCurr[hiitCurr.length - 1] : (dashboardData.hiitSessions[dashboardData.hiitSessions.length - 1] || null);
-  const profileObj = getUserProfile();
-  const lastVo2 = lastHiit ? computeOperationalVO2(lastHiit.speedTiro, lastHiit.fcFinal || 168, profileObj) : null;
-  const lastFriend = (lastVo2 && lastVo2.vo2MaxEst > 0 && typeof lookupFriend2022Vo2Percentile === 'function')
-    ? lookupFriend2022Vo2Percentile(lastVo2.vo2MaxEst, computeAgeFromBirthYear(profileObj.birthYear), profileObj.sex)
-    : null;
-  setTxt('dashCardioMainVal', lastHiit ? `${lastHiit.speedTiro.toFixed(1).replace('.', ',')} km/h` : 'Sem registros');
-  setTxt('dashCardioSubVal', lastHiit
-    ? `Queda HRR60: ${lastHiit.dropBpm} bpm${lastVo2 && lastVo2.vo2MaxEst ? ` • VO2 ~${lastVo2.vo2MaxEst.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
-    : 'Aguardando sessões');
-
-  if (hiitPrev.length > 0 && hiitCurr.length > 0) {
-    const currSpd = hiitCurr.reduce((a, r) => a + r.speedTiro, 0) / hiitCurr.length;
-    const prevSpd = hiitPrev.reduce((a, r) => a + r.speedTiro, 0) / hiitPrev.length;
-    const diffSpd = currSpd - prevSpd;
-    const sign = diffSpd >= 0 ? '+' : '';
-    setTxt('dashCardioDeltaBadge', `${sign}${diffSpd.toFixed(1).replace('.', ',')} km/h ${labelComp}`);
-  } else if (hiitCurr.length >= 2) {
-    const diffSpd = hiitCurr[hiitCurr.length - 1].speedTiro - hiitCurr[0].speedTiro;
-    const sign = diffSpd >= 0 ? '+' : '';
-    setTxt('dashCardioDeltaBadge', `${sign}${diffSpd.toFixed(1).replace('.', ',')} km/h no período`);
-  } else {
-    setTxt('dashCardioDeltaBadge', `Base inicial (${labelComp})`);
-  }
-
-  if (cardioChartEl) {
-    cardioChartEl.innerHTML = buildDualComboChartSVG(
-      hiitBuckets,
-      'dropBpm',
-      'speedTiro',
-      '#00F5EA',
-      '#A4FF00',
-      'Nenhuma sessão de 4x4 Norueguês registrada neste período.',
-      ' bpm',
-      { chartId: 'cardio' }
-    );
-    const cardioEntries = hiitBuckets.map((pt, idx) => ({
-      title: pt.label,
-      ratioX: (idx + 0.5) / Math.max(1, hiitBuckets.length),
-      rows: [
-        { label: 'Vel. 4x4', value: `${Number(pt.speedTiro || 0).toFixed(1).replace('.', ',')} km/h`, color: '#A4FF00' },
-        { label: 'Queda HRR60', value: `${Math.round(Number(pt.dropBpm || 0))} bpm`, color: '#00F5EA' },
-        { label: 'VO2 Op.', value: pt.vo2Max ? `${pt.vo2Max.toFixed(1).replace('.', ',')} ml/kg` : '—', color: '#30D158' }
-      ]
-    }));
-    bindDashboardChartInteractions(cardioChartEl, 'cardio', cardioEntries, { readoutId: 'dashCardioLiveReadout' });
-  }
-
-  const cardioAlerts = [];
-  const totalCardioCurr = hiitCurr.length + z2Curr.length;
-  const totalCardioPrev = hiitPrev.length + z2Prev.length;
-
-  const lastHiitEval = lastHiit && typeof evaluateHiitSession === 'function'
-    ? evaluateHiitSession(lastHiit, getUserProfile())
-    : null;
-
-  if (lastHiitEval && lastHiitEval.vagalAlert) {
-    cardioAlerts.push({
-      tone: 'red',
-      icon: 'shield-alert',
-      title: `Alerta Vagal • HRR60 Baixo (${lastHiitEval.dropBpm} bpm <= ${lastHiitEval.hrr.alertThreshold})`,
-      text: 'Reativação parassimpática reduzida (limiar Cole) indica fadiga simpática acumulada. Priorize sono, hidratação e não suba a velocidade do 4x4 nesta semana.'
-    });
-  } else if (totalCardioPrev > 0) {
-    if (totalCardioCurr < totalCardioPrev) {
-      cardioAlerts.push({
-        tone: 'amber',
-        icon: 'alert-triangle',
-        title: 'Redução de Frequência Cardiorrespiratória',
-        text: `Sessões aeróbicas caíram de ${totalCardioPrev} para ${totalCardioCurr} (${labelComp}). Mantenha 1x 4x4 e 1x Zona 2 por semana.`
-      });
-    } else {
-      cardioAlerts.push({
-        tone: 'emerald',
-        icon: 'check-circle-2',
-        title: 'Frequência Aeróbica Consistente',
-        text: `${totalCardioCurr} sessões realizadas contra ${totalCardioPrev} no período anterior (${labelComp}).`
-      });
-    }
-  } else if (lastHiitEval && lastHiitEval.canProgress) {
-    cardioAlerts.push({
-      tone: 'emerald',
-      icon: 'trending-up',
-      title: 'Adaptação Vagal • Subir Velocidade',
-      text: `${hiitCurr.length} sessões de 4x4 registradas (${hiitCurr.map(x => x.dateISO.slice(8, 10) + '/' + x.dateISO.slice(5, 7)).join(', ')}). FC final < ${lastHiitEval.fcFinalTargetBpm} bpm e HRR60 de ${lastHiitEval.dropBpm} bpm habilitam +0,3 km/h.`
-    });
-  } else {
-    cardioAlerts.push({
-      tone: 'blue',
-      icon: 'activity',
-      title: 'Monitoramento de Base Cardíaca',
-      text: `${hiitCurr.length}x 4x4 e ${z2Curr.length}x Zona 2 no período atual.`
-    });
-  }
-
-  if (z2Curr.length === 0) {
-    cardioAlerts.push({
-      tone: 'amber',
-      icon: 'wind',
-      title: 'Janela de Base Aeróbica (Zona 2)',
-      text: `Nenhuma corrida de 5 km em Zona 2 neste período. Encaixe 1 sessão a 10,4 km/h (${zones.z2Min}–${zones.z2Max} bpm) em dia livre de musculação.`
-    });
-  } else {
-    cardioAlerts.push({
-      tone: 'emerald',
-      icon: 'heart-handshake',
-      title: 'Equilíbrio 4x4 & Zona 2',
-      text: 'Rodagem de Zona 2 ativa sem interferência na recuperação muscular.'
-    });
-  }
-
-  if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(cardioAlerts);
-}
-
-function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) {
-  const lens = appState.dashboardBioLens === 'kg' ? 'kg' : 'pct';
-  const profile = getUserProfile();
-
-  const btnPct = document.getElementById('dashBioLens-pct');
-  const btnKg = document.getElementById('dashBioLens-kg');
-  if (btnPct && btnKg) {
-    btnPct.className = lens === 'pct'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnKg.className = lens === 'kg'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnPct.setAttribute('aria-selected', lens === 'pct' ? 'true' : 'false');
-    btnKg.setAttribute('aria-selected', lens === 'kg' ? 'true' : 'false');
-  }
-
-  const bioBuckets = bucketizeRecords(bioCurr, 'date', periodKey).map(b => {
-    const avgMus = b.records.reduce((a, r) => a + (r.muscle || 0), 0) / b.records.length;
-    const avgFat = b.records.reduce((a, r) => a + (r.fat || 0), 0) / b.records.length;
-    const avgW = b.records.reduce((a, r) => a + (r.weight || 0), 0) / b.records.length;
-    const avgRm = b.records.reduce((a, r) => a + (Number(r.rm) || 0), 0) / b.records.length;
-    const avgVisc = b.records.reduce((a, r) => a + (Number(r.visceral) || 0), 0) / b.records.length;
-    return {
-      label: b.label,
-      muscle: Number(avgMus.toFixed(2)),
-      fat: Number(avgFat.toFixed(2)),
-      weight: Number(avgW.toFixed(2)),
-      muscleKg: Number((avgW * (avgMus / 100)).toFixed(2)),
-      fatKg: Number((avgW * (avgFat / 100)).toFixed(2)),
-      rm: Math.round(avgRm),
-      visceral: Number(avgVisc.toFixed(1))
-    };
-  });
-
-  const ewmaMusArr = computeEWMA(bioBuckets.map(p => p.muscleKg), 0.25);
-  bioBuckets.forEach((pt, idx) => {
-    pt.ewmaMuscleKg = ewmaMusArr[idx] !== null && ewmaMusArr[idx] !== undefined ? ewmaMusArr[idx] : pt.muscleKg;
-  });
-
-  const latestBio = bioCurr.length > 0
-    ? bioCurr[bioCurr.length - 1]
-    : (dashboardData.bioHistory[dashboardData.bioHistory.length - 1] || null);
-  const bioTel = computeBioTelemetry(dashboardData.bioHistory, latestBio, profile);
-
-  setTxt('dashBioEwmaVal', bioTel.ewmaMuscleKg > 0 ? `${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg` : '—');
-  setTxt('dashBioVisceralVal', latestBio && latestBio.visceral != null ? `Nível ${latestBio.visceral}` : '—');
-  setTxt('dashBioRmVal', latestBio && latestBio.rm != null ? `${Math.round(Number(latestBio.rm))} kcal` : '—');
-  setTxt('dashBioFfmiMfVal', bioTel.ffmi > 0 ? `${bioTel.ffmi.toFixed(1).replace('.', ',')} / ${bioTel.mfRatio != null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—'}` : '—');
-
-  const bioChartEl = document.getElementById('dashChartBio');
-  const bioLegendEl = document.getElementById('dashBioLegend');
-  const bioAlertsEl = document.getElementById('dashAlertsBio');
-
-  if (lens === 'kg') {
-    setTxt('dashBioCardTitle', 'Impedância • Massa Absoluta (kg) + Tendência EWMA');
-    if (latestBio) {
-      const mKg = (Number(latestBio.weight || 0) * (Number(latestBio.muscle || 0) / 100));
-      const fKg = (Number(latestBio.weight || 0) * (Number(latestBio.fat || 0) / 100));
-      setTxt('dashBioMainVal', `${mKg.toFixed(2).replace('.', ',')} kg Músculo`);
-      setTxt('dashBioSubVal', `Gordura: ${fKg.toFixed(2).replace('.', ',')} kg • EWMA: ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg`);
-    } else {
-      setTxt('dashBioMainVal', 'Sem registros');
-      setTxt('dashBioSubVal', 'Aguardando sincronização');
-    }
-
-    const trendSign = bioTel.muscleKgTrendDelta >= 0 ? '+' : '';
-    setTxt('dashBioDeltaBadge', `EWMA ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`);
-
-    if (bioLegendEl) {
-      bioLegendEl.innerHTML = `
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-iosEmerald inline-block"></span>Coluna: Músculo (kg)</span>
-        <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Gordura (kg)</span>
-        <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-ringStand inline-block"></span>Spline: EWMA (α=0,25)</span>
-      `;
-    }
-
-    if (bioChartEl) {
-      bioChartEl.innerHTML = buildBioKgEwmaChartSVG(
-        bioBuckets,
-        'Nenhuma leitura de bioimpedância registrada neste período.',
-        { chartId: 'bio' }
-      );
-      const bioKgEntries = bioBuckets.map((pt, idx) => ({
-        title: pt.label,
-        ratioX: (idx + 0.5) / Math.max(1, bioBuckets.length),
-        rows: [
-          { label: 'Músculo', value: `${pt.muscleKg.toFixed(2).replace('.', ',')} kg`, color: '#30D158' },
-          { label: 'Gordura', value: `${pt.fatKg.toFixed(2).replace('.', ',')} kg`, color: '#FA114F' },
-          { label: 'EWMA Músc.', value: `${pt.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg`, color: '#00F5EA' },
-          { label: 'Visc. / RM', value: `Nv ${pt.visceral} • ${pt.rm} kcal`, color: '#FF9F0A' }
-        ]
-      }));
-      bindDashboardChartInteractions(bioChartEl, 'bio', bioKgEntries, { readoutId: 'dashBioLiveReadout' });
-    }
-
-    const slopeTxt = bioTel.muscleKgSlopePerWeek !== null
-      ? ` • Theil–Sen 8s: ${bioTel.muscleKgSlopePerWeek >= 0 ? '+' : ''}${bioTel.muscleKgSlopePerWeek.toFixed(2).replace('.', ',')} kg/sem`
-      : '';
-    const kgAlerts = [
-      {
-        tone: bioTel.muscleKgTrendDelta >= 0 ? 'emerald' : (bioTel.muscleKgTrendDelta >= -0.2 ? 'blue' : 'amber'),
-        icon: bioTel.muscleKgTrendDelta >= 0 ? 'trending-up' : 'shield-alert',
-        title: `Tendência Real EWMA (7d vs 28d): ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`,
-        text: `EWMA temporal marca ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg de massa esquelética real (FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')})${slopeTxt}.`
-      },
-      {
-        tone: (latestBio && Number(latestBio.visceral) >= 10) ? 'amber' : 'emerald',
-        icon: 'award',
-        title: 'Metabolismo Basal & Gordura Visceral',
-        text: latestBio
-          ? `Visceral em Nível ${latestBio.visceral != null ? latestBio.visceral : '—'}, Taxa Metabólica (RM) em ${latestBio.rm != null ? Math.round(Number(latestBio.rm)) : '—'} kcal e Razão M/F ${bioTel.mfRatio != null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—'}.`
-          : 'Aguardando leitura de bioimpedância para análise visceral e metabólica.'
-      }
-    ];
-    if (bioAlertsEl) bioAlertsEl.innerHTML = renderAlertBoxesHTML(kgAlerts);
-    return;
-  }
-
-  // --- LENTE PADRÃO: % COMPOSIÇÃO + PESO KG ---
-  setTxt('dashBioCardTitle', 'Impedância • Recomposição Corporal');
-  if (bioLegendEl) {
-    bioLegendEl.innerHTML = `
-      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-iosEmerald inline-block"></span>Coluna: Músculo (%)</span>
-      <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Gordura (%)</span>
-      <span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-ringStand inline-block"></span>Spline: Peso (kg)</span>
-    `;
-  }
-
-  if (latestBio) {
-    const musTxt = latestBio.muscle != null ? `${Number(latestBio.muscle).toFixed(1).replace('.', ',')}% Músculo` : 'Sem % Músculo';
-    const fatTxt = latestBio.fat != null ? `${Number(latestBio.fat).toFixed(1).replace('.', ',')}%` : '—';
-    const wTxt = latestBio.weight != null ? `${Number(latestBio.weight).toFixed(1).replace('.', ',')} kg` : '—';
-    setTxt('dashBioMainVal', musTxt);
-    setTxt('dashBioSubVal', `Gordura: ${fatTxt} • Peso: ${wTxt} (${bioCurr.length} leit.)`);
-  } else {
-    setTxt('dashBioMainVal', 'Sem registros');
-    setTxt('dashBioSubVal', 'Aguardando sincronização');
-  }
-
-  if (bioChartEl) {
-    bioChartEl.innerHTML = buildBioColumnsAndWeightLineSVG(
-      bioBuckets,
-      'Nenhuma leitura de bioimpedância registrada neste período.',
-      { chartId: 'bio' }
-    );
-    const bioEntries = bioBuckets.map((pt, idx) => ({
-      title: pt.label,
-      ratioX: (idx + 0.5) / Math.max(1, bioBuckets.length),
-      rows: [
-        { label: 'Músculo', value: `${Number(pt.muscle || 0).toFixed(1).replace('.', ',')}%`, color: '#30D158' },
-        { label: 'Gordura', value: `${Number(pt.fat || 0).toFixed(1).replace('.', ',')}%`, color: '#FA114F' },
-        { label: 'Peso', value: `${Number(pt.weight || 0).toFixed(1).replace('.', ',')} kg`, color: '#00F5EA' }
-      ]
-    }));
-    bindDashboardChartInteractions(bioChartEl, 'bio', bioEntries, { readoutId: 'dashBioLiveReadout' });
-  }
-
-  const bioAlerts = [];
-  if (bioCurr.length > 0 && bioPrev.length > 0) {
-    const currW = bioCurr.reduce((a, r) => a + r.weight, 0) / bioCurr.length;
-    const prevW = bioPrev.reduce((a, r) => a + r.weight, 0) / bioPrev.length;
-    const currFat = bioCurr.reduce((a, r) => a + r.fat, 0) / bioCurr.length;
-    const prevFat = bioPrev.reduce((a, r) => a + r.fat, 0) / bioPrev.length;
-    const currMus = bioCurr.reduce((a, r) => a + r.muscle, 0) / bioCurr.length;
-    const prevMus = bioPrev.reduce((a, r) => a + r.muscle, 0) / bioPrev.length;
-
-    const diffW = currW - prevW;
-    const diffFat = currFat - prevFat;
-    const diffMus = currMus - prevMus;
-
-    const signMus = diffMus >= 0 ? '+' : '';
-    setTxt('dashBioDeltaBadge', `${signMus}${diffMus.toFixed(1).replace('.', ',')} p.p. Músculo ${labelComp}`);
-
-    if (diffFat > 0.3 || (diffW > 0.5 && diffFat > 0)) {
-      bioAlerts.push({
-        tone: 'red',
-        icon: 'alert-octagon',
-        title: 'Alerta de Subida de Gordura / Peso',
-        text: `Média de gordura variou +${diffFat.toFixed(1).replace('.', ',')} p.p. e peso ${diffW >= 0 ? '+' : ''}${diffW.toFixed(1).replace('.', ',')} kg (${labelComp}). Ajuste carboidratos noturnos e garanta a corrida em Zona 2.`
-      });
-    } else if (diffW > 0 && diffFat <= 0) {
-      bioAlerts.push({
-        tone: 'emerald',
-        icon: 'trending-up',
-        title: 'Ganho de Peso Limpo (Recomposição)',
-        text: `Peso médio subiu +${diffW.toFixed(1).replace('.', ',')} kg com redução de ${diffFat.toFixed(1).replace('.', ',')} p.p. na gordura (${labelComp}), confirmando expansão de massa magra.`
-      });
-    } else {
-      bioAlerts.push({
-        tone: 'emerald',
-        icon: 'check-circle-2',
-        title: 'Controle de Gordura Corporal',
-        text: `Gordura variou ${diffFat.toFixed(1).replace('.', ',')} p.p. e peso ${diffW >= 0 ? '+' : ''}${diffW.toFixed(1).replace('.', ',')} kg (${labelComp}). Composição sob controle.`
-      });
-    }
-
-    if (diffMus < -0.2) {
-      bioAlerts.push({
-        tone: 'amber',
-        icon: 'shield-alert',
-        title: 'Atenção à Massa Muscular (Cláusula Proteção)',
-        text: `Músculo esquelético recuou ${diffMus.toFixed(1).replace('.', ',')} p.p. (${labelComp}). Reforce 40–50g de proteína no almoço pós-treino e evite excesso de cardio.`
-      });
-    } else {
-      bioAlerts.push({
-        tone: 'emerald',
-        icon: 'award',
-        title: 'Evolução de Músculo Esquelético',
-        text: `Média muscular avançou +${diffMus.toFixed(1).replace('.', ',')} p.p. (${labelComp}), atingindo pico de ${latestBio ? latestBio.muscle.toFixed(1).replace('.', ',') : '30,0'}%.`
-      });
-    }
-  } else {
-    const totalBioCount = dashboardData.bioHistory.length;
-    const firstBioIso = dashboardData.bioHistory[0]?.date || '';
-    const monthLabels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-    let sinceLabel = 'o início do histórico';
-    if (firstBioIso && firstBioIso.includes('-')) {
-      const fp = firstBioIso.split('-');
-      const mIdx = Math.max(0, Math.min(11, parseInt(fp[1], 10) - 1));
-      sinceLabel = `${monthLabels[mIdx]}/${fp[0]}`;
-    }
-    setTxt('dashBioDeltaBadge', `${bioCurr.length} leituras (${labelComp})`);
-    bioAlerts.push({
-      tone: 'blue',
-      icon: 'info',
-      title: `Histórico Completo Carregado (${totalBioCount} Pesagens)`,
-      text: `Exibindo ${bioCurr.length} leitura(s) nesta janela. Toque em "Últimos 6 meses" ou "Últimos 12 meses" acima para visualizar todas as ${totalBioCount} pesagens desde ${sinceLabel}.`
-    });
-    if (latestBio && latestBio.weight != null && latestBio.muscle != null && latestBio.fat != null) {
-      bioAlerts.push({
-        tone: 'emerald',
-        icon: 'award',
-        title: 'Status Atual da Bioimpedância',
-        text: `Última leitura em ${Number(latestBio.weight).toFixed(1).replace('.', ',')} kg com ${Number(latestBio.muscle).toFixed(1).replace('.', ',')}% de músculo e ${Number(latestBio.fat).toFixed(1).replace('.', ',')}% de gordura.`
-      });
-    }
-  }
-
-  if (bioAlertsEl) bioAlertsEl.innerHTML = renderAlertBoxesHTML(bioAlerts);
-}
-
 function renderDashboard() {
-  const periodKey = appState.dashboardPeriod || '30d';
-  const { currStart, currEnd, prevStart, prevEnd, labelComp } = getPeriodWindows(periodKey);
-  const setTxt = (id, txt) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = txt;
-  };
+  const { periodKey, currStart, currEnd, prevStart, prevEnd, labelComp, setTxt } = getDashboardRenderContext();
 
   const count30 = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('30d').currStart, getPeriodWindows('30d').currEnd).length;
   const count6m = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('6m').currStart, getPeriodWindows('6m').currEnd).length;
@@ -1149,5 +657,5 @@ function renderDashboard() {
   renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt);
   renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt);
 
-  safeCreateIcons();
+  safeCreateIcons(document.getElementById('tab-dashboard'));
 }

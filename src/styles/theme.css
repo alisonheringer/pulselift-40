@@ -252,6 +252,30 @@ input[type=number] {
   max-width: 190px;
   transition: opacity 0.15s ease, transform 0.15s var(--ease-out);
 }
+.chart-swatch-hatch {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.42) 0 2px, transparent 2px 5px);
+}
+.heatmap-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7px;
+  line-height: 1;
+  font-weight: 800;
+}
+.heatmap-cell[data-level="1"] {
+  background-image: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.22) 0 1.5px, transparent 1.5px 4px);
+}
+.heatmap-cell[data-level="2"] {
+  box-shadow: inset 0 -2px 0 rgba(5, 46, 22, 0.55);
+}
+.heatmap-cell[data-level="3"] {
+  box-shadow: 0 0 6px rgba(164, 255, 0, 0.45), inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+.status-dot-warn {
+  border-radius: 1px !important;
+  transform: rotate(45deg);
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse,
   .animate-spin,
@@ -286,7 +310,9 @@ input[type=number] {
 @media (forced-colors: active) {
   button,
   [role="button"],
-  dialog {
+  dialog,
+  .chart-tooltip,
+  .heatmap-cell {
     border: 1px solid ButtonText;
   }
   :where(button, a, input, select, textarea, [tabindex]):focus-visible {

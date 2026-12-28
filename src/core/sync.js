@@ -133,8 +133,9 @@ function updateRecurringSyncStatusUI(sourceName, errorMsg = '') {
   }
   if (dotEl) {
     dotEl.className = errorMsg
-      ? 'w-1.5 h-1.5 rounded-full bg-iosAmber shrink-0'
+      ? 'w-1.5 h-1.5 bg-iosAmber status-dot-warn shrink-0'
       : 'w-1.5 h-1.5 rounded-full bg-iosEmerald shrink-0';
+    if (typeof dotEl.setAttribute === 'function') dotEl.setAttribute('data-status-state', errorMsg ? 'warn' : 'ok');
   }
 }
 

@@ -451,8 +451,9 @@ export function register(test) {
   test('Onda 8 (8.6): computeWeeklyMuscleVolume counts hard sets (RIR <= 3 or empty) with 10-20 target band', () => {
     const schemaSrc = readSrc('src/data/schema.js');
     const physioSrc = readSrc('src/core/physiology.js');
+    const physioLoadSrc = readSrc('src/core/physiology-load.js');
     const sb = { console };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}`, sb);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${physioLoadSrc}`, sb);
 
     const sessions = [
       // Outside 7-day window (10 days before anchor) -> must be ignored
@@ -499,8 +500,9 @@ export function register(test) {
   test('Onda 8 (8.7): computeSessionRpeLoad computes week vs 4w avg, Foster monotony/strain, and zero injury-prediction copy', () => {
     const schemaSrc = readSrc('src/data/schema.js');
     const physioSrc = readSrc('src/core/physiology.js');
+    const physioLoadSrc = readSrc('src/core/physiology-load.js');
     const sb = { console };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}`, sb);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${physioLoadSrc}`, sb);
 
     // 4 weeks ending 2026-12-28 (window 2026-12-01 .. 2026-12-28)
     const sessions = [

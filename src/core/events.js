@@ -99,6 +99,40 @@ function dispatchDeclarativeClick(el) {
     case 'exportConfigBackupJSON':
       if (typeof exportConfigBackupJSON === 'function') exportConfigBackupJSON();
       break;
+    case 'exportHistoryCsvV3':
+      if (typeof exportHistoryCsvV3 === 'function') exportHistoryCsvV3(arg || 'all');
+      break;
+    case 'exportActiveHistoryTableCsv':
+      if (typeof exportActiveHistoryTableCsv === 'function') exportActiveHistoryTableCsv();
+      break;
+    case 'openCloudHistoryModal':
+      if (typeof openCloudHistoryModal === 'function') openCloudHistoryModal(arg || 'hipertrofia');
+      break;
+    case 'openHistoryFromConfig':
+      if (typeof closeSheetsConfigModal === 'function') closeSheetsConfigModal();
+      if (typeof openCloudHistoryModal === 'function') openCloudHistoryModal('hipertrofia');
+      break;
+    case 'closeCloudHistoryModal':
+      if (typeof closeCloudHistoryModal === 'function') closeCloudHistoryModal();
+      break;
+    case 'setHistoryModalTable':
+      if (typeof setHistoryModalTable === 'function') setHistoryModalTable(arg);
+      break;
+    case 'startEditHistoryRecord':
+      if (typeof startEditHistoryRecord === 'function') startEditHistoryRecord(arg, arg2);
+      break;
+    case 'cancelEditHistoryRecord':
+      if (typeof cancelEditHistoryRecord === 'function') cancelEditHistoryRecord();
+      break;
+    case 'saveEditHistoryRecord':
+      if (typeof saveEditHistoryRecord === 'function') saveEditHistoryRecord(arg, arg2);
+      break;
+    case 'requestDeleteHistoryRecord':
+      if (typeof requestDeleteHistoryRecord === 'function') requestDeleteHistoryRecord(arg, arg2);
+      break;
+    case 'undoPendingHistoryDelete':
+      if (typeof undoPendingHistoryDelete === 'function') undoPendingHistoryDelete();
+      break;
     case 'triggerConfigBackupImport':
       if (typeof triggerConfigBackupImport === 'function') triggerConfigBackupImport();
       break;
@@ -243,6 +277,9 @@ function dispatchDeclarativeChange(el) {
     case 'updateMorningReadinessPreview':
       if (typeof updateMorningReadinessPreview === 'function') updateMorningReadinessPreview();
       break;
+    case 'setHistoryModalQuery':
+      if (typeof setHistoryModalQuery === 'function') setHistoryModalQuery(/** @type {HTMLInputElement} */ (el).value);
+      break;
     default:
       break;
   }
@@ -274,6 +311,9 @@ function dispatchDeclarativeInput(el) {
       break;
     case 'updateMorningReadinessPreview':
       if (typeof updateMorningReadinessPreview === 'function') updateMorningReadinessPreview();
+      break;
+    case 'setHistoryModalQuery':
+      if (typeof setHistoryModalQuery === 'function') setHistoryModalQuery(/** @type {HTMLInputElement} */ (el).value);
       break;
     default:
       break;

@@ -311,17 +311,20 @@ export function register(test) {
     );
 
     const d85 = cloneRealm(sandbox.computeDeloadSetTarget(85, 12));
-    assert.equal(d85.weight, 75);
+    assert.equal(d85.weight, 85);
     assert.equal(d85.weight % 5, 0);
-    assert.equal(d85.reps, 10);
+    assert.equal(d85.reps, 9);
+    assert.equal(d85.rirTarget, 3);
+    assert.equal(d85.mode, 'volume');
 
     const d40 = cloneRealm(sandbox.computeDeloadSetTarget(40, 12));
-    assert.equal(d40.weight, 35);
+    assert.equal(d40.weight, 40);
     assert.equal(d40.weight % 5, 0);
+    assert.equal(d40.reps, 9);
 
     const d10 = cloneRealm(sandbox.computeDeloadSetTarget(10, 12));
     assert.equal(d10.weight, 10);
-    assert.equal(d10.reps, 10);
+    assert.equal(d10.reps, 9);
 
     assert.equal(sandbox.computeDeloadRecommendation({ tier: 'verde', score: 86, vagalDropBpm: 30 }).active, false);
     assert.equal(sandbox.computeDeloadRecommendation({ tier: 'amarelo', score: 72, vagalDropBpm: 11, vagalAlert: true, label: 'Amarelo' }).active, true);

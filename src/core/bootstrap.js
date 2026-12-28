@@ -173,6 +173,12 @@ function showToast(msg, options = null) {
   const durationMs = Number(opts.durationMs) > 0 ? Number(opts.durationMs) : (hasAction ? 6000 : 2600);
 
   msgEl.textContent = msg;
+  if (typeof document !== 'undefined' && typeof document.ariaNotify === 'function') {
+    try {
+      document.ariaNotify(hasAction ? `${msg}. Ações disponíveis` : String(msg));
+    } catch (e) {}
+  }
+
   if (actionBtn) {
     if (hasAction) {
       actionBtn.textContent = String(opts.actionLabel);
@@ -203,15 +209,24 @@ function showToast(msg, options = null) {
     pendingToastExpire = opts.onExpire;
   }
 
-  toastTimeout = setTimeout(() => {
-    toastTimeout = null;
-    const expireFn = pendingToastExpire;
-    pendingToastExpire = null;
-    hideToastNotification();
-    if (typeof expireFn === 'function') {
-      try { expireFn(); } catch (e) {}
-    }
-  }, durationMs);
+  const scheduleToastDismiss = (delay) => {
+    if (toastTimeout) clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => {
+      if (hasAction && typeof document !== 'undefined' && document.activeElement && typeof toast.contains === 'function' && toast.contains(document.activeElement)) {
+        scheduleToastDismiss(2000);
+        return;
+      }
+      toastTimeout = null;
+      const expireFn = pendingToastExpire;
+      pendingToastExpire = null;
+      hideToastNotification();
+      if (typeof expireFn === 'function') {
+        try { expireFn(); } catch (e) {}
+      }
+    }, delay);
+  };
+
+  scheduleToastDismiss(durationMs);
 }
 
 window.addEventListener('DOMContentLoaded', async () => {

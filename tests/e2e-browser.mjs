@@ -570,15 +570,32 @@ async function run() {
       const bisetText = document.getElementById('bisetsContainer')?.textContent || '';
       results.noForbiddenCardLabels = !bisetText.includes('1RM:') && !bisetText.includes('Vol:') && !bisetText.includes('Volume Par:');
 
-      // Smart Deload 5kg banner when HRR60 drops <= 12 (Cole 1999 active recovery alert)
+      // Smart Deload (Bell 2023 volume-based) banner when HRR60 drops <= 12 (Cole 1999 active recovery alert)
       dashboardData.hiitSessions.push({ dateISO: '2026-11-14', speedTiro: 11.5, speedDesc: 6.0, fcMedia: 149, fcFinal: 172, hrr60: 161, dropBpm: 11, protocolo: 'ativo' });
       const rdNow = updateMotorReadinessUI();
       results.sheetScoreValid = rdNow && typeof rdNow.score === 'number' && rdNow.score >= 0;
       results.deloadBannerShown = !document.getElementById('hypertrophyDeloadBanner')?.classList.contains('hidden');
       appState.sets.forEach(s => { s.completed = false; });
       const beforeDeloadW = appState.sets[0]?.weight || 0;
+      const beforeDeloadCount = appState.sets.length;
+      const beforeDeloadTon = appState.sets.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
       applySmartDeloadSession();
-      results.deloadApplied5kg = appState.sets.every(s => (Number(s.weight) || 0) % 5 === 0) && (beforeDeloadW < 15 || appState.sets[0].weight < beforeDeloadW);
+      const afterDeloadTon = appState.sets.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
+      const deloadOk = appState.sets.every(s => (Number(s.weight) || 0) % 5 === 0 && Number(s.rir) >= 3)
+        && appState.sets[0].weight === beforeDeloadW
+        && afterDeloadTon < beforeDeloadTon;
+      const undoDeloadBtn = document.getElementById('toastActionBtn');
+      if (undoDeloadBtn && !undoDeloadBtn.classList.contains('hidden')) undoDeloadBtn.click();
+      results.deloadApplied5kg = deloadOk && appState.sets.length === beforeDeloadCount;
+
+      // Cloud History v3 modal + RFC-4180 CSV v3 smoke
+      openCloudHistoryModal('hiit4x4');
+      const histDlg = document.getElementById('cloudHistoryModal');
+      const histWasOpen = Boolean(histDlg && histDlg.open);
+      const histRowsCount = document.querySelectorAll('#cloudHistoryList [data-hist-row]').length;
+      const csvHiit = buildCsvForTableV3('hiit4x4', dashboardData, { withBom: false });
+      closeCloudHistoryModal();
+      results.historyModalOk = histWasOpen && Boolean(histDlg && !histDlg.open) && histRowsCount >= 1 && csvHiit.startsWith('id,Data,Sessao ID,');
 
       // Modal open + Remote Maintenance button + Local Profile save + JSON backup round-trip
       openSheetsConfigModal();
@@ -654,8 +671,9 @@ async function run() {
     assert.equal(flowCheck.catalogOneTapChart, true, 'Catalog 1-tap Chart button must jump to Dashboard drill-down');
     assert.equal(flowCheck.prGlowTriggered, true, 'Exceeding machine historical PR must trigger OLED PR Glow & badge');
     assert.equal(flowCheck.noForbiddenCardLabels, true, 'Exercise cards must never show forbidden 1RM:/Vol:/Volume Par: labels');
-    assert.equal(flowCheck.deloadBannerShown, true, 'Smart Deload banner must appear when HRR60 < 18');
-    assert.equal(flowCheck.deloadApplied5kg, true, 'Smart Deload must reduce loads strictly in 5kg plate multiples');
+    assert.equal(flowCheck.deloadBannerShown, true, 'Smart Deload banner must appear when HRR60 <= 12');
+    assert.equal(flowCheck.deloadApplied5kg, true, 'Smart Deload (Bell 2023) must preserve 5kg plate loads while cutting volume and setting RIR >= 3');
+    assert.equal(flowCheck.historyModalOk, true, 'Cloud History v3 native dialog must open, list records, generate CSV v3 and close cleanly');
     assert.equal(flowCheck.hasRemoteFixBtn, true, 'Sheets Config Modal must include remote formula repair button');
     assert.equal(flowCheck.profileSavedHeight, true, 'Saving local profile must persist heightCm');
     assert.equal(flowCheck.profileZ2Updated, true, 'Saving local profile must recalculate Karvonen Z2 target');

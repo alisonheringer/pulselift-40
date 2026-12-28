@@ -442,6 +442,9 @@ function classifySyncError(err) {
     code === 'INVALID_TARGET' ||
     code === 'INVALID_ROWS' ||
     code === 'INVALID_COLUMNS' ||
+    code === 'INVALID_ID' ||
+    code === 'ROW_NOT_FOUND' ||
+    code === 'SCHEMA_V3_REQUIRED' ||
     code === 'EMPTY_BODY' ||
     code === 'SHEET_NOT_FOUND' ||
     code === 'INVALID_PREFS' ||

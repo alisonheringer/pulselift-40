@@ -576,6 +576,113 @@ function upsertTableRowsV3_(ss, tableKey, rawRows) {
   };
 }
 
+function deleteTableRowsV3_(ss, tableKey, rawIds) {
+  var spec = SCHEMA_PL40.tables[tableKey];
+  if (!spec) {
+    return { errorCode: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + tableKey };
+  }
+  var sheet = ss.getSheetByName(spec.sheet);
+  if (!sheet) {
+    return { errorCode: 'SHEET_NOT_FOUND', message: 'Aba nao encontrada: ' + spec.sheet };
+  }
+
+  var idSet = {};
+  var requestedIds = [];
+  if (Array.isArray(rawIds)) {
+    for (var i = 0; i < rawIds.length; i++) {
+      var cleanId = String(rawIds[i] === null || rawIds[i] === undefined ? '' : rawIds[i]).trim();
+      if (cleanId && !Object.prototype.hasOwnProperty.call(idSet, cleanId)) {
+        idSet[cleanId] = true;
+        requestedIds.push(cleanId);
+      }
+    }
+  }
+  if (requestedIds.length === 0 || requestedIds.length > 50) {
+    return { errorCode: 'INVALID_ID', message: 'Informe entre 1 e 50 ids validos para exclusao.' };
+  }
+
+  var minDataRow = spec.minDataRow || 2;
+  var lastRow = sheet.getLastRow();
+  var matchedRows = [];
+  var deletedIds = [];
+
+  if (lastRow >= minDataRow) {
+    var existingIds = sheet.getRange(minDataRow, 1, lastRow - minDataRow + 1, 1).getValues();
+    for (var r = 0; r < existingIds.length; r++) {
+      var eid = String(existingIds[r][0] === null || existingIds[r][0] === undefined ? '' : existingIds[r][0]).trim();
+      if (eid && Object.prototype.hasOwnProperty.call(idSet, eid)) {
+        matchedRows.push({ rowNum: minDataRow + r, id: eid });
+      }
+    }
+  }
+
+  // Delete bottom-up so earlier row indices never shift
+  matchedRows.sort(function(a, b) { return b.rowNum - a.rowNum; });
+  for (var m = 0; m < matchedRows.length; m++) {
+    sheet.deleteRow(matchedRows[m].rowNum);
+    deletedIds.push(matchedRows[m].id);
+  }
+
+  return {
+    sheet: spec.sheet,
+    deleted: deletedIds.length,
+    notFound: Math.max(0, requestedIds.length - deletedIds.length),
+    deletedIds: deletedIds
+  };
+}
+
+function updateTableRowV3_(ss, tableKey, idRaw, rawRow) {
+  var spec = SCHEMA_PL40.tables[tableKey];
+  if (!spec) {
+    return { errorCode: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + tableKey };
+  }
+  var rowId = String(idRaw === null || idRaw === undefined ? '' : idRaw).trim();
+  if (!rowId) {
+    return { errorCode: 'INVALID_ID', message: 'id obrigatorio para updateRow.' };
+  }
+  var expectedCols = spec.columns.length;
+  if (!Array.isArray(rawRow) || rawRow.length !== expectedCols) {
+    return {
+      errorCode: 'INVALID_COLUMNS',
+      message: 'Linha deve ter exatamente ' + expectedCols + ' colunas para ' + tableKey + '.'
+    };
+  }
+  var sheet = ss.getSheetByName(spec.sheet);
+  if (!sheet) {
+    return { errorCode: 'SHEET_NOT_FOUND', message: 'Aba nao encontrada: ' + spec.sheet };
+  }
+
+  var minDataRow = spec.minDataRow || 2;
+  var lastRow = sheet.getLastRow();
+  var targetRowNum = 0;
+  if (lastRow >= minDataRow) {
+    var existingIds = sheet.getRange(minDataRow, 1, lastRow - minDataRow + 1, 1).getValues();
+    for (var r = 0; r < existingIds.length; r++) {
+      var eid = String(existingIds[r][0] === null || existingIds[r][0] === undefined ? '' : existingIds[r][0]).trim();
+      if (eid === rowId) {
+        targetRowNum = minDataRow + r;
+        break;
+      }
+    }
+  }
+  if (!targetRowNum) {
+    return { errorCode: 'ROW_NOT_FOUND', message: 'Registro nao encontrado para id: ' + rowId };
+  }
+
+  var rowCopy = rawRow.slice();
+  rowCopy[0] = rowId;
+  var coerced = coerceRowForTable_(tableKey, rowCopy, SCHEMA_PL40.version);
+  sheet.getRange(targetRowNum, 1, 1, expectedCols).setValues([coerced]);
+  sheet.getRange(targetRowNum, 2, 1, 1).setNumberFormat('dd/mm/yyyy');
+
+  return {
+    sheet: spec.sheet,
+    row: targetRowNum,
+    id: rowId,
+    updated: 1
+  };
+}
+
 function downconvertV3RowToV2_(tableKey, row) {
   var dParts = parseDateToParts_(row[1]);
   var dateStr = dParts ? partsToBR_(dParts) : row[1];
@@ -1340,6 +1447,133 @@ function doPost(e) {
         saved: false,
         updatedAt: currentPrefs.updatedAt,
         userPrefs: currentPrefs
+      });
+    }
+
+    if (data.action === 'deleteRows' || data.action === 'deleteRow') {
+      var delNormKey = normalizeTableKey_(data.target);
+      var delSpec = delNormKey ? SCHEMA_PL40.tables[delNormKey] : null;
+      if (!delSpec) {
+        return jsonOutput_({ status: 'error', code: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + String(data.target || '') });
+      }
+      var rawDelIds = Array.isArray(data.ids) ? data.ids : (data.id !== undefined && data.id !== null ? [data.id] : []);
+      var cleanDelIds = [];
+      for (var di = 0; di < rawDelIds.length; di++) {
+        var cid = String(rawDelIds[di] === null || rawDelIds[di] === undefined ? '' : rawDelIds[di]).trim();
+        if (cid) cleanDelIds.push(cid);
+      }
+      if (cleanDelIds.length === 0 || cleanDelIds.length > 50) {
+        return jsonOutput_({ status: 'error', code: 'INVALID_ID', message: 'Informe entre 1 e 50 ids validos para exclusao.' });
+      }
+
+      lock.waitLock(15000);
+      lockAcquired = true;
+
+      var delCache = null;
+      var delCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
+      if (delCacheKey) {
+        try {
+          delCache = CacheService.getScriptCache();
+          if (delCache.get(delCacheKey)) {
+            return jsonOutput_({
+              status: 'ok',
+              action: 'deleteRows',
+              duplicate: true,
+              schemaVersion: SCHEMA_PL40.version,
+              sheet: delSpec.sheet,
+              deleted: 0,
+              notFound: 0,
+              deletedIds: []
+            });
+          }
+        } catch (dcErr) {}
+      }
+
+      var ssDel = SpreadsheetApp.openById(getSpreadsheetId_());
+      var activeVerDel = getActiveSchemaVersion_(ssDel);
+      if (activeVerDel.indexOf('3.') !== 0) {
+        return jsonOutput_({ status: 'error', code: 'SCHEMA_V3_REQUIRED', message: 'Exclusao por UUID exige planilha migrada para v3.' });
+      }
+      var delRes = deleteTableRowsV3_(ssDel, delNormKey, cleanDelIds);
+      if (delRes.errorCode) {
+        return jsonOutput_({ status: 'error', code: delRes.errorCode, message: delRes.message });
+      }
+      if (delCache && delCacheKey) {
+        try { delCache.put(delCacheKey, String(delRes.deleted), 21600); } catch (dcPutErr) {}
+      }
+      return jsonOutput_({
+        status: 'ok',
+        action: 'deleteRows',
+        schemaVersion: SCHEMA_PL40.version,
+        sheet: delRes.sheet,
+        deleted: delRes.deleted,
+        notFound: delRes.notFound,
+        deletedIds: delRes.deletedIds
+      });
+    }
+
+    if (data.action === 'updateRow') {
+      var updNormKey = normalizeTableKey_(data.target);
+      var updSpec = updNormKey ? SCHEMA_PL40.tables[updNormKey] : null;
+      if (!updSpec) {
+        return jsonOutput_({ status: 'error', code: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + String(data.target || '') });
+      }
+      var updId = String((data.id !== undefined && data.id !== null) ? data.id : (Array.isArray(data.row) ? data.row[0] : '')).trim();
+      if (!updId) {
+        return jsonOutput_({ status: 'error', code: 'INVALID_ID', message: 'id obrigatorio para updateRow.' });
+      }
+      if (!Array.isArray(data.row) || data.row.length !== updSpec.columns.length) {
+        return jsonOutput_({
+          status: 'error',
+          code: 'INVALID_COLUMNS',
+          message: 'Linha deve ter exatamente ' + updSpec.columns.length + ' colunas para ' + updNormKey + '.'
+        });
+      }
+
+      lock.waitLock(15000);
+      lockAcquired = true;
+
+      var updCache = null;
+      var updCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
+      if (updCacheKey) {
+        try {
+          updCache = CacheService.getScriptCache();
+          var cachedUpdRow = updCache.get(updCacheKey);
+          if (cachedUpdRow) {
+            return jsonOutput_({
+              status: 'ok',
+              action: 'updateRow',
+              duplicate: true,
+              schemaVersion: SCHEMA_PL40.version,
+              sheet: updSpec.sheet,
+              row: parseInt(cachedUpdRow, 10) || 0,
+              id: updId,
+              updated: 0
+            });
+          }
+        } catch (ucErr) {}
+      }
+
+      var ssUpd = SpreadsheetApp.openById(getSpreadsheetId_());
+      var activeVerUpd = getActiveSchemaVersion_(ssUpd);
+      if (activeVerUpd.indexOf('3.') !== 0) {
+        return jsonOutput_({ status: 'error', code: 'SCHEMA_V3_REQUIRED', message: 'Edicao por UUID exige planilha migrada para v3.' });
+      }
+      var updRes = updateTableRowV3_(ssUpd, updNormKey, updId, data.row);
+      if (updRes.errorCode) {
+        return jsonOutput_({ status: 'error', code: updRes.errorCode, message: updRes.message });
+      }
+      if (updCache && updCacheKey) {
+        try { updCache.put(updCacheKey, String(updRes.row), 21600); } catch (ucPutErr) {}
+      }
+      return jsonOutput_({
+        status: 'ok',
+        action: 'updateRow',
+        schemaVersion: SCHEMA_PL40.version,
+        sheet: updRes.sheet,
+        row: updRes.row,
+        id: updRes.id,
+        updated: updRes.updated
       });
     }
 

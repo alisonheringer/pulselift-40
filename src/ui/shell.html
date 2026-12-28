@@ -145,7 +145,7 @@
       <div id="hypertrophyDeloadBanner" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0">
           <i data-lucide="shield-alert" class="w-4 h-4 text-iosAmber shrink-0"></i>
-          <span id="hypertrophyDeloadReason" class="text-xs text-zinc-100 font-medium truncate">Motor em alerta: deload -10% em placas de 5 kg disponível.</span>
+          <span id="hypertrophyDeloadReason" class="text-xs text-zinc-100 font-medium truncate">Motor em alerta: deload por volume (Bell 2023) mantém placas de 5 kg.</span>
         </div>
         <button type="button" id="btnApplySmartDeload" data-act="applySmartDeloadSession" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-[11px] font-extrabold shrink-0 active:scale-[0.97] transition-ui">Aplicar Deload</button>
       </div>
@@ -670,15 +670,21 @@
         </div>
 
         <!-- Barra de Status de Sincronização (Ao Abrir, Concluir Treino ou Impedância) -->
-        <div class="flex items-center justify-between px-2 py-1 rounded-xl bg-black/40 border border-white/5 text-[11px] font-mono text-zinc-400">
+        <div class="flex items-center justify-between px-2 py-1 rounded-xl bg-black/40 border border-white/5 text-[11px] font-mono text-zinc-400 gap-1">
           <div class="flex items-center gap-1.5 min-w-0">
             <span id="dashSyncPulseDot" class="w-1.5 h-1.5 rounded-full bg-iosEmerald shrink-0"></span>
             <span id="dashSyncStatusText" class="truncate">Atualiza ao abrir o app, concluir treino ou carregar impedância</span>
           </div>
-          <button type="button" data-act="syncFromGoogleSheets" data-arg="true" class="px-2.5 py-2 rounded-lg text-ringExercise hover:underline font-bold flex items-center gap-1 shrink-0 ml-2">
-            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-            <span>Sincronizar Agora</span>
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" data-act="openCloudHistoryModal" data-arg="hipertrofia" class="px-2.5 py-2 rounded-lg text-ringStand hover:underline font-bold flex items-center gap-1 shrink-0">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i>
+              <span>Histórico / CSV</span>
+            </button>
+            <button type="button" data-act="syncFromGoogleSheets" data-arg="true" class="px-2.5 py-2 rounded-lg text-ringExercise hover:underline font-bold flex items-center gap-1 shrink-0">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+              <span>Sincronizar</span>
+            </button>
+          </div>
         </div>
       </div>
 

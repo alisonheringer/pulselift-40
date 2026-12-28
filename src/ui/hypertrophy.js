@@ -250,24 +250,53 @@ function updateDeloadBannerUI(readiness) {
 }
 
 function executeSmartDeload() {
-  if (typeof computeDeloadSetTarget !== 'function') return;
-  appState.sets.forEach(s => {
-    const next = computeDeloadSetTarget(s.weight, s.reps);
-    s.weight = next.weight;
-    s.reps = next.reps;
-    s.badge = 'Deload';
-  });
+  if (typeof computeDeloadSessionPlan !== 'function' && typeof computeDeloadSetTarget !== 'function') return;
+  const prevSets = JSON.parse(JSON.stringify(appState.sets));
+  const prevCollapsed = { ...(appState.collapsedBisets || {}) };
+  const readiness = (typeof lastMotorReadiness !== 'undefined' && lastMotorReadiness) ? lastMotorReadiness : null;
+
+  let summaryMsg = 'Deload por volume aplicado (placas de 5 kg preservadas).';
+  if (typeof computeDeloadSessionPlan === 'function') {
+    const plan = computeDeloadSessionPlan(appState.sets, readiness);
+    appState.sets = plan.sets;
+    appState.collapsedBisets = {};
+    summaryMsg = plan.removedSetCount > 0
+      ? `Deload por volume: ${plan.originalSetCount}→${plan.keptSetCount} Sets (-${plan.volumeReductionPct}% vol., RIR ${plan.rirTarget}, placas 5 kg intactas).`
+      : `Deload por volume aplicado (RIR ${plan.rirTarget}, placas de 5 kg intactas).`;
+  } else {
+    appState.sets.forEach(s => {
+      const next = computeDeloadSetTarget(s.weight, s.reps);
+      s.weight = next.weight;
+      s.reps = next.reps;
+      s.rir = next.rirTarget || 3;
+      s.badge = 'Deload Vol.';
+    });
+  }
+
+  normalizeSetsOrder();
   renderBisets();
   updateSummaryMetrics();
   syncState();
-  showToast('Deload (-10% em placas de 5 kg) aplicado na sessão!');
+  showToast(summaryMsg, {
+    actionLabel: 'Desfazer',
+    durationMs: 6000,
+    onAction: () => {
+      appState.sets = prevSets;
+      appState.collapsedBisets = prevCollapsed;
+      normalizeSetsOrder();
+      renderBisets();
+      updateSummaryMetrics();
+      syncState();
+      showToast('Sessão restaurada antes do Deload.');
+    }
+  });
 }
 
 function applySmartDeloadSession() {
   if (hasOngoingWorkoutProgress()) {
     openSessionProtectModal(
-      'Aplicar Deload na Sessão?',
-      'Os pesos serão reduzidos em ~10% (placas de 5 em 5 kg) para proteger recuperação neuromuscular.',
+      'Aplicar Deload por Volume?',
+      'Reduz ~35–45% do volume de Sets e ajusta reps para RIR 3–4 (Bell 2023), preservando as cargas em placas de 5 kg.',
       () => executeSmartDeload(),
       { confirmLabel: 'Aplicar Deload', confirmClass: 'px-4 py-2 rounded-xl bg-iosAmber text-black text-xs font-extrabold' }
     );

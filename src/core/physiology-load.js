@@ -322,33 +322,163 @@ function computeMotorReadinessScore(input) {
   };
 }
 
-/** @param {number} weight @param {number} reps */
-function computeDeloadSetTarget(weight, reps) {
+/**
+ * Bell et al. (2023) volume-based deload target per exercise:
+ * Preserves working plate load (5 kg increments untouched) and trims proximity to failure (RIR 3-4).
+ * @param {number} weight
+ * @param {number} reps
+ * @param {{ rirTarget?: number }} [options]
+ */
+function computeDeloadSetTarget(weight, reps, options) {
   const w = Math.max(0, Math.round(Number(weight) || 0));
   const r = Math.max(1, Math.round(Number(reps) || 10));
-  let nextW = w;
-  if (w >= 15) {
-    nextW = Math.max(5, Math.floor((w * 0.9) / 5) * 5);
-    if (nextW === w) nextW = Math.max(5, w - 5);
+  const rirTarget = (options && Number(options.rirTarget) === 4) ? 4 : 3;
+  let nextR = r;
+  if (r <= 6) {
+    nextR = rirTarget >= 4 ? Math.max(5, r - 1) : r;
+  } else {
+    const repCut = rirTarget >= 4
+      ? Math.max(2, Math.round(r * 0.30))
+      : Math.max(2, Math.round(r * 0.25));
+    nextR = Math.max(6, r - repCut);
   }
-  return { weight: nextW, reps: nextW < w ? Math.max(8, Math.min(r, 10)) : Math.max(6, r - 2) };
+  return { weight: w, reps: nextR, rirTarget, mode: 'volume' };
+}
+
+/**
+ * Bell et al. (2023) session-level volume deload plan:
+ * Reduces total Sets by ~33-50% while maximizing unique machine coverage and keeping 5 kg plate loads intact.
+ * @param {Array<any>} sets
+ * @param {any} [readiness]
+ */
+function computeDeloadSessionPlan(sets, readiness) {
+  const src = Array.isArray(sets) ? sets : [];
+  const isProtection = Boolean(readiness && readiness.tier === 'protecao');
+  const rirTarget = isProtection ? 4 : 3;
+  const cutRatio = isProtection ? 0.45 : 0.38;
+
+  if (src.length === 0) {
+    return {
+      sets: [],
+      originalSetCount: 0,
+      keptSetCount: 0,
+      removedSetCount: 0,
+      volumeReductionPct: 0,
+      rirTarget,
+      mode: 'volume'
+    };
+  }
+
+  /** @type {Map<number, Array<any>>} */
+  const groups = new Map();
+  src.forEach((item, idx) => {
+    const b = Math.max(1, Number(item && item.biset) || Math.ceil((idx + 1) / 2));
+    if (!groups.has(b)) groups.set(b, []);
+    groups.get(b).push(item);
+  });
+
+  const orderedBisets = Array.from(groups.keys()).sort((a, b) => a - b);
+  const originalSetCount = orderedBisets.length;
+  let selectedBisets = orderedBisets.slice();
+
+  if (originalSetCount >= 3) {
+    const setsToCut = Math.max(1, Math.round(originalSetCount * cutRatio));
+    const keepCount = Math.max(2, originalSetCount - setsToCut);
+    const coveredMachines = new Set();
+    /** @type {Array<number>} */
+    const picked = [];
+    const remaining = new Set(orderedBisets);
+
+    while (picked.length < keepCount && remaining.size > 0) {
+      let bestBiset = -1;
+      let bestScore = -1;
+      for (const b of orderedBisets) {
+        if (!remaining.has(b)) continue;
+        const items = groups.get(b) || [];
+        let novelCount = 0;
+        items.forEach(st => {
+          const key = String(st && st.machine || '').trim().toLowerCase();
+          if (key && !coveredMachines.has(key)) novelCount++;
+        });
+        if (novelCount > bestScore) {
+          bestScore = novelCount;
+          bestBiset = b;
+        }
+      }
+      if (bestBiset < 0) break;
+      picked.push(bestBiset);
+      remaining.delete(bestBiset);
+      (groups.get(bestBiset) || []).forEach(st => {
+        const key = String(st && st.machine || '').trim().toLowerCase();
+        if (key) coveredMachines.add(key);
+      });
+    }
+    selectedBisets = picked.sort((a, b) => a - b);
+  }
+
+  const originalTonnage = src.reduce((acc, s) => acc + ((Number(s && s.weight) || 0) * (Number(s && s.reps) || 0)), 0);
+  /** @type {Array<any>} */
+  const nextSets = [];
+  let serieCounter = 1;
+  selectedBisets.forEach((origBiset, newIdx) => {
+    const items = groups.get(origBiset) || [];
+    items.forEach(st => {
+      const target = computeDeloadSetTarget(st.weight, st.reps, { rirTarget });
+      nextSets.push({
+        ...st,
+        serie: serieCounter++,
+        biset: newIdx + 1,
+        weight: target.weight,
+        reps: target.reps,
+        rir: rirTarget,
+        badge: 'Deload Vol.',
+        completed: false
+      });
+    });
+  });
+
+  const nextTonnage = nextSets.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
+  const volumeReductionPct = originalTonnage > 0
+    ? Math.max(0, Math.round(((originalTonnage - nextTonnage) / originalTonnage) * 100))
+    : 0;
+
+  return {
+    sets: nextSets,
+    originalSetCount,
+    keptSetCount: selectedBisets.length,
+    removedSetCount: Math.max(0, originalSetCount - selectedBisets.length),
+    volumeReductionPct,
+    rirTarget,
+    mode: 'volume'
+  };
 }
 
 /** @param {any} readiness */
 function computeDeloadRecommendation(readiness) {
   if (!readiness || typeof readiness !== 'object' || readiness.score === null || readiness.score === undefined || readiness.tier === 'sem_dados') {
-    return { active: false, tone: 'neutral', reason: '', shortLabel: '' };
+    return { active: false, tone: 'neutral', reason: '', shortLabel: '', mode: 'volume', rirTarget: null, volumeReductionPct: 0 };
   }
   const alertThreshold = Number.isFinite(Number(readiness.vagalAlertThreshold)) ? Number(readiness.vagalAlertThreshold) : HRR60_ACTIVE_ALERT_BPM;
   const lowVagal = Boolean(readiness.vagalAlert) || (readiness.vagalDropBpm !== null && readiness.vagalDropBpm !== undefined && Number(readiness.vagalDropBpm) <= alertThreshold);
   if (!(readiness.tier === 'protecao' || lowVagal || Number(readiness.score) < 68)) {
-    return { active: false, tone: 'emerald', reason: '', shortLabel: '' };
+    return { active: false, tone: 'emerald', reason: '', shortLabel: '', mode: 'volume', rirTarget: null, volumeReductionPct: 0 };
   }
-  const tone = readiness.tier === 'protecao' ? 'red' : 'amber';
+  const isProtection = readiness.tier === 'protecao';
+  const tone = isProtection ? 'red' : 'amber';
+  const rirTarget = isProtection ? 4 : 3;
+  const volumeReductionPct = isProtection ? 45 : 38;
   const reason = lowVagal
-    ? `HRR60 em alerta (${readiness.vagalDropBpm} bpm <= ${alertThreshold}): deload -10% em placas de 5 kg preserva o SNC.`
-    : `Motor em ${readiness.label} (${readiness.score}/100): deload opcional -10% em placas de 5 kg.`;
-  return { active: true, tone, reason, shortLabel: 'Deload -10% (5 kg)' };
+    ? `HRR60 em alerta (${readiness.vagalDropBpm} bpm <= ${alertThreshold}): deload por volume (Bell 2023) reduz Sets/reps mantendo placas de 5 kg (RIR ${rirTarget}).`
+    : `Motor em ${readiness.label} (${readiness.score}/100): deload por volume opcional reduz ~${isProtection ? '40–45' : '35'}% dos Sets preservando placas de 5 kg (RIR ${rirTarget}).`;
+  return {
+    active: true,
+    tone,
+    reason,
+    shortLabel: `Deload Vol. (RIR ${rirTarget})`,
+    mode: 'volume',
+    rirTarget,
+    volumeReductionPct
+  };
 }
 
 /**

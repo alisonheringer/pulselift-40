@@ -75,7 +75,8 @@ export function generateMapaMarkdown() {
         anchor(l, 'ProtectModal', 'id="sessionProtectModal"'),
         anchor(l, 'FinishModal', 'id="sessionFinishModal"'),
         anchor(l, 'ReadinessSheet', 'id="readinessBottomSheet"'),
-        anchor(l, 'MorningModal', 'id="morningReadinessModal"')
+        anchor(l, 'MorningModal', 'id="morningReadinessModal"'),
+        anchor(l, 'HistoryModal', 'id="cloudHistoryModal"')
       ].join(' · ')
     },
     {
@@ -166,6 +167,17 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/core/history-crud.js',
+      desc: (l) => [
+        anchor(l, '`escapeCsvCell`', 'function escapeCsvCell('),
+        anchor(l, '`buildCsvForTableV3`', 'function buildCsvForTableV3('),
+        anchor(l, '`applyLocalHistoryUpdate`', 'function applyLocalHistoryUpdate('),
+        anchor(l, '`applyLocalHistoryDelete`', 'function applyLocalHistoryDelete('),
+        anchor(l, '`sendCloudRowUpdate`', 'function sendCloudRowUpdate('),
+        anchor(l, '`sendCloudRowDelete`', 'function sendCloudRowDelete(')
+      ].join(', ')
+    },
+    {
       file: 'src/core/events.js',
       desc: (l) => [
         anchor(l, '`dispatchDeclarativeClick`', 'function dispatchDeclarativeClick('),
@@ -225,6 +237,15 @@ export function generateMapaMarkdown() {
         anchor(l, '`getMachineBestPR`', 'function getMachineBestPR('),
         anchor(l, '`setMachineAxisTag`', 'function setMachineAxisTag('),
         anchor(l, '`renderCatalogList`', 'function renderCatalogList(')
+      ].join(', ')
+    },
+    {
+      file: 'src/ui/history.js',
+      desc: (l) => [
+        anchor(l, '`openCloudHistoryModal`', 'function openCloudHistoryModal('),
+        anchor(l, '`renderCloudHistoryModalList`', 'function renderCloudHistoryModalList('),
+        anchor(l, '`saveEditHistoryRecord`', 'function saveEditHistoryRecord('),
+        anchor(l, '`requestDeleteHistoryRecord`', 'function requestDeleteHistoryRecord(')
       ].join(', ')
     },
     {

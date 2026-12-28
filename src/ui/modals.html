@@ -106,18 +106,24 @@
 
       <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
         <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[11px] font-bold text-iosIndigo uppercase">Backup Local v3 (JSON • 1 Clique)</span>
-          <div class="flex items-center gap-1.5">
+          <span class="text-[11px] font-bold text-iosIndigo uppercase">Backup Local v3 (JSON &amp; CSV)</span>
+          <div class="flex items-center gap-1.5 flex-wrap">
             <button type="button" data-act="exportConfigBackupJSON" class="px-3 py-2 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[11px] font-bold text-iosIndigo flex items-center gap-1">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON
+            </button>
+            <button type="button" data-act="exportHistoryCsvV3" data-arg="all" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
+              <i data-lucide="sheet" class="w-3.5 h-3.5"></i> CSV v3
             </button>
             <button type="button" data-act="triggerConfigBackupImport" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
               <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
             </button>
+            <button type="button" data-act="openHistoryFromConfig" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 flex items-center gap-1">
+              <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Histórico
+            </button>
           </div>
         </div>
         <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Salva ou restaura catálogo, treino Base, perfil e histórico v3 (RIR, sRPE, Prontidão e cardio) em JSON (nunca exporta o API_TOKEN).
+          Salva ou restaura catálogo, treino Base, perfil e histórico v3 (JSON) ou exporta planilhas CSV RFC-4180 sem fórmulas maliciosas (nunca exporta o API_TOKEN).
         </p>
         <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" data-chg="importConfigBackupFile" />
       </div>
@@ -280,5 +286,59 @@
         </button>
       </div>
       <div id="morningReadinessBody"></div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: GESTÃO DE HISTÓRICO v3 NA NUVEM (CRUD UUID + UNDO 6s + CSV) -->
+  <dialog id="cloudHistoryModal" closedby="any" aria-labelledby="cloudHistoryModalTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+        <div class="min-w-0">
+          <h2 id="cloudHistoryModalTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-ringStand shrink-0"></i> Histórico v3 &amp; Exportação CSV
+          </h2>
+          <p id="cloudHistoryCountLabel" class="text-[11px] font-mono text-zinc-400 mt-0.5">Gerencie registros por UUID com sincronização direta.</p>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-act="exportActiveHistoryTableCsv" class="px-3 py-2 rounded-xl bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1 min-h-[44px]">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> CSV
+          </button>
+          <button type="button" data-act="closeCloudHistoryModal" aria-label="Fechar histórico v3" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center shrink-0">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 overflow-x-auto pb-0.5 bg-black/70 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Selecionar tabela v3">
+        <button type="button" role="tab" aria-selected="true" id="histTabBtn-hipertrofia" data-act="setHistoryModalTable" data-arg="hipertrofia" class="px-2.5 py-2 rounded-lg text-[11px] font-bold bg-iosInput text-white border border-ringMove/70 shrink-0">Hipertrofia</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-hiit4x4" data-act="setHistoryModalTable" data-arg="hiit4x4" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">4x4</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-zona2" data-act="setHistoryModalTable" data-arg="zona2" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Zona 2</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-impedancia" data-act="setHistoryModalTable" data-arg="impedancia" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Impedância</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-prontidao" data-act="setHistoryModalTable" data-arg="prontidao" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Prontidão</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-sessoes" data-act="setHistoryModalTable" data-arg="sessoes" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Sessões</button>
+      </div>
+
+      <div>
+        <label for="cloudHistorySearchInput" class="sr-only">Filtrar registros por data ou exercício</label>
+        <input type="search" id="cloudHistorySearchInput" autofocus data-inp="setHistoryModalQuery" placeholder="Filtrar por data, máquina ou observação..." class="w-full bg-iosInput text-xs text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-ringStand" />
+      </div>
+
+      <div id="cloudHistoryStatusBanner" role="status" aria-live="polite" class="hidden"></div>
+
+      <div id="cloudHistoryUndoBar" role="status" aria-live="polite" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+        <span id="cloudHistoryUndoText" class="text-xs font-medium text-zinc-100 truncate">Registro removido.</span>
+        <button type="button" id="cloudHistoryUndoBtn" data-act="undoPendingHistoryDelete" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-xs font-extrabold shrink-0 min-h-[44px] flex items-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Desfazer (6s)
+        </button>
+      </div>
+
+      <div id="cloudHistoryList" class="space-y-2 max-h-[48dvh] overflow-y-auto pr-0.5"></div>
+
+      <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+        <button type="button" data-act="exportHistoryCsvV3" data-arg="all" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 flex items-center gap-1.5">
+          <i data-lucide="sheet" class="w-3.5 h-3.5"></i> CSV Completo
+        </button>
+        <button type="button" data-act="closeCloudHistoryModal" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Fechar</button>
+      </div>
     </div>
   </dialog>

@@ -149,7 +149,7 @@ function applyBioAutoFill(force = false) {
     if (el) el.textContent = txt;
   };
   const setHint = (id, val) => {
-    const el = document.getElementById(id);
+    const el = getInputEl(id);
     if (el && val !== null && val !== undefined && !Number.isNaN(Number(val))) {
       el.placeholder = String(val);
       if (el.dataset) el.dataset.lastValue = String(val);
@@ -200,7 +200,7 @@ function applyHiitAutoSuggestion(force = false) {
   if (z2List.length > 0) {
     const lastZ2 = z2List[z2List.length - 1];
     const setZ2Hint = (id, val) => {
-      const el = document.getElementById(id);
+      const el = getInputEl(id);
       if (el && val !== null && val !== undefined && val !== '' && !Number.isNaN(Number(val))) {
         el.placeholder = String(val);
         if (el.dataset) el.dataset.lastValue = String(val);
@@ -226,7 +226,7 @@ function applyHiitAutoSuggestion(force = false) {
     const targetSpeed = (evalLast && evalLast.suggestedNextSpeed) ? evalLast.suggestedNextSpeed : baseSpeed;
 
     const setHint = (id, val) => {
-      const el = document.getElementById(id);
+      const el = getInputEl(id);
       if (el && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) > 0) {
         el.placeholder = String(val);
         if (el.dataset) el.dataset.lastValue = String(val);
@@ -254,6 +254,7 @@ function applyHiitAutoSuggestion(force = false) {
 async function postToSheetsWebhook(payload) {
   const url = (appState.sheetsWebhookUrl || '').trim();
   if (!url.startsWith('https://')) {
+    /** @type {SyncHttpError} */
     const err = new Error('URL do Apps Script não configurada.');
     err.code = 'NO_WEBHOOK';
     throw err;
@@ -273,6 +274,7 @@ async function postToSheetsWebhook(payload) {
       body: JSON.stringify(wireBody)
     });
   } catch (netErr) {
+    /** @type {SyncHttpError} */
     const err = new Error('Falha de rede ao enviar para o Google Sheets.');
     err.isNetworkError = true;
     throw err;
@@ -285,6 +287,7 @@ async function postToSheetsWebhook(payload) {
   } catch (e) {}
 
   if (!res.ok) {
+    /** @type {SyncHttpError} */
     const err = new Error((parsed && parsed.message) || `Erro HTTP ${res.status} no Apps Script.`);
     err.httpStatus = res.status;
     err.isServerError = res.status >= 500;
@@ -293,6 +296,7 @@ async function postToSheetsWebhook(payload) {
   }
 
   if (!parsed || parsed.status !== 'ok') {
+    /** @type {SyncHttpError} */
     const err = new Error((parsed && parsed.message) || 'Resposta inválida do Apps Script.');
     err.httpStatus = res.status;
     err.code = (parsed && parsed.code) || 'INVALID_RESPONSE';
@@ -550,7 +554,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
     impedancia: 'btnFinishBio',
     prontidao: 'btnFinishProntidao'
   };
-  const btn = document.getElementById(btnIdMap[target]);
+  const btn = getButtonEl(btnIdMap[target]);
   const originalHTML = btn ? btn.innerHTML : '';
   let deliveredOrQueued = false;
 
@@ -608,7 +612,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
 
       if (target === 'hipertrofia') {
         const completedSets = appState.sets.filter(s => s.completed);
-        const dateISO = document.getElementById('workoutDate')?.value || getLocalISODate();
+        const dateISO = getInputVal('workoutDate') || getLocalISODate();
         const dateBR = formatDateBR(dateISO);
         recordLocalSession(dateISO, 'forca');
         if (completedSets.length > 0) {
@@ -617,13 +621,13 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
           applyNewLastWorkoutData(dateBR, completedSets, 'Promoção Pós-Treino', false);
         }
       } else if (target === '4x4') {
-        const dateISO = document.getElementById('hiitDate')?.value || getLocalISODate();
-        const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
-        const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value);
-        const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10);
-        const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
-        const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
-        const hiitNotes = (document.getElementById('hiitNotes')?.value || '').trim();
+        const dateISO = getInputVal('hiitDate') || getLocalISODate();
+        const speedTiro = parseFloat(getInputVal('hiitSpeedTiro'));
+        const speedDesc = parseFloat(getInputVal('hiitSpeedDesc'));
+        const fcMedia = parseInt(getInputVal('hiitFcMedia'), 10);
+        const fcFinal = parseInt(getInputVal('hiitFcFinal'), 10);
+        const hrr60 = parseInt(getInputVal('hiitHrr60'), 10);
+        const hiitNotes = getInputVal('hiitNotes').trim();
         recordLocalSession(dateISO, 'hiit', null, hiitNotes);
         const bleHiit = (appState.liveBleTelemetry && appState.liveBleTelemetry.hiit) || null;
         dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
@@ -651,20 +655,20 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         saveCloudHistoryCache();
         renderDashboard();
       } else if (target === 'z2') {
-        const dateISO = document.getElementById('z2Date')?.value || getLocalISODate();
-        const dist = parseFloat(document.getElementById('z2Dist')?.value);
-        const speed = parseFloat(document.getElementById('z2Speed')?.value);
-        const fc = parseInt(document.getElementById('z2Fc')?.value, 10);
-        const rawFcMax = document.getElementById('z2FcMax')?.value;
-        const fcMax = rawFcMax !== undefined && rawFcMax !== '' ? parseInt(rawFcMax, 10) : null;
-        const rawFc1 = document.getElementById('z2FcFirstHalf')?.value;
-        const rawFc2 = document.getElementById('z2FcSecondHalf')?.value;
-        const fcFirstHalf = rawFc1 !== undefined && rawFc1 !== '' ? parseInt(rawFc1, 10) : null;
-        const fcSecondHalf = rawFc2 !== undefined && rawFc2 !== '' ? parseInt(rawFc2, 10) : null;
+        const dateISO = getInputVal('z2Date') || getLocalISODate();
+        const dist = parseFloat(getInputVal('z2Dist'));
+        const speed = parseFloat(getInputVal('z2Speed'));
+        const fc = parseInt(getInputVal('z2Fc'), 10);
+        const rawFcMax = getInputVal('z2FcMax');
+        const fcMax = rawFcMax !== '' ? parseInt(rawFcMax, 10) : null;
+        const rawFc1 = getInputVal('z2FcFirstHalf');
+        const rawFc2 = getInputVal('z2FcSecondHalf');
+        const fcFirstHalf = rawFc1 !== '' ? parseInt(rawFc1, 10) : null;
+        const fcSecondHalf = rawFc2 !== '' ? parseInt(rawFc2, 10) : null;
         const driftInfo = typeof computeCardiacDrift === 'function'
           ? computeCardiacDrift(fcFirstHalf, fcSecondHalf)
           : { available: false, driftPct: null };
-        const notes = (document.getElementById('z2Notes')?.value || '').trim();
+        const notes = getInputVal('z2Notes').trim();
         const metrics = computeZone2Metrics(dist, speed);
         recordLocalSession(dateISO, 'z2', metrics.timeMin > 0 ? Math.round(metrics.timeMin) : null, notes);
         const bleZ2 = (appState.liveBleTelemetry && appState.liveBleTelemetry.z2) || null;
@@ -691,14 +695,14 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
         saveCloudHistoryCache();
         renderDashboard();
       } else if (target === 'impedancia') {
-        const dateISO = document.getElementById('bioDate')?.value || getLocalISODate();
-        const weight = parseFloat(document.getElementById('bioWeight')?.value);
-        const bmi = parseFloat(document.getElementById('bioBmi')?.value);
-        const fat = parseFloat(document.getElementById('bioFat')?.value);
-        const muscle = parseFloat(document.getElementById('bioMuscle')?.value);
-        const rm = parseInt(document.getElementById('bioRm')?.value, 10);
-        const age = parseInt(document.getElementById('bioAge')?.value, 10);
-        const visceral = parseInt(document.getElementById('bioVisceral')?.value, 10);
+        const dateISO = getInputVal('bioDate') || getLocalISODate();
+        const weight = parseFloat(getInputVal('bioWeight'));
+        const bmi = parseFloat(getInputVal('bioBmi'));
+        const fat = parseFloat(getInputVal('bioFat'));
+        const muscle = parseFloat(getInputVal('bioMuscle'));
+        const rm = parseInt(getInputVal('bioRm'), 10);
+        const age = parseInt(getInputVal('bioAge'), 10);
+        const visceral = parseInt(getInputVal('bioVisceral'), 10);
         dashboardData.bioHistory = mergeByKey(dashboardData.bioHistory, [{
           id: payload.primaryRowId || generateUUIDv4(),
           date: dateISO,

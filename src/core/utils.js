@@ -15,6 +15,40 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+/**
+ * Typed DOM element lookup helpers (safe with plain-object unit test mocks).
+ * @param {string} id
+ * @returns {HTMLInputElement | null}
+ */
+function getInputEl(id) {
+  return /** @type {any} */ (document.getElementById(id));
+}
+
+/**
+ * @param {string} id
+ * @returns {string}
+ */
+function getInputVal(id) {
+  const el = getInputEl(id);
+  return (el && el.value !== undefined && el.value !== null) ? String(el.value) : '';
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLDialogElement | null}
+ */
+function getDialogEl(id) {
+  return /** @type {any} */ (document.getElementById(id));
+}
+
+/**
+ * @param {string} id
+ * @returns {HTMLButtonElement | null}
+ */
+function getButtonEl(id) {
+  return /** @type {any} */ (document.getElementById(id));
+}
+
 function safeGetStorage(key) {
   try {
     if (window.localStorage) {

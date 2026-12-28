@@ -22,7 +22,7 @@ function sanitizeSessionMeta(meta) {
 }
 
 function updateFinishModalLoadPreview() {
-  const durEl = document.getElementById('finishDurationInput');
+  const durEl = getInputEl('finishDurationInput');
   const previewEl = document.getElementById('finishSrpeLoadPreview');
   if (!previewEl) return;
   const meta = sanitizeSessionMeta({
@@ -57,7 +57,7 @@ function selectSessionFinishSrpe(val) {
 }
 
 function stepFinishDuration(delta) {
-  const el = document.getElementById('finishDurationInput');
+  const el = getInputEl('finishDurationInput');
   if (!el) return;
   const curr = parseInt(el.value, 10);
   const base = Number.isFinite(curr) && curr > 0 ? curr : 30;
@@ -79,8 +79,8 @@ function openSessionFinishModal(target) {
   const titleEl = document.getElementById('finishModalTitle');
   const summaryEl = document.getElementById('finishModalSummary');
   const partialEl = document.getElementById('finishModalPartialNotice');
-  const durEl = document.getElementById('finishDurationInput');
-  const notesEl = document.getElementById('finishSessionNotesInput');
+  const durEl = getInputEl('finishDurationInput');
+  const notesEl = getInputEl('finishSessionNotesInput');
 
   let defaultDur = '';
   let defaultNotes = '';
@@ -99,22 +99,22 @@ function openSessionFinishModal(target) {
     }
     if (durEl) durEl.placeholder = '45';
   } else if (target === '4x4') {
-    const sp = document.getElementById('hiitSpeedTiro')?.value || '';
+    const sp = getInputVal('hiitSpeedTiro');
     if (titleEl) titleEl.textContent = 'Finalizar 4x4 Norueguês';
     if (summaryEl) summaryEl.textContent = `Protocolo 4x4 (${String(sp).replace('.', ',')} km/h) pronto para envio.`;
     if (partialEl) partialEl.classList.add('hidden');
     if (durEl) durEl.placeholder = '28';
-    defaultNotes = (document.getElementById('hiitNotes')?.value || '').trim();
+    defaultNotes = getInputVal('hiitNotes').trim();
   } else if (target === 'z2') {
-    const dist = parseFloat(document.getElementById('z2Dist')?.value);
-    const speed = parseFloat(document.getElementById('z2Speed')?.value);
+    const dist = parseFloat(getInputVal('z2Dist'));
+    const speed = parseFloat(getInputVal('z2Speed'));
     const m = computeZone2Metrics(dist, speed);
     if (titleEl) titleEl.textContent = 'Finalizar Zona 2';
     if (summaryEl) summaryEl.textContent = `${Number.isFinite(dist) ? dist.toFixed(1).replace('.', ',') : '—'} km (${m.timeLabel}) prontos para envio.`;
     if (partialEl) partialEl.classList.add('hidden');
     if (m.timeMin > 0) defaultDur = String(Math.round(m.timeMin));
     if (durEl) durEl.placeholder = '30';
-    defaultNotes = (document.getElementById('z2Notes')?.value || '').trim();
+    defaultNotes = getInputVal('z2Notes').trim();
   }
 
   if (durEl) durEl.value = defaultDur;
@@ -128,7 +128,7 @@ function openSessionFinishModal(target) {
   }
   updateFinishModalLoadPreview();
 
-  const modal = document.getElementById('sessionFinishModal');
+  const modal = getDialogEl('sessionFinishModal');
   if (!modal) {
     submitToSheets(target, true, sanitizeSessionMeta({ durationMin: defaultDur, notes: defaultNotes }));
     return;
@@ -145,7 +145,7 @@ function openSessionFinishModal(target) {
 }
 
 function closeSessionFinishModal() {
-  const modal = document.getElementById('sessionFinishModal');
+  const modal = getDialogEl('sessionFinishModal');
   if (!modal) return;
   try {
     if (typeof modal.close === 'function' && modal.open) {
@@ -161,8 +161,8 @@ function closeSessionFinishModal() {
 function confirmSessionFinishSubmit() {
   const target = activeFinishModalTarget;
   if (!target) return;
-  const durEl = document.getElementById('finishDurationInput');
-  const notesEl = document.getElementById('finishSessionNotesInput');
+  const durEl = getInputEl('finishDurationInput');
+  const notesEl = getInputEl('finishSessionNotesInput');
   const meta = sanitizeSessionMeta({
     durationMin: durEl ? durEl.value : '',
     srpe: activeFinishModalSrpe,
@@ -182,7 +182,7 @@ function buildPayloadForTarget(target, options = {}) {
     if (completedSets.length === 0) {
       return { error: 'Marque pelo menos 1 Set como concluído (✓) antes de finalizar o treino.' };
     }
-    const dateISO = document.getElementById('workoutDate')?.value || getLocalISODate();
+    const dateISO = getInputVal('workoutDate') || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
 
     if (useV3) {
@@ -262,14 +262,14 @@ function buildPayloadForTarget(target, options = {}) {
   }
 
   if (target === '4x4') {
-    const dateISO = document.getElementById('hiitDate')?.value || getLocalISODate();
+    const dateISO = getInputVal('hiitDate') || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const speedTiro = parseFloat(document.getElementById('hiitSpeedTiro')?.value);
-    const speedDesc = parseFloat(document.getElementById('hiitSpeedDesc')?.value);
-    const fcMedia = parseInt(document.getElementById('hiitFcMedia')?.value, 10);
-    const fcFinal = parseInt(document.getElementById('hiitFcFinal')?.value, 10);
-    const hrr60 = parseInt(document.getElementById('hiitHrr60')?.value, 10);
-    const notes = (document.getElementById('hiitNotes')?.value || '').trim();
+    const speedTiro = parseFloat(getInputVal('hiitSpeedTiro'));
+    const speedDesc = parseFloat(getInputVal('hiitSpeedDesc'));
+    const fcMedia = parseInt(getInputVal('hiitFcMedia'), 10);
+    const fcFinal = parseInt(getInputVal('hiitFcFinal'), 10);
+    const hrr60 = parseInt(getInputVal('hiitHrr60'), 10);
+    const notes = getInputVal('hiitNotes').trim();
 
     if (!Number.isFinite(speedTiro) || speedTiro <= 0 || !Number.isFinite(fcFinal) || fcFinal <= 0) {
       return { error: 'Preencha velocidade dos tiros e FC Final antes de finalizar o 4x4.' };
@@ -350,22 +350,22 @@ function buildPayloadForTarget(target, options = {}) {
   }
 
   if (target === 'z2') {
-    const dateISO = document.getElementById('z2Date')?.value || getLocalISODate();
+    const dateISO = getInputVal('z2Date') || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const dist = parseFloat(document.getElementById('z2Dist')?.value);
-    const speed = parseFloat(document.getElementById('z2Speed')?.value);
-    const fcMedia = parseInt(document.getElementById('z2Fc')?.value, 10);
-    const rawFcMax = (document.getElementById('z2FcMax')?.value || '').trim();
+    const dist = parseFloat(getInputVal('z2Dist'));
+    const speed = parseFloat(getInputVal('z2Speed'));
+    const fcMedia = parseInt(getInputVal('z2Fc'), 10);
+    const rawFcMax = getInputVal('z2FcMax').trim();
     const parsedFcMax = rawFcMax !== '' ? parseInt(rawFcMax, 10) : NaN;
     const fcMax = !isNaN(parsedFcMax) && parsedFcMax > 0 ? parsedFcMax : '';
-    const rawFc1 = (document.getElementById('z2FcFirstHalf')?.value || '').trim();
-    const rawFc2 = (document.getElementById('z2FcSecondHalf')?.value || '').trim();
+    const rawFc1 = getInputVal('z2FcFirstHalf').trim();
+    const rawFc2 = getInputVal('z2FcSecondHalf').trim();
     const fc1 = rawFc1 !== '' && Number.isFinite(parseInt(rawFc1, 10)) && parseInt(rawFc1, 10) > 0 ? parseInt(rawFc1, 10) : '';
     const fc2 = rawFc2 !== '' && Number.isFinite(parseInt(rawFc2, 10)) && parseInt(rawFc2, 10) > 0 ? parseInt(rawFc2, 10) : '';
     const driftObj = (fc1 !== '' && fc2 !== '' && typeof computeCardiacDrift === 'function')
       ? computeCardiacDrift(fc1, fc2)
       : { available: false, driftPct: null };
-    const notes = (document.getElementById('z2Notes')?.value || '').trim();
+    const notes = getInputVal('z2Notes').trim();
 
     if (!Number.isFinite(dist) || dist <= 0 || !Number.isFinite(speed) || speed <= 0 || !Number.isFinite(fcMedia) || fcMedia <= 0) {
       return { error: 'Preencha distância, velocidade e FC Média antes de finalizar a Zona 2.' };
@@ -445,15 +445,15 @@ function buildPayloadForTarget(target, options = {}) {
   }
 
   if (target === 'impedancia') {
-    const dateISO = document.getElementById('bioDate')?.value || getLocalISODate();
+    const dateISO = getInputVal('bioDate') || getLocalISODate();
     const dateBR = formatDateBR(dateISO);
-    const w = parseFloat(document.getElementById('bioWeight')?.value);
-    const bmi = parseFloat(document.getElementById('bioBmi')?.value);
-    const fat = parseFloat(document.getElementById('bioFat')?.value);
-    const mus = parseFloat(document.getElementById('bioMuscle')?.value);
-    const rm = parseInt(document.getElementById('bioRm')?.value, 10);
-    const age = parseInt(document.getElementById('bioAge')?.value, 10);
-    const visc = parseInt(document.getElementById('bioVisceral')?.value, 10);
+    const w = parseFloat(getInputVal('bioWeight'));
+    const bmi = parseFloat(getInputVal('bioBmi'));
+    const fat = parseFloat(getInputVal('bioFat'));
+    const mus = parseFloat(getInputVal('bioMuscle'));
+    const rm = parseInt(getInputVal('bioRm'), 10);
+    const age = parseInt(getInputVal('bioAge'), 10);
+    const visc = parseInt(getInputVal('bioVisceral'), 10);
 
     if (!Number.isFinite(w) || w <= 0) {
       return { error: 'Preencha ao menos o Peso (kg) antes de registrar a impedância.' };

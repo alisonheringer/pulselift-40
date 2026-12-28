@@ -12,7 +12,7 @@ const HISTORY_TABLE_META = {
 
 /**
  * RFC-4180 CSV cell escaping with OWASP CSV/Spreadsheet formula-injection guard.
- * Numeric JS values remain clean numbers; strings starting with =, +, -, @, tab, or CR are prefixed with `'`.
+ * Numeric JS values remain clean numbers; strings starting with '=', '+', '-', '@', tab, or CR are prefixed with `'`.
  * @param {any} value
  * @returns {string}
  */
@@ -402,14 +402,7 @@ function cloneDashboardHistorySnapshot() {
  */
 function refreshHistoryDependentViews() {
   if (typeof saveCloudHistoryCache === 'function') {
-    saveCloudHistoryCache({
-      hypertrophySessions: dashboardData.hypertrophySessions,
-      sessions: dashboardData.sessions,
-      hiitSessions: dashboardData.hiitSessions,
-      z2Sessions: dashboardData.z2Sessions,
-      bioHistory: dashboardData.bioHistory,
-      readinessHistory: dashboardData.readinessHistory
-    });
+    saveCloudHistoryCache();
   }
   if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
   if (typeof renderDashboard === 'function') renderDashboard();
@@ -499,6 +492,7 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
   };
 
   if (tableKey === 'hipertrofia') {
+    /** @type {any} */
     let found = null;
     const nextSessions = [];
     (dashboardData.hypertrophySessions || []).forEach(sess => {

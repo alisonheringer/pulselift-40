@@ -195,9 +195,13 @@ function openPulseLiftIDB() {
       if (typeof indexedDB === 'undefined' || !indexedDB) return resolve(null);
       const req = indexedDB.open(IDB_NAME, IDB_VERSION);
       req.onupgradeneeded = (e) => {
-        upgradePulseLiftIDB_(e.target.result);
+        const target = /** @type {IDBOpenDBRequest} */ (e.target);
+        upgradePulseLiftIDB_(target.result);
       };
-      req.onsuccess = (e) => resolve(e.target.result);
+      req.onsuccess = (e) => {
+        const target = /** @type {IDBOpenDBRequest} */ (e.target);
+        resolve(target.result);
+      };
       req.onerror = (e) => reject(e);
     } catch (err) {
       resolve(null);
@@ -307,7 +311,7 @@ function loadFromIndexedDB() {
 function collectFormValues() {
   const forms = {};
   FORM_FIELD_IDS.forEach(id => {
-    const el = document.getElementById(id);
+    const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
     if (el) forms[id] = el.value;
   });
   return forms;
@@ -317,7 +321,7 @@ function applyFormValues(forms) {
   if (!forms || typeof forms !== 'object') return;
   FORM_FIELD_IDS.forEach(id => {
     if (forms[id] !== undefined && forms[id] !== null && forms[id] !== '') {
-      const el = document.getElementById(id);
+      const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
       if (el) el.value = forms[id];
     }
   });
@@ -901,7 +905,7 @@ function applyConfigBackupObject(data) {
     if (data.settings.sheetsWebhookUrl) {
       appState.sheetsWebhookUrl = data.settings.sheetsWebhookUrl;
       safeSetStorage(SHEETS_WEBHOOK_STORAGE_KEY, data.settings.sheetsWebhookUrl);
-      const webhookInput = document.getElementById('sheetsWebhookInput');
+      const webhookInput = /** @type {HTMLInputElement | null} */ (document.getElementById('sheetsWebhookInput'));
       if (webhookInput) webhookInput.value = data.settings.sheetsWebhookUrl;
     }
     if (data.settings.cardioMode && typeof switchCardioMode === 'function') {

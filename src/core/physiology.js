@@ -1,9 +1,10 @@
 // @ts-check
 // PulseLift 40 - Synapse Physiology Engine (Motor Evolutivo 2.1 - Ciencia Correta)
 
-/** @typedef {{ heightCm: number, birthYear: number, restingHr: number, maxHr: number, restingHrConfigured?: boolean, sex?: 'M' | 'F', weeklyForcaTarget?: number, weeklyHiitTarget?: number, weeklyZ2MinTarget?: number }} UserProfile */
+/** @typedef {{ heightCm: number, birthYear: number, restingHr: number, maxHr: number, restingHrConfigured: boolean, sex: 'M' | 'F', weeklyForcaTarget: number, weeklyHiitTarget: number, weeklyZ2MinTarget: number }} UserProfile */
 /** @typedef {{ heightCm: number, birthYear: number, age: number, restingHr: number, restingHrConfigured: boolean, maxHr: number, hrr: number, z2Min: number, z2Max: number, z2Target: number, hiitMin: number, hiitMax: number, hiitCeiling90: number }} KarvonenZones */
 
+/** @type {UserProfile} */
 const DEFAULT_USER_PROFILE = {
   heightCm: 177,
   birthYear: 1986,
@@ -81,7 +82,7 @@ function computeDaysBetweenISO(fromDate, toDate) {
   return (a === null || b === null) ? null : (b - a);
 }
 
-/** @param {Partial<UserProfile> | null | undefined} raw @returns {UserProfile} */
+/** @param {Record<string, any> | Partial<UserProfile> | null | undefined} raw @returns {UserProfile} */
 function sanitizeUserProfile(raw) {
   const src = (raw && typeof raw === 'object') ? raw : {};
   const currentYear = new Date().getFullYear();

@@ -1,5 +1,29 @@
 # Changelog — PulseLift 40
 
+## [3.1.0] — 2026-12-28 (Ondas 10, 11A, 11B e 11C — CSP Estrita, SVG Acessível, CRUD v3, Deload Bell 2023 e Gate `tsc`)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### Release Formal e Tipagem Estática no CI (Onda 11C)
+- **Gate estático `tsc --noEmit` (`tsconfig.json`, `src/core/globals.d.ts`):** `typescript@5.8.3` pinado em `devDependencies` (zero dependências em runtime/bundle `dist/`), script `npm run typecheck` integrado a `npm run verify`, `npm run verify:quiet` e `.github/workflows/ci-deploy.yml` (`npm ci` + `npm run verify`), com rastreamento semanal de `npm` no `.github/dependabot.yml`.
+- **Correções detectadas pelo `tsc --noEmit`:** chamada de `saveCloudHistoryCache()` em `src/core/history-crud.js` ajustada para 0 argumentos, normalização estrita de `UserProfile` em `src/core/physiology.js` e helpers DOM tipados (`getInputEl`, `getInputVal`, `getDialogEl`, `getButtonEl`) em `src/core/utils.js`.
+- **Versionamento desacoplado:** App promovido para **`v3.1.0`** (`package.json`, `APP_VERSION`, UI e cache SW `pulselift40-shell-3.1.0-<hash>`) mantendo `SCHEMA_PL40.version = '3.0.0'` sincronizado com `apps-script/Code.gs`.
+
+### CRUD de Histórico v3, Deload Bell 2023 e CSV Seguro (Onda 11B)
+- **CRUD remoto por UUID (`apps-script/Code.gs`, `src/core/history-crud.js`, `src/ui/history.js`):** novas rotas autenticadas `updateRow` e `deleteRows` sob `LockService` + idempotência `CacheService` (21.600 s) + `escapeFormulaCell_`; novo modal `<dialog id="cloudHistoryModal">` com busca, edição inline, exclusão com `"Desfazer"` de 6 s (auto-promovido para toast ao fechar) e fallback para Fila Offline.
+- **Deload Inteligente por volume (Bell et al., 2023):** `computeDeloadSetTarget` e `computeDeloadSessionPlan` preservam as cargas exatas em placas de 5 kg, reduzem 33–50% dos Sets mantendo cobertura máxima de máquinas e ajustam repetições para RIR 3–4, com `"Desfazer"` de 6 s restaurando o snapshot anterior.
+- **Exportação CSV v3 RFC-4180:** exportação Zero-Dependency por aba v3 (cabeçalhos exatos de `SCHEMA_PL40`) ou consolidada, proteção OWASP contra injeção de fórmulas (`=`, `+`, `-`, `@`, `\t`, `\r`) e BOM UTF-8, sem nunca exportar `API_TOKEN`.
+- **Toasts acessíveis (`src/core/bootstrap.js`):** pausa automática do *dismiss* quando o foco está no botão de ação e suporte progressivo a `document.ariaNotify()`.
+
+### Gráficos SVG, WCAG 1.4.1 e Modularização (Onda 11A)
+- **Escalas Y e tooltips seguros (`src/charts/svg-engine.js`):** ticks limpos no eixo Y e tooltips protegidos contra corte lateral em todos os gráficos SVG.
+- **Pistas independentes de cor (WCAG 1.4.1):** hachuras, losangos de PR/alerta e glifos no heatmap, radar biomecânico e indicadores de sincronização.
+- **Desacoplamento e render seletivo:** split de `physiology-load.js` e `dashboard-cards.js` com atualização direcionada por cartão no Dashboard.
+
+### CSP Estrita SHA-256, Dashboard Sheets v3 e Sync Incremental (Onda 10)
+- **Strict SHA-256 CSP (`scripts/build.mjs`, `src/core/events.js`):** zero atributos `on*=` inline em todo o app; política `script-src 'sha256-...'` calculada automaticamente no build.
+- **Dashboard Sheets v3 e Sync Incremental:** fórmulas v3 em lote no `Dashboard` da planilha (`fixSheetFormulasOnce()`), leitura incremental por `since`, checagem UTF-8 de preferências, `src/ui/modals.html`, `src/core/sync-payload.js`, `safeCreateIcons(root)` escopado e Backup JSON v3 completo.
+
 ## [3.0.0] — 2026-12-26 (Ondas 6, 7, 8 e 9 — Ciência, Ergonomia, Schema v3 e Telemetria BLE)
 
 ### Telemetria Android / Web Bluetooth e Anéis Semanais (Onda 9)

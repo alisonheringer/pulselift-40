@@ -235,7 +235,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     isRestoringState = true;
     const todayISO = getLocalISODate();
     ['workoutDate', 'hiitDate', 'z2Date', 'bioDate'].forEach(id => {
-      const el = document.getElementById(id);
+      const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
       if (el) el.value = todayISO;
     });
 
@@ -249,12 +249,12 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (resolvedWebhook.shouldPersistCiMarker && DEFAULT_WEBHOOK_URL) {
       safeSetStorage(SHEETS_LAST_CI_WEBHOOK_KEY, DEFAULT_WEBHOOK_URL);
     }
-    const webhookInput = document.getElementById('sheetsWebhookInput');
+    const webhookInput = /** @type {HTMLInputElement | null} */ (document.getElementById('sheetsWebhookInput'));
     if (webhookInput) webhookInput.value = appState.sheetsWebhookUrl;
 
     const savedToken = safeGetStorage(SHEETS_TOKEN_STORAGE_KEY) || '';
     appState.sheetsApiToken = savedToken;
-    const tokenInput = document.getElementById('sheetsTokenInput');
+    const tokenInput = /** @type {HTMLInputElement | null} */ (document.getElementById('sheetsTokenInput'));
     if (tokenInput) tokenInput.value = savedToken;
 
     const savedProfile = safeGetStorage(USER_PROFILE_STORAGE_KEY);
@@ -362,7 +362,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         const r = dlg.getBoundingClientRect();
         return evt.clientX < r.left || evt.clientX > r.right || evt.clientY < r.top || evt.clientY > r.bottom;
       };
-      document.querySelectorAll('dialog[closedby="any"]').forEach(dlg => {
+      document.querySelectorAll('dialog[closedby="any"]').forEach(el => {
+        const dlg = /** @type {HTMLDialogElement} */ (el);
         let pressedOutside = false;
         dlg.addEventListener('pointerdown', (evt) => { pressedOutside = isOutsideDialog(evt, dlg); });
         dlg.addEventListener('pointerup', (evt) => {
@@ -397,15 +398,16 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', () => syncState(true));
 window.addEventListener('beforeunload', () => syncState(true));
 document.addEventListener('input', (e) => {
-  if (e.target && e.target.id && FORM_FIELD_IDS.includes(e.target.id)) {
-    if (BIO_EDIT_FIELDS.includes(e.target.id)) {
+  const target = /** @type {HTMLElement | null} */ (e.target);
+  if (target && target.id && FORM_FIELD_IDS.includes(target.id)) {
+    if (BIO_EDIT_FIELDS.includes(target.id)) {
       appState.bioDirty = true;
       const b = document.getElementById('bioAutoFillBadge');
       if (b) b.classList.add('hidden');
     }
-    if (HIIT_EDIT_FIELDS.includes(e.target.id)) {
+    if (HIIT_EDIT_FIELDS.includes(target.id)) {
       appState.hiitDirty = true;
-      if (e.target.id === 'hiitSpeedTiro') {
+      if (target.id === 'hiitSpeedTiro') {
         const b = document.getElementById('hiitAutoSuggestBadge');
         if (b) b.classList.add('hidden');
       }
@@ -415,10 +417,11 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('click', (e) => {
   if (!wakeLockSentinel) requestWakeLock();
-  const dlBtn = e.target && e.target.closest ? e.target.closest('button[data-dl-action]') : null;
+  const target = /** @type {HTMLElement | null} */ (e.target);
+  const dlBtn = target && target.closest ? target.closest('button[data-dl-action]') : null;
   if (dlBtn) {
     const action = dlBtn.getAttribute('data-dl-action');
-    const idx = parseInt(dlBtn.getAttribute('data-dl-idx'), 10);
+    const idx = parseInt(dlBtn.getAttribute('data-dl-idx') || '', 10);
     if (action === 'retry' && typeof retryDeadLetterItem === 'function') {
       retryDeadLetterItem(idx);
     } else if (action === 'discard' && typeof discardDeadLetterItem === 'function') {
@@ -426,7 +429,7 @@ document.addEventListener('click', (e) => {
     }
     return;
   }
-  if (!e.target || !e.target.closest || !e.target.closest('.chart-hit-target')) {
+  if (!target || !target.closest || !target.closest('.chart-hit-target')) {
     ['hip', 'cardio', 'bio'].forEach(cid => {
       if (typeof hideChartTooltip === 'function') hideChartTooltip(cid, true);
     });
@@ -443,7 +446,7 @@ window.addEventListener('online', async () => {
   await syncFromGoogleSheets(false);
 });
 document.addEventListener('focusin', (e) => {
-  const t = e.target;
+  const t = /** @type {HTMLInputElement | null} */ (e.target);
   if (t && t.tagName === 'INPUT' && t.type === 'number' && typeof t.select === 'function') {
     try { t.select(); } catch (err) {}
   }

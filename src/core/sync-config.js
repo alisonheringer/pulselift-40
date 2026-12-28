@@ -115,7 +115,7 @@ async function runRemoteSheetFormulaFix() {
     showToast('Sem conexão com a internet para reparar fórmulas.');
     return;
   }
-  const btn = document.getElementById('btnFixSheetFormulas');
+  const btn = getButtonEl('btnFixSheetFormulas');
   const prevHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
@@ -151,7 +151,7 @@ async function runRemoteSheetFormulaFix() {
 }
 
 function importPastedSheetRows() {
-  const ta = document.getElementById('pasteSheetRowsInput');
+  const ta = getInputEl('pasteSheetRowsInput');
   const raw = (ta?.value || '').trim();
   if (!raw) {
     showToast('Cole as linhas copiadas da planilha primeiro.');
@@ -165,7 +165,7 @@ function importPastedSheetRows() {
   lines.forEach((line, idx) => {
     const cols = line.split('\t').map(c => c.trim());
     if (cols.length >= 5) {
-      const dtStr = cols[0] || lastDetectedDate || formatDateBR(document.getElementById('workoutDate')?.value || getLocalISODate());
+      const dtStr = cols[0] || lastDetectedDate || formatDateBR(getInputVal('workoutDate') || getLocalISODate());
       lastDetectedDate = dtStr;
       const orderStr = cols[1];
       const machine = cols[2];
@@ -177,7 +177,7 @@ function importPastedSheetRows() {
         groupedByDate[dtStr].push({ order: orderStr, biset: parsedBiset, machine, weight: Math.round(weight), reps });
       }
     } else if (cols.length >= 3) {
-      const dtStr = lastDetectedDate || formatDateBR(document.getElementById('workoutDate')?.value || getLocalISODate());
+      const dtStr = lastDetectedDate || formatDateBR(getInputVal('workoutDate') || getLocalISODate());
       const machine = cols[0];
       const weight = parseFloat(cols[1].replace(',', '.'));
       const reps = parseInt(cols[2], 10);
@@ -204,8 +204,8 @@ function importPastedSheetRows() {
 }
 
 function openSheetsConfigModal() {
-  const webhookInput = document.getElementById('sheetsWebhookInput');
-  const tokenInput = document.getElementById('sheetsTokenInput');
+  const webhookInput = getInputEl('sheetsWebhookInput');
+  const tokenInput = getInputEl('sheetsTokenInput');
   const autoBadge = document.getElementById('sheetsAutoUrlBadge');
   const effectiveUrl = appState.sheetsWebhookUrl || DEFAULT_WEBHOOK_URL || '';
   if (webhookInput) webhookInput.value = effectiveUrl;
@@ -216,7 +216,7 @@ function openSheetsConfigModal() {
   }
   if (typeof populateProfileModalInputs === 'function') populateProfileModalInputs();
   updateSheetsConnectorIndicator();
-  const modal = document.getElementById('sheetsConfigModal');
+  const modal = getDialogEl('sheetsConfigModal');
   if (!modal) return;
   try {
     if (typeof modal.showModal === 'function') {
@@ -230,7 +230,7 @@ function openSheetsConfigModal() {
 }
 
 function closeSheetsConfigModal() {
-  const modal = document.getElementById('sheetsConfigModal');
+  const modal = getDialogEl('sheetsConfigModal');
   if (!modal) return;
   try {
     if (typeof modal.close === 'function' && modal.open) {
@@ -244,8 +244,8 @@ function closeSheetsConfigModal() {
 }
 
 function saveSheetsWebhookUrl() {
-  const input = document.getElementById('sheetsWebhookInput');
-  const tokenInput = document.getElementById('sheetsTokenInput');
+  const input = getInputEl('sheetsWebhookInput');
+  const tokenInput = getInputEl('sheetsTokenInput');
   let url = (input?.value || '').trim();
   const token = (tokenInput?.value || '').trim();
   if (!url && DEFAULT_WEBHOOK_URL) {
@@ -261,14 +261,14 @@ function saveSheetsWebhookUrl() {
   }
 
   // Persist local anthropometric, cardiac & weekly ring targets if present in modal
-  const hEl = document.getElementById('profileHeightInput');
-  const bEl = document.getElementById('profileBirthYearInput');
-  const rEl = document.getElementById('profileRestingHrInput');
-  const mEl = document.getElementById('profileMaxHrInput');
-  const sexEl = document.getElementById('profileSexInput');
-  const fTargetEl = document.getElementById('profileForcaTargetInput');
-  const hTargetEl = document.getElementById('profileHiitTargetInput');
-  const zTargetEl = document.getElementById('profileZ2TargetInput');
+  const hEl = getInputEl('profileHeightInput');
+  const bEl = getInputEl('profileBirthYearInput');
+  const rEl = getInputEl('profileRestingHrInput');
+  const mEl = getInputEl('profileMaxHrInput');
+  const sexEl = getInputEl('profileSexInput');
+  const fTargetEl = getInputEl('profileForcaTargetInput');
+  const hTargetEl = getInputEl('profileHiitTargetInput');
+  const zTargetEl = getInputEl('profileZ2TargetInput');
   if (hEl || bEl || rEl || mEl || sexEl || fTargetEl || hTargetEl || zTargetEl) {
     const prevProfile = getUserProfile();
     appState.userProfile = sanitizeUserProfile({

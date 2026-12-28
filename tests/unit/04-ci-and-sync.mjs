@@ -18,10 +18,14 @@ export function register(test) {
     assert.ok(wf.includes('clasp deploy -i "$CLASP_DEPLOYMENT_ID"'), 'CI must redeploy Web App in place');
     assert.ok(wf.includes('CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}'));
     assert.ok(wf.includes('node-version: "24"'), 'CI must use Node 24');
+    assert.ok(wf.includes('cache: "npm"'), 'CI must cache npm for deterministic typecheck installs');
+    assert.ok(wf.includes('npm ci'), 'CI must install devDependencies with npm ci');
+    assert.ok(wf.includes('npm run verify'), 'CI must run verify (typecheck + build + unit tests)');
     assert.ok(wf.includes('npm run test:e2e'), 'CI must run offline E2E + CWV/A11y suite');
 
     const dependabot = readSrc('.github/dependabot.yml');
     assert.ok(dependabot.includes('package-ecosystem: "github-actions"'), 'Dependabot must track github-actions');
+    assert.ok(dependabot.includes('package-ecosystem: "npm"'), 'Dependabot must track npm devDependencies');
 
     const rollbackWf = readSrc('.github/workflows/rollback.yml');
     assert.ok(rollbackWf.includes('workflow_dispatch:'), 'rollback.yml must use workflow_dispatch');

@@ -59,6 +59,7 @@ export function register(test) {
   // 6.3, 6.4 & 6.11: Profile-tied HIIT, empty form validation, unambiguous HRR60 (Cole 1999)
   test('Science 6.3-6.4-6.11: profile-tied HIIT, zero fake form defaults, and unambiguous HRR60 contract', () => {
     const persistSrc = readSrc('src/core/persistence.js');
+    const syncPayloadSrc = readSrc('src/core/sync-payload.js');
     const syncSrc = readSrc('src/core/sync.js');
     const emptyInputs = {
       hiitDate: { value: '2026-11-27' },
@@ -77,7 +78,7 @@ export function register(test) {
       bioDate: { value: '2026-11-27' },
       bioWeight: { value: '' }
     };
-    const sb = makePhysioSandbox([persistSrc, syncSrc], {
+    const sb = makePhysioSandbox([persistSrc, syncPayloadSrc, syncSrc], {
       document: { getElementById: (id) => emptyInputs[id] || null }
     });
 

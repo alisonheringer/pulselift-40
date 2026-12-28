@@ -195,10 +195,12 @@ function mergeByKey(baseList, incomingList, keyName) {
   });
 }
 
-function safeCreateIcons() {
+/** @param {ParentNode | null} [root] */
+function safeCreateIcons(root) {
   try {
     if (typeof document === 'undefined') return;
-    const nodes = document.querySelectorAll('i[data-lucide]');
+    const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
+    const nodes = scope.querySelectorAll('i[data-lucide]');
     const iconMap = typeof LUCIDE_ICONS !== 'undefined' ? LUCIDE_ICONS : {};
     nodes.forEach(node => {
       const name = node.getAttribute('data-lucide');

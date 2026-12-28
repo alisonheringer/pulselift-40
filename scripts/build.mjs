@@ -23,6 +23,7 @@ const JS_MODULES = [
   'src/core/utils.js',
   'src/core/persistence.js',
   'src/core/sync-config.js',
+  'src/core/sync-payload.js',
   'src/core/sync.js',
   'src/ui/hypertrophy.js',
   'src/ui/cardio.js',
@@ -32,6 +33,7 @@ const JS_MODULES = [
   'src/charts/bento.js',
   'src/charts/svg-engine.js',
   'src/charts/dashboard.js',
+  'src/core/events.js',
   'src/core/bootstrap.js'
 ];
 
@@ -94,22 +96,28 @@ function compactJsModule(jsText) {
     .trimEnd();
 }
 
-const CSP_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline'",
-  "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
-  "img-src 'self' data: blob:",
-  "base-uri 'none'",
-  "form-action 'none'",
-  "object-src 'none'"
-].join('; ');
+function buildStrictCspPolicy(scriptSha256Base64) {
+  return [
+    "default-src 'self'",
+    `script-src 'sha256-${scriptSha256Base64}'`,
+    "worker-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "connect-src 'self' https://script.google.com https://script.googleusercontent.com",
+    "img-src 'self' data: blob:",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "object-src 'none'"
+  ].join('; ');
+}
+
+const CSP_POLICY = buildStrictCspPolicy('__SCRIPT_SHA256__');
 
 function build() {
   syncSchema();
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const appVersion = String(pkg.version || '3.0.0').trim();
   const shell = readChecked('src/ui/shell.html');
+  const modals = readChecked('src/ui/modals.html');
   const css = readChecked('src/styles/theme.css');
   const jsParts = JS_MODULES.map(readChecked);
   const buildWebhookUrl = resolveBuildWebhookUrl();
@@ -119,6 +127,9 @@ function build() {
   }
   if (!shell.content.includes('/* __INJECT_JS__ */')) {
     throw new Error('src/ui/shell.html is missing /* __INJECT_JS__ */ placeholder');
+  }
+  if (!shell.content.includes('<!-- __INJECT_MODALS__ -->')) {
+    throw new Error('src/ui/shell.html is missing <!-- __INJECT_MODALS__ --> placeholder');
   }
 
   const compiledUtils = compileUtilitiesCSS(path.join(ROOT, 'src'));
@@ -142,12 +153,20 @@ function build() {
     })
     .join('\n');
 
-  const cspMetaTag = `<meta http-equiv="Content-Security-Policy" content="${CSP_POLICY}" />`;
   const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
   let output = compactHtmlShell(shell.content)
-    .replace('<!-- __INJECT_CSP__ -->', () => cspMetaTag)
+    .replace('<!-- __INJECT_MODALS__ -->', () => compactHtmlShell(modals.content))
     .replace('/* __INJECT_CSS__ */', () => bundledCss)
     .replace('/* __INJECT_JS__ */', () => bundledJs);
+
+  const scriptMatch = output.match(/<script>([\s\S]*?)<\/script>/);
+  if (!scriptMatch) {
+    throw new Error('Built output is missing main <script> block for CSP hashing');
+  }
+  const scriptSha256 = crypto.createHash('sha256').update(scriptMatch[1], 'utf8').digest('base64');
+  const resolvedCsp = buildStrictCspPolicy(scriptSha256);
+  const cspMetaTag = `<meta http-equiv="Content-Security-Policy" content="${resolvedCsp}" />`;
+  output = output.replace('<!-- __INJECT_CSP__ -->', () => cspMetaTag);
 
   output = output.replace('<!DOCTYPE html>\n', `<!DOCTYPE html>\n${banner}`);
 
@@ -174,7 +193,7 @@ function build() {
 
   const totalBytes = Buffer.byteLength(output, 'utf8');
   const totalLines = output.split('\n').length;
-  console.log(`Built dist/index.html (${totalLines} lines, ${totalBytes} bytes, sw=${swCacheSuffix}) + ${pwaAssets.length} PWA assets from ${JS_MODULES.length + 2} src files.`);
+  console.log(`Built dist/index.html (${totalLines} lines, ${totalBytes} bytes, sw=${swCacheSuffix}) + ${pwaAssets.length} PWA assets from ${JS_MODULES.length + 3} src files.`);
 }
 
 build();

@@ -68,6 +68,7 @@ function saveCloudHistoryCache() {
     const payload = {
       updatedAt: Date.now(),
       remoteSchemaVersion: appState.remoteSchemaVersion || SCHEMA_PL40.version,
+      lastCloudSyncISO: appState.lastCloudSyncISO || '',
       lastDateShort: LAST_WORKOUT_DATE_SHORT,
       lastDateFull: LAST_WORKOUT_DATE_FULL,
       lastSets: LAST_WORKOUT_SETS,
@@ -85,6 +86,9 @@ function loadCloudHistoryCache() {
     const parsed = JSON.parse(raw);
     if (parsed && parsed.remoteSchemaVersion) {
       appState.remoteSchemaVersion = String(parsed.remoteSchemaVersion).trim();
+    }
+    if (parsed && parsed.lastCloudSyncISO && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.lastCloudSyncISO))) {
+      appState.lastCloudSyncISO = String(parsed.lastCloudSyncISO);
     }
     if (parsed && parsed.dashboardData) {
       dashboardData.hypertrophySessions = mergeByKey([], parsed.dashboardData.hypertrophySessions, 'dateISO');
@@ -562,9 +566,10 @@ function discardDeadLetterItem(index) {
 }
 
 function buildConfigBackupPayload() {
+  const safeClone = (arr) => Array.isArray(arr) ? JSON.parse(JSON.stringify(arr)) : [];
   return {
     app: 'PulseLift40',
-    backupVersion: 2,
+    backupVersion: 3,
     schemaVersion: SCHEMA_PL40.version,
     exportedAt: new Date().toISOString(),
     catalog: [...(MACHINE_CATALOG || DEFAULT_MACHINE_CATALOG)],
@@ -576,8 +581,192 @@ function buildConfigBackupPayload() {
       cardioMode: appState.cardioMode || '4x4',
       dashboardPeriod: appState.dashboardPeriod || '30d',
       sheetsWebhookUrl: appState.sheetsWebhookUrl || ''
+    },
+    historyV3: {
+      hypertrophySessions: safeClone(dashboardData.hypertrophySessions),
+      sessions: safeClone(dashboardData.sessions),
+      hiitSessions: safeClone(dashboardData.hiitSessions),
+      z2Sessions: safeClone(dashboardData.z2Sessions),
+      bioHistory: safeClone(dashboardData.bioHistory),
+      readinessHistory: safeClone(dashboardData.readinessHistory)
     }
   };
+}
+
+function sanitizeBackupHistoryV3(rawHist) {
+  if (!rawHist || typeof rawHist !== 'object') return null;
+  const numOrNull = (v, min, max) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    if (min !== undefined && n < min) return null;
+    if (max !== undefined && n > max) return null;
+    return n;
+  };
+  const isoOrEmpty = (raw) => {
+    const iso = normalizeToISODate(raw);
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : '';
+  };
+
+  const hypertrophySessions = [];
+  if (Array.isArray(rawHist.hypertrophySessions)) {
+    rawHist.hypertrophySessions.slice(0, 600).forEach(sess => {
+      if (!sess || typeof sess !== 'object') return;
+      const dateISO = isoOrEmpty(sess.dateISO || sess.date);
+      if (!dateISO || !Array.isArray(sess.sets)) return;
+      const sets = [];
+      sess.sets.slice(0, 80).forEach((s, idx) => {
+        if (!s || typeof s !== 'object') return;
+        const machine = String(s.machine || '').trim().slice(0, 80);
+        const weight = numOrNull(s.weight, 0, 1000);
+        const reps = numOrNull(s.reps, 1, 500);
+        if (!machine || weight === null || reps === null) return;
+        const rir = numOrNull(s.rir, 0, 10);
+        sets.push({
+          id: String(s.id || `hip_${dateISO}_${idx}`).slice(0, 80),
+          sessionId: String(s.sessionId || sess.sessionId || '').slice(0, 80),
+          order: String(s.order || `Série ${idx + 1}`).slice(0, 60),
+          machine,
+          weight,
+          reps: Math.round(reps),
+          rir: rir !== null ? rir : null
+        });
+      });
+      if (sets.length > 0) {
+        hypertrophySessions.push({
+          dateISO,
+          date: formatDateBR(dateISO),
+          sessionId: String(sess.sessionId || '').slice(0, 80),
+          sets
+        });
+      }
+    });
+  }
+
+  const sessions = [];
+  if (Array.isArray(rawHist.sessions)) {
+    rawHist.sessions.slice(0, 1000).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const dateISO = isoOrEmpty(item.dateISO || item.date);
+      const type = String(item.type || '').trim().toLowerCase();
+      if (!dateISO || !['forca', 'hiit', 'z2'].includes(type)) return;
+      const durationMin = numOrNull(item.durationMin, 1, 360);
+      const srpe = numOrNull(item.srpe, 0, 10);
+      const load = numOrNull(item.load, 0, 5000) ?? ((durationMin !== null && srpe !== null) ? Math.round(durationMin * srpe) : null);
+      sessions.push({
+        id: String(item.id || `sess_${dateISO}_${idx}`).slice(0, 80),
+        dateISO,
+        type,
+        durationMin: durationMin !== null ? Math.round(durationMin) : null,
+        srpe: srpe !== null ? Math.round(srpe) : null,
+        load,
+        notes: String(item.notes || '').trim().slice(0, 200)
+      });
+    });
+  }
+
+  const hiitSessions = [];
+  if (Array.isArray(rawHist.hiitSessions)) {
+    rawHist.hiitSessions.slice(0, 600).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const dateISO = isoOrEmpty(item.dateISO || item.date);
+      const speedTiro = numOrNull(item.speedTiro, 1, 35);
+      if (!dateISO || speedTiro === null) return;
+      const id = String(item.id || `hiit_${dateISO}_${idx}`).slice(0, 80);
+      hiitSessions.push({
+        id,
+        createdAt: String(item.createdAt || id).slice(0, 80),
+        dateISO,
+        sessionId: String(item.sessionId || '').slice(0, 80),
+        speedTiro,
+        speedDesc: numOrNull(item.speedDesc, 0, 30),
+        fcMedia: numOrNull(item.fcMedia, 40, 240),
+        fcPico: numOrNull(item.fcPico, 40, 240),
+        fcFinal: numOrNull(item.fcFinal, 40, 240),
+        hrr60: numOrNull(item.hrr60, 0, 240),
+        dropBpm: numOrNull(item.dropBpm, 0, 150),
+        fonte: String(item.fonte || 'manual').slice(0, 20),
+        protocolo: String(item.protocolo || 'ativo').slice(0, 20),
+        intervalPeaks: String(item.intervalPeaks || '').slice(0, 60),
+        timeAbove85s: numOrNull(item.timeAbove85s, 0, 7200),
+        hrSource: String(item.hrSource || 'manual').slice(0, 20),
+        notes: String(item.notes || '').trim().slice(0, 200)
+      });
+    });
+  }
+
+  const z2Sessions = [];
+  if (Array.isArray(rawHist.z2Sessions)) {
+    rawHist.z2Sessions.slice(0, 600).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const dateISO = isoOrEmpty(item.dateISO || item.date);
+      const dist = numOrNull(item.dist, 0.1, 100);
+      if (!dateISO || dist === null) return;
+      const id = String(item.id || `z2_${dateISO}_${idx}`).slice(0, 80);
+      z2Sessions.push({
+        id,
+        createdAt: String(item.createdAt || id).slice(0, 80),
+        dateISO,
+        sessionId: String(item.sessionId || '').slice(0, 80),
+        dist,
+        timeMin: numOrNull(item.timeMin, 1, 600),
+        pace: String(item.pace || '').slice(0, 30),
+        speed: numOrNull(item.speed, 1, 35),
+        fc: numOrNull(item.fc, 40, 240),
+        fcFirstHalf: numOrNull(item.fcFirstHalf, 40, 240),
+        fcSecondHalf: numOrNull(item.fcSecondHalf, 40, 240),
+        driftPct: numOrNull(item.driftPct, -50, 100),
+        fcMax: numOrNull(item.fcMax, 40, 240),
+        timeInZoneSec: numOrNull(item.timeInZoneSec, 0, 36000),
+        hrSource: String(item.hrSource || 'manual').slice(0, 20),
+        notes: String(item.notes || '').trim().slice(0, 200)
+      });
+    });
+  }
+
+  const bioHistory = [];
+  if (Array.isArray(rawHist.bioHistory)) {
+    rawHist.bioHistory.slice(0, 1000).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const date = isoOrEmpty(item.date || item.dateISO);
+      const weight = numOrNull(item.weight, 20, 350);
+      if (!date || weight === null) return;
+      bioHistory.push({
+        id: String(item.id || `bio_${date}_${idx}`).slice(0, 80),
+        date,
+        weight,
+        bmi: numOrNull(item.bmi, 10, 70),
+        fat: numOrNull(item.fat, 1, 75),
+        muscle: numOrNull(item.muscle, 5, 80),
+        rm: numOrNull(item.rm, 500, 6000),
+        age: numOrNull(item.age, 10, 110),
+        visceral: numOrNull(item.visceral, 1, 40)
+      });
+    });
+  }
+
+  const readinessHistory = [];
+  if (Array.isArray(rawHist.readinessHistory)) {
+    rawHist.readinessHistory.slice(0, 1000).forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      const dateISO = isoOrEmpty(item.dateISO || item.date);
+      if (!dateISO) return;
+      readinessHistory.push({
+        id: String(item.id || `pron_${dateISO}_${idx}`).slice(0, 80),
+        dateISO,
+        restingHr: numOrNull(item.restingHr, 30, 140),
+        rmssd: numOrNull(item.rmssd, 1, 300),
+        sleepHours: numOrNull(item.sleepHours, 0, 24),
+        sleepQuality: numOrNull(item.sleepQuality, 1, 5),
+        soreness: numOrNull(item.soreness, 1, 5),
+        energy: numOrNull(item.energy, 1, 5)
+      });
+    });
+  }
+
+  const totalItems = hypertrophySessions.length + sessions.length + hiitSessions.length + z2Sessions.length + bioHistory.length + readinessHistory.length;
+  if (totalItems === 0) return null;
+  return { hypertrophySessions, sessions, hiitSessions, z2Sessions, bioHistory, readinessHistory };
 }
 
 function parseAndValidateConfigBackup(rawText) {
@@ -629,9 +818,10 @@ function parseAndValidateConfigBackup(rawText) {
     ? sanitizeUserProfile(parsed.userProfile)
     : null;
   const cleanAxisOverrides = sanitizeMachineAxisOverrides(parsed.machineAxisOverrides);
+  const cleanHistoryV3 = sanitizeBackupHistoryV3(parsed.historyV3);
 
-  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile && Object.keys(cleanAxisOverrides).length === 0) {
-    return { ok: false, error: 'Backup vazio: nenhum exercício ou treino Base encontrado.' };
+  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile && Object.keys(cleanAxisOverrides).length === 0 && !cleanHistoryV3) {
+    return { ok: false, error: 'Backup vazio: nenhum exercício, treino Base ou histórico v3 encontrado.' };
   }
 
   const rawSettings = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
@@ -644,10 +834,12 @@ function parseAndValidateConfigBackup(rawText) {
   return {
     ok: true,
     data: {
+      backupVersion: Number(parsed.backupVersion) || 2,
       catalog: cleanCatalog,
       customBaseSets: cleanBaseSets,
       userProfile: rawProfile,
       machineAxisOverrides: cleanAxisOverrides,
+      historyV3: cleanHistoryV3,
       settings: {
         activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
         cardioMode: validCardio.includes(rawSettings.cardioMode) ? rawSettings.cardioMode : null,
@@ -676,6 +868,32 @@ function applyConfigBackupObject(data) {
     appState.machineAxisOverrides = sanitizeMachineAxisOverrides(data.machineAxisOverrides);
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(appState.machineAxisOverrides));
   }
+  if (data.historyV3 && typeof data.historyV3 === 'object') {
+    const h = data.historyV3;
+    if (Array.isArray(h.hypertrophySessions) && h.hypertrophySessions.length > 0) {
+      dashboardData.hypertrophySessions = mergeByKey(dashboardData.hypertrophySessions || [], h.hypertrophySessions, 'dateISO');
+      const latestHyp = dashboardData.hypertrophySessions[dashboardData.hypertrophySessions.length - 1];
+      if (latestHyp && Array.isArray(latestHyp.sets) && latestHyp.sets.length > 0 && typeof applyNewLastWorkoutData === 'function') {
+        applyNewLastWorkoutData(latestHyp.date || formatDateBR(latestHyp.dateISO), latestHyp.sets, 'Backup v3', false);
+      }
+    }
+    if (Array.isArray(h.sessions) && h.sessions.length > 0) {
+      dashboardData.sessions = mergeByKey(dashboardData.sessions || [], h.sessions, 'dateISO');
+    }
+    if (Array.isArray(h.hiitSessions) && h.hiitSessions.length > 0) {
+      dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions || [], h.hiitSessions, 'dateISO');
+    }
+    if (Array.isArray(h.z2Sessions) && h.z2Sessions.length > 0) {
+      dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions || [], h.z2Sessions, 'dateISO');
+    }
+    if (Array.isArray(h.bioHistory) && h.bioHistory.length > 0) {
+      dashboardData.bioHistory = mergeByKey(dashboardData.bioHistory || [], h.bioHistory, 'date');
+    }
+    if (Array.isArray(h.readinessHistory) && h.readinessHistory.length > 0) {
+      dashboardData.readinessHistory = mergeByKey(dashboardData.readinessHistory || [], h.readinessHistory, 'dateISO');
+    }
+    saveCloudHistoryCache();
+  }
   if (data.settings) {
     if (data.settings.sheetsWebhookUrl) {
       appState.sheetsWebhookUrl = data.settings.sheetsWebhookUrl;
@@ -697,6 +915,8 @@ function applyConfigBackupObject(data) {
   if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
   if (typeof updateZ2Analysis === 'function') updateZ2Analysis();
   if (typeof updateBioAnalysis === 'function') updateBioAnalysis();
+  if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
+  if (typeof renderDashboard === 'function') renderDashboard();
   if (appState.activePreset === 'base' && typeof hasOngoingWorkoutProgress === 'function' && !hasOngoingWorkoutProgress()) {
     applySessionPresetData('base', false);
   } else if (typeof renderBisets === 'function') {

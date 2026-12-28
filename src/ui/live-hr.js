@@ -319,8 +319,8 @@ function renderLiveHrPanel() {
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           ${isConnected
-            ? `<button type="button" id="btnBleDisconnect" onclick="disconnectBleHeartRate()" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition-ui active:scale-[0.97]">Desconectar</button>`
-            : `<button type="button" id="btnBleConnect" ${isBusy ? 'disabled' : ''} onclick="connectBleHeartRate()" class="px-3 py-2 rounded-xl bg-ringStand text-black text-xs font-extrabold transition-ui active:scale-[0.97] flex items-center gap-1.5"><i data-lucide="bluetooth" class="w-3.5 h-3.5"></i><span>Conectar Cinta FC</span></button>`
+            ? `<button type="button" id="btnBleDisconnect" data-act="disconnectBleHeartRate" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-bold text-zinc-200 transition-ui active:scale-[0.97]">Desconectar</button>`
+            : `<button type="button" id="btnBleConnect" ${isBusy ? 'disabled' : ''} data-act="connectBleHeartRate" class="px-3 py-2 rounded-xl bg-ringStand text-black text-xs font-extrabold transition-ui active:scale-[0.97] flex items-center gap-1.5"><i data-lucide="bluetooth" class="w-3.5 h-3.5"></i><span>Conectar Cinta FC</span></button>`
           }
         </div>
       </div>
@@ -346,15 +346,15 @@ function renderLiveHrPanel() {
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
           ${mode === '4x4' ? `
-            <button type="button" id="btnBleNextInterval" onclick="markNextHiitInterval()" class="py-2.5 px-3 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-bold text-white border border-white/10 transition-ui active:scale-[0.97]">Próximo tiro</button>
-            <button type="button" id="btnBleEffortEnd" onclick="startAutoHrr60Capture()" class="py-2.5 px-3 rounded-xl bg-iosAmber/20 hover:bg-iosAmber/30 text-xs font-bold text-iosAmber border border-iosAmber/40 transition-ui active:scale-[0.97]">Fim do esforço</button>
+            <button type="button" id="btnBleNextInterval" data-act="markNextHiitInterval" class="py-2.5 px-3 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-bold text-white border border-white/10 transition-ui active:scale-[0.97]">Próximo tiro</button>
+            <button type="button" id="btnBleEffortEnd" data-act="startAutoHrr60Capture" class="py-2.5 px-3 rounded-xl bg-iosAmber/20 hover:bg-iosAmber/30 text-xs font-bold text-iosAmber border border-iosAmber/40 transition-ui active:scale-[0.97]">Fim do esforço</button>
           ` : ''}
-          <button type="button" id="btnBleAutoFill" onclick="finishLiveBleSessionAndAutoFill()" class="py-2.5 px-3 rounded-xl bg-iosEmerald text-black text-xs font-extrabold transition-ui active:scale-[0.97] ${mode === '4x4' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-3'}">Encerrar e Preencher</button>
+          <button type="button" id="btnBleAutoFill" data-act="finishLiveBleSessionAndAutoFill" class="py-2.5 px-3 rounded-xl bg-iosEmerald text-black text-xs font-extrabold transition-ui active:scale-[0.97] ${mode === '4x4' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-3'}">Encerrar e Preencher</button>
         </div>
       ` : ''}
     </div>
   `;
-  safeCreateIcons();
+  safeCreateIcons(mount);
 }
 
 // =========================================================================
@@ -500,7 +500,7 @@ function renderMorningReadinessModalBody() {
     <div class="space-y-3">
       <div class="flex items-center justify-between gap-2">
         <label for="morningDateInput" class="text-[11px] font-bold uppercase text-zinc-300">Data da Leitura</label>
-        <input type="date" id="morningDateInput" value="${escapeHtml(todayISO)}" onchange="updateMorningReadinessPreview()" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2.5 py-2 border border-white/10" />
+        <input type="date" id="morningDateInput" value="${escapeHtml(todayISO)}" data-chg="updateMorningReadinessPreview" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2.5 py-2 border border-white/10" />
       </div>
 
       ${bleOk ? `
@@ -509,42 +509,42 @@ function renderMorningReadinessModalBody() {
             <div class="text-xs font-bold text-white">Captura RMSSD (1 min BLE)</div>
             <div id="morningBleStatus" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: 1 min com cinta FC BLE ou preenchimento manual</div>
           </div>
-          <button type="button" id="btnMorningBleCapture" onclick="startMorningRmssdCapture()" class="px-3 py-2 rounded-xl bg-ringStand text-black text-xs font-extrabold shrink-0">Medir 1 min</button>
+          <button type="button" id="btnMorningBleCapture" data-act="startMorningRmssdCapture" class="px-3 py-2 rounded-xl bg-ringStand text-black text-xs font-extrabold shrink-0">Medir 1 min</button>
         </div>
       ` : `<div id="morningBleStatus" class="text-[11px] font-mono text-zinc-400">Preenchimento manual opcional (sem cinta BLE)</div>`}
 
       <div class="grid grid-cols-2 gap-2">
         <div>
           <label for="morningRestingHrInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">FC Repouso (bpm)</label>
-          <input type="number" inputmode="numeric" id="morningRestingHrInput" min="30" max="120" step="1" placeholder="56" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="numeric" id="morningRestingHrInput" min="30" max="120" step="1" placeholder="56" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
         <div>
           <label for="morningRmssdInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">RMSSD (ms)</label>
-          <input type="number" inputmode="decimal" id="morningRmssdInput" min="5" max="250" step="0.1" placeholder="52.4" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="decimal" id="morningRmssdInput" min="5" max="250" step="0.1" placeholder="52.4" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
         <div>
           <label for="morningSleepHoursInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">Sono (h)</label>
-          <input type="number" inputmode="decimal" id="morningSleepHoursInput" min="0" max="16" step="0.5" placeholder="7.5" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="decimal" id="morningSleepHoursInput" min="0" max="16" step="0.5" placeholder="7.5" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
         <div>
           <label for="morningSleepQualityInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">Qualidade Sono (1–5)</label>
-          <input type="number" inputmode="numeric" id="morningSleepQualityInput" min="1" max="5" step="1" placeholder="4" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="numeric" id="morningSleepQualityInput" min="1" max="5" step="1" placeholder="4" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
         <div>
           <label for="morningSorenessInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">Dor Muscular (1–5)</label>
-          <input type="number" inputmode="numeric" id="morningSorenessInput" min="1" max="5" step="1" placeholder="2" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="numeric" id="morningSorenessInput" min="1" max="5" step="1" placeholder="2" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
         <div>
           <label for="morningEnergyInput" class="text-[11px] font-bold text-zinc-300 block mb-0.5">Energia (1–5)</label>
-          <input type="number" inputmode="numeric" id="morningEnergyInput" min="1" max="5" step="1" placeholder="4" oninput="updateMorningReadinessPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
+          <input type="number" inputmode="numeric" id="morningEnergyInput" min="1" max="5" step="1" placeholder="4" data-inp="updateMorningReadinessPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white" />
         </div>
       </div>
 
       <div id="morningReadinessStatusBox" aria-live="polite"></div>
 
       <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" onclick="closeMorningReadinessModal()" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Fechar</button>
-        <button type="button" id="btnFinishProntidao" onclick="saveMorningReadinessEntry()" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Salvar Prontidão</button>
+        <button type="button" data-act="closeMorningReadinessModal" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Fechar</button>
+        <button type="button" id="btnFinishProntidao" data-act="saveMorningReadinessEntry" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Salvar Prontidão</button>
       </div>
     </div>
   `;

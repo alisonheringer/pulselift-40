@@ -216,6 +216,7 @@ function showToast(msg, options = null) {
 
 window.addEventListener('DOMContentLoaded', async () => {
   try {
+    if (typeof initEventDelegation === 'function') initEventDelegation();
     isRestoringState = true;
     const todayISO = getLocalISODate();
     ['workoutDate', 'hiitDate', 'z2Date', 'bioDate'].forEach(id => {

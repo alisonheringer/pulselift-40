@@ -375,8 +375,8 @@ export function register(test) {
       },
       SpreadsheetApp: {
         openById: () => ({
-          getSheetByName: (n) => fakeSheet(n),
-          getSheets: () => [fakeSheet('Pagina1')]
+          getSheetByName: (n) => (['Dashboard', 'Treinos', 'P\u00e1gina1'].includes(n) ? fakeSheet(n) : null),
+          getSheets: () => [fakeSheet('P\u00e1gina1')]
         })
       },
       console

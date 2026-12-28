@@ -99,7 +99,7 @@ export function register(test) {
     assert.ok(css.includes('.toast-safe'), 'Toast must define .toast-safe safe-area offset');
     assert.ok(css.includes('dialog.dialog-modal[open]'), 'Native modal dialogs must scope display to [open]');
 
-    const shell = readSrc('src/ui/shell.html');
+    const shell = `${readSrc('src/ui/shell.html')}\n${readSrc('src/ui/modals.html')}`;
     assert.ok(shell.includes('<dialog id="sheetsConfigModal" closedby="any" aria-labelledby="sheetsConfigModalTitle"'), 'sheetsConfigModal must be native <dialog>');
     assert.ok(shell.includes('<dialog id="sessionProtectModal" closedby="any" aria-labelledby="protectModalTitle"'), 'sessionProtectModal must be native <dialog>');
     assert.ok(shell.includes('<dialog id="readinessBottomSheet" closedby="any" aria-labelledby="readinessSheetTitle"'), 'readinessBottomSheet must be native <dialog>');

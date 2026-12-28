@@ -65,9 +65,17 @@ export function generateMapaMarkdown() {
         anchor(l, 'Cardio', 'id="view-cardio"'),
         anchor(l, 'Bio', 'id="view-impedancia"'),
         anchor(l, 'Dashboard', 'id="view-dashboard"'),
-        anchor(l, 'Catalogo', 'id="view-exercicios"'),
+        anchor(l, 'Catalogo', 'id="view-exercicios"')
+      ].join(' · ')
+    },
+    {
+      file: 'src/ui/modals.html',
+      desc: (l) => [
         anchor(l, 'SheetsModal', 'id="sheetsConfigModal"'),
-        anchor(l, 'ReadinessSheet', 'id="readinessBottomSheet"')
+        anchor(l, 'ProtectModal', 'id="sessionProtectModal"'),
+        anchor(l, 'FinishModal', 'id="sessionFinishModal"'),
+        anchor(l, 'ReadinessSheet', 'id="readinessBottomSheet"'),
+        anchor(l, 'MorningModal', 'id="morningReadinessModal"')
       ].join(' · ')
     },
     {
@@ -132,13 +140,29 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/core/sync-payload.js',
+      desc: (l) => [
+        anchor(l, '`sanitizeSessionMeta`', 'function sanitizeSessionMeta('),
+        anchor(l, '`openSessionFinishModal`', 'function openSessionFinishModal('),
+        anchor(l, '`buildPayloadForTarget`', 'function buildPayloadForTarget(')
+      ].join(', ')
+    },
+    {
       file: 'src/core/sync.js',
       desc: (l) => [
         anchor(l, '`applyNewLastWorkoutData`', 'function applyNewLastWorkoutData('),
         anchor(l, '`applyHiitAutoSuggestion`', 'function applyHiitAutoSuggestion('),
+        anchor(l, '`computeIncrementalSinceISO`', 'function computeIncrementalSinceISO('),
         anchor(l, '`syncFromGoogleSheets`', 'function syncFromGoogleSheets('),
-        anchor(l, '`submitToSheets`', 'function submitToSheets('),
-        anchor(l, '`buildPayloadForTarget`', 'function buildPayloadForTarget(')
+        anchor(l, '`submitToSheets`', 'function submitToSheets(')
+      ].join(', ')
+    },
+    {
+      file: 'src/core/events.js',
+      desc: (l) => [
+        anchor(l, '`dispatchDeclarativeClick`', 'function dispatchDeclarativeClick('),
+        anchor(l, '`dispatchDeclarativeChange`', 'function dispatchDeclarativeChange('),
+        anchor(l, '`initEventDelegation`', 'function initEventDelegation(')
       ].join(', ')
     },
     {

@@ -128,16 +128,16 @@ function renderCatalogList() {
       </div>
       <div class="flex items-center justify-between gap-1.5">
         <div class="relative flex-1 min-w-0">
-          <select onchange="changeCatalogMachineAxis(${idx}, this.value)" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-2.5 border focus:outline-none focus:border-iosIndigo truncate">
+          <select data-chg="changeCatalogMachineAxis" data-arg="${idx}" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-2.5 border focus:outline-none focus:border-iosIndigo truncate">
             ${selectOptions}
           </select>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
         </div>
-        <button type="button" onclick="openCatalogMachineChart(${idx})" class="px-3 h-11 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-ringStand border border-ringStand/30 text-[11px] font-mono font-bold flex items-center gap-1 shrink-0 active:scale-[0.97] transition-ui" title="Abrir gráfico de ${escapeHtml(machineName)}" aria-label="Abrir gráfico de ${escapeHtml(machineName)}">
+        <button type="button" data-act="openCatalogMachineChart" data-arg="${idx}" class="px-3 h-11 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-ringStand border border-ringStand/30 text-[11px] font-mono font-bold flex items-center gap-1 shrink-0 active:scale-[0.97] transition-ui" title="Abrir gráfico de ${escapeHtml(machineName)}" aria-label="Abrir gráfico de ${escapeHtml(machineName)}">
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
           <span>Gráfico</span>
         </button>
-        <button type="button" onclick="removeCatalogExercise(${idx})" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
+        <button type="button" data-act="removeCatalogExercise" data-arg="${idx}" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
       </div>
@@ -145,7 +145,7 @@ function renderCatalogList() {
     container.appendChild(item);
   });
 
-  safeCreateIcons();
+  safeCreateIcons(container);
 }
 
 function addCatalogExercise() {

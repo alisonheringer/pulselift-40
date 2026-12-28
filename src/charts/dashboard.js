@@ -236,7 +236,7 @@ function renderDashboardWeeklyRings() {
           </div>
         </div>
       </div>
-      <button type="button" onclick="openSheetsConfigModal()" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0 transition-ui active:scale-[0.97]">Metas</button>
+      <button type="button" data-act="openSheetsConfigModal" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0 transition-ui active:scale-[0.97]">Metas</button>
     </div>
   `;
 }

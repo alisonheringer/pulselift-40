@@ -50,7 +50,7 @@ function buildReadinessRingWidgetHTML(readiness) {
     : 'Score Motor Evolutivo sem dados suficientes';
 
   return `
-    <button type="button" onclick="openReadinessBottomSheet()" class="bento-card w-full text-left bg-iosCard hover:bg-iosCardElevated active:scale-[0.98] transition-ui rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5 h-full">
+    <button type="button" data-act="openReadinessBottomSheet" class="bento-card w-full text-left bg-iosCard hover:bg-iosCardElevated active:scale-[0.98] transition-ui rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5 h-full">
       <div class="flex items-center justify-between gap-2 w-full">
         <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1">
           <i data-lucide="gauge" class="w-3.5 h-3.5 text-ringStand"></i> Score Motor 2.1
@@ -185,7 +185,7 @@ function buildConsistencyHeatmapHTML(heatmapData) {
       const bg = colorByLevel[cell.level] || colorByLevel[0];
       const glow = cell.level === 3 ? 'box-shadow:0 0 6px rgba(164,255,0,0.45);border:1px solid #FFFFFF;' : '';
       const border = cell.level === 0 ? 'border:1px solid rgba(255,255,255,0.08);' : (cell.level === 2 ? 'border:1px solid rgba(48,209,88,0.8);' : '');
-      colCells += `<div role="gridcell" tabindex="0" class="heatmap-cell w-full aspect-square rounded-[3px] transition-ui cursor-pointer" data-heatmap-cell="1" data-date="${escapeHtml(cell.iso)}" data-level="${cell.level}" data-summary="${escapeHtml(cell.summary)}" aria-label="${escapeHtml(cell.summary)}" style="background:${bg};${border}${glow}" onclick="inspectHeatmapCell(this)" onmouseenter="inspectHeatmapCell(this)" onfocus="inspectHeatmapCell(this)"></div>`;
+      colCells += `<div role="gridcell" tabindex="0" class="heatmap-cell w-full aspect-square rounded-[3px] transition-ui cursor-pointer" data-heatmap-cell="1" data-act="inspectHeatmapCell" data-date="${escapeHtml(cell.iso)}" data-level="${cell.level}" data-summary="${escapeHtml(cell.summary)}" aria-label="${escapeHtml(cell.summary)}" style="background:${bg};${border}${glow}"></div>`;
     }
     colsHTML += `<div class="grid grid-cols-1 gap-1" role="row">${colCells}</div>`;
   }

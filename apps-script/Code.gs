@@ -609,8 +609,27 @@ function readSheetRows_(sheet, minDataRow, numCols) {
   return sheet.getRange(minDataRow, 1, lastRow - minDataRow + 1, numCols).getValues();
 }
 
-function handleSyncReadV3_(ss) {
+function getUtf8ByteLength_(str) {
+  var text = String(str || '');
+  try {
+    if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.newBlob === 'function') {
+      return Utilities.newBlob(text).getBytes().length;
+    }
+  } catch (e) {}
+  try {
+    return unescape(encodeURIComponent(text)).length;
+  } catch (e2) {
+    return text.length;
+  }
+}
+
+function handleSyncReadV3_(ss, sinceRaw) {
+  var sinceISO = (typeof sinceRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sinceRaw.trim()))
+    ? sinceRaw.trim()
+    : '';
   var allHypMap = {};
+  var latestIsoAll = '';
+  var latestHypEntryAll = null;
   var hipRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.hipertrofia.sheet), 2, SCHEMA_PL40.tables.hipertrofia.columns.length);
   for (var i = 0; i < hipRows.length; i++) {
     var rowId = String(hipRows[i][0] || '').trim();
@@ -621,10 +640,7 @@ function handleSyncReadV3_(ss) {
     var rirVal = parseLocaleNumber_(hipRows[i][7]);
     if (dHip && machine && !isNaN(weight) && !isNaN(reps) && reps > 0) {
       var isoH = partsToISO_(dHip);
-      if (!allHypMap[isoH]) {
-        allHypMap[isoH] = { dateISO: isoH, dateBR: partsToBR_(dHip), sessionId: String(hipRows[i][2] || '').trim(), sets: [] };
-      }
-      allHypMap[isoH].sets.push({
+      var setObj = {
         id: rowId || ('hip_' + i),
         sessionId: String(hipRows[i][2] || '').trim(),
         order: String(hipRows[i][3] || '').trim(),
@@ -632,7 +648,18 @@ function handleSyncReadV3_(ss) {
         weight: weight,
         reps: reps,
         rir: isNaN(rirVal) ? null : rirVal
-      });
+      };
+      if (!latestIsoAll || isoH > latestIsoAll) {
+        latestIsoAll = isoH;
+        latestHypEntryAll = { dateISO: isoH, dateBR: partsToBR_(dHip), sessionId: String(hipRows[i][2] || '').trim(), sets: [setObj] };
+      } else if (isoH === latestIsoAll && latestHypEntryAll) {
+        latestHypEntryAll.sets.push(setObj);
+      }
+      if (sinceISO && isoH < sinceISO) continue;
+      if (!allHypMap[isoH]) {
+        allHypMap[isoH] = { dateISO: isoH, dateBR: partsToBR_(dHip), sessionId: String(hipRows[i][2] || '').trim(), sets: [] };
+      }
+      allHypMap[isoH].sets.push(setObj);
     }
   }
 
@@ -642,12 +669,14 @@ function handleSyncReadV3_(ss) {
     var dSess = parseDateToParts_(sessRows[s][1]);
     var tipo = String(sessRows[s][2] || '').trim().toLowerCase();
     if (dSess && tipo) {
+      var isoSess = partsToISO_(dSess);
+      if (sinceISO && isoSess < sinceISO) continue;
       var dur = parseLocaleNumber_(sessRows[s][3]);
       var srpe = parseLocaleNumber_(sessRows[s][4]);
       var load = parseLocaleNumber_(sessRows[s][5]);
       allSessions.push({
         id: String(sessRows[s][0] || '').trim() || ('sess_' + s),
-        dateISO: partsToISO_(dSess),
+        dateISO: isoSess,
         type: tipo,
         durationMin: isNaN(dur) ? null : dur,
         srpe: isNaN(srpe) ? null : srpe,
@@ -663,6 +692,8 @@ function handleSyncReadV3_(ss) {
     var dHiit = parseDateToParts_(hiitRows[h][1]);
     var spTiro = parseLocaleNumber_(hiitRows[h][3]);
     if (dHiit && !isNaN(spTiro) && spTiro > 0) {
+      var isoHiit = partsToISO_(dHiit);
+      if (sinceISO && isoHiit < sinceISO) continue;
       var spDesc = parseLocaleNumber_(hiitRows[h][4]);
       var fcMed = parseLocaleInt_(hiitRows[h][5]);
       var fcPico = parseLocaleInt_(hiitRows[h][6]);
@@ -672,7 +703,7 @@ function handleSyncReadV3_(ss) {
       var drop = (!isNaN(fcFin) && !isNaN(hrr)) ? Math.max(0, fcFin - hrr) : null;
       allHiit.push({
         id: String(hiitRows[h][0] || '').trim() || ('hiit_' + h),
-        dateISO: partsToISO_(dHiit),
+        dateISO: isoHiit,
         sessionId: String(hiitRows[h][2] || '').trim(),
         speedTiro: spTiro,
         speedDesc: isNaN(spDesc) ? null : spDesc,
@@ -697,6 +728,8 @@ function handleSyncReadV3_(ss) {
     var dZ2 = parseDateToParts_(z2Rows[z][1]);
     var distZ = parseLocaleNumber_(z2Rows[z][3]);
     if (dZ2 && !isNaN(distZ) && distZ > 0) {
+      var isoZ2 = partsToISO_(dZ2);
+      if (sinceISO && isoZ2 < sinceISO) continue;
       var timeMin = parseLocaleNumber_(z2Rows[z][4]);
       var speedZ = parseLocaleNumber_(z2Rows[z][5]);
       if (isNaN(speedZ) && !isNaN(timeMin) && timeMin > 0) {
@@ -715,7 +748,7 @@ function handleSyncReadV3_(ss) {
       }
       allZ2.push({
         id: String(z2Rows[z][0] || '').trim() || ('z2_' + z),
-        dateISO: partsToISO_(dZ2),
+        dateISO: isoZ2,
         sessionId: String(z2Rows[z][2] || '').trim(),
         dist: distZ,
         timeMin: isNaN(timeMin) ? null : timeMin,
@@ -739,6 +772,8 @@ function handleSyncReadV3_(ss) {
     var dBio = parseDateToParts_(bioRows[b][1]);
     var bw = parseLocaleNumber_(bioRows[b][2]);
     if (dBio && !isNaN(bw) && bw > 0) {
+      var isoBio = partsToISO_(dBio);
+      if (sinceISO && isoBio < sinceISO) continue;
       var bmi = parseLocaleNumber_(bioRows[b][3]);
       var fat = parseLocaleNumber_(bioRows[b][4]);
       var mus = parseLocaleNumber_(bioRows[b][5]);
@@ -747,7 +782,7 @@ function handleSyncReadV3_(ss) {
       var visc = parseLocaleInt_(bioRows[b][8]);
       allBio.push({
         id: String(bioRows[b][0] || '').trim() || ('bio_' + b),
-        date: partsToISO_(dBio),
+        date: isoBio,
         weight: bw,
         bmi: isNaN(bmi) ? null : bmi,
         fat: isNaN(fat) ? null : fat,
@@ -764,6 +799,8 @@ function handleSyncReadV3_(ss) {
   for (var p = 0; p < pronRows.length; p++) {
     var dPron = parseDateToParts_(pronRows[p][1]);
     if (dPron) {
+      var isoPron = partsToISO_(dPron);
+      if (sinceISO && isoPron < sinceISO) continue;
       var rhr = parseLocaleInt_(pronRows[p][2]);
       var rmssd = parseLocaleNumber_(pronRows[p][3]);
       var sleepH = parseLocaleNumber_(pronRows[p][4]);
@@ -772,7 +809,7 @@ function handleSyncReadV3_(ss) {
       var energy = parseLocaleInt_(pronRows[p][7]);
       allReadiness.push({
         id: String(pronRows[p][0] || '').trim() || ('pron_' + p),
-        dateISO: partsToISO_(dPron),
+        dateISO: isoPron,
         restingHr: isNaN(rhr) ? null : rhr,
         rmssd: isNaN(rmssd) ? null : rmssd,
         sleepHours: isNaN(sleepH) ? null : sleepH,
@@ -792,11 +829,13 @@ function handleSyncReadV3_(ss) {
       sets: allHypMap[isoKey].sets
     };
   });
-  var latestEntry = sortedIsoKeys.length > 0 ? allHypMap[sortedIsoKeys[sortedIsoKeys.length - 1]] : null;
+  var latestEntry = latestHypEntryAll || (sortedIsoKeys.length > 0 ? allHypMap[sortedIsoKeys[sortedIsoKeys.length - 1]] : null);
 
   return jsonOutput_({
     status: 'ok',
     schemaVersion: SCHEMA_PL40.version,
+    incremental: Boolean(sinceISO),
+    since: sinceISO || null,
     lastDate: latestEntry ? latestEntry.dateBR : '',
     lastDateISO: latestEntry ? latestEntry.dateISO : '',
     lastSets: latestEntry ? latestEntry.sets : [],
@@ -951,11 +990,11 @@ function handleSyncReadV2_(ss) {
   });
 }
 
-function handleSyncRead_() {
+function handleSyncRead_(sinceRaw) {
   var ss = SpreadsheetApp.openById(getSpreadsheetId_());
   var activeVersion = getActiveSchemaVersion_(ss);
   if (activeVersion.indexOf('3.') === 0) {
-    return handleSyncReadV3_(ss);
+    return handleSyncReadV3_(ss, sinceRaw);
   }
   return handleSyncReadV2_(ss);
 }
@@ -1249,7 +1288,7 @@ function doPost(e) {
     }
 
     if (data.action === 'sync') {
-      return handleSyncRead_();
+      return handleSyncRead_(data.since);
     }
 
     if (data.action === 'migrateV3') {
@@ -1280,7 +1319,7 @@ function doPost(e) {
         return jsonOutput_({ status: 'error', code: 'INVALID_PREFS', message: 'Objeto prefs invalido.' });
       }
       var serialized = JSON.stringify(cleanPrefs);
-      if (serialized.length > 8500) {
+      if (getUtf8ByteLength_(serialized) > 8500) {
         return jsonOutput_({ status: 'error', code: 'PREFS_TOO_LARGE', message: 'Preferencias excedem limite seguro.' });
       }
       lock.waitLock(15000);
@@ -1533,8 +1572,38 @@ function doPost(e) {
   }
 }
 
+function buildDashboardV3Formulas_() {
+  var kpis = {
+    B6: '=IFERROR(INDEX(Impedancia!C2:C, COUNTA(Impedancia!C2:C)), 0)',
+    D6: '=IFERROR(INDEX(Impedancia!E2:E, COUNTA(Impedancia!E2:E)), 0)',
+    F6: '=IFERROR(INDEX(Impedancia!F2:F, COUNTA(Impedancia!F2:F)), 0)',
+    H6: '=IFERROR(SUM(Hipertrofia!I2:I), 0)',
+    J6: '=IFERROR(MAX(Hipertrofia!J2:J), 0)',
+    L6: '=IFERROR(COUNTA(Hipertrofia!E2:E), 0)',
+    N6: '=IFERROR(INDEX(Impedancia!G2:G, COUNTA(Impedancia!G2:G)), 0)',
+    P6: '=IFERROR(ROUND(B6*(F6/100), 2), 0)',
+    R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(Zona2!D2:D))*(Zona2!D2:D>0)*(Zona2!E2:E>0)*(Zona2!G2:G>0), (Zona2!D2:D*1000)/(Zona2!E2:E*Zona2!G2:G), ""))), 2), 0)',
+    T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)'
+  };
+  var progMatrix = [];
+  for (var row = 11; row <= 22; row++) {
+    progMatrix.push([
+      '=COUNTIF(Hipertrofia!$E$2:$E, B' + row + ')',
+      '=IFERROR(MAXIFS(Hipertrofia!$F$2:$F, Hipertrofia!$E$2:$E, B' + row + '), 0)',
+      '=IFERROR(MAXIFS(Hipertrofia!$G$2:$G, Hipertrofia!$E$2:$E, B' + row + ', Hipertrofia!$F$2:$F, D' + row + '), 0)',
+      '=IFERROR(SUMIFS(Hipertrofia!$I$2:$I, Hipertrofia!$E$2:$E, B' + row + '), 0)',
+      '=IFERROR(MAXIFS(Hipertrofia!$J$2:$J, Hipertrofia!$E$2:$E, B' + row + '), 0)',
+      '=IF(D' + row + '=0, "-", IF(D' + row + '*(1+E' + row + '/30)>=(D' + row + '+5)*(1+10/30), (D' + row + '+5)&" kg x 8 reps", D' + row + '&" kg x "&(E' + row + '+1)&" reps"))',
+      '=IF(D' + row + '=0, 0, IF(D' + row + '*(1+E' + row + '/30)>=(D' + row + '+5)*(1+10/30), ROUND((D' + row + '+5)*(1+10/30), 1), ROUND(D' + row + '*(1+(E' + row + '+1)/30), 1)))'
+    ]);
+  }
+  return { kpis: kpis, progMatrix: progMatrix };
+}
+
 function fixSheetFormulasOnce() {
   var ss = SpreadsheetApp.openById(getSpreadsheetId_());
+  var activeVersion = getActiveSchemaVersion_(ss);
+  var isV3 = activeVersion.indexOf('3.') === 0;
   var updated = [];
 
   var shDash = ss.getSheetByName('Dashboard');
@@ -1552,32 +1621,71 @@ function fixSheetFormulasOnce() {
       }
     });
 
-    var dashKpis = {
-      B6: "=INDEX('Página1'!B2:B, COUNTA('Página1'!B2:B))",
-      D6: "=INDEX('Página1'!D2:D, COUNTA('Página1'!D2:D))",
-      F6: "=INDEX('Página1'!E2:E, COUNTA('Página1'!E2:E))",
-      H6: '=IFERROR(SUM(Treinos!G10:G), 0)',
-      J6: '=IFERROR(MAX(Treinos!H10:H), 0)',
-      L6: '=IFERROR(COUNTA(Treinos!D10:D), 0)',
-      N6: "=INDEX('Página1'!F2:F, COUNTA('Página1'!F2:F))",
-      P6: '=IFERROR(ROUND(B6*(F6/100), 2), 0)',
-      R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(Treinos!R10:R))*(Treinos!S10:S>0)*(Treinos!T10:T>0)*(Treinos!V10:V>0), (Treinos!S10:S*1000)/(Treinos!T10:T*Treinos!V10:V), ""))), 2), 0)',
-      T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)'
-    };
-    Object.keys(dashKpis).forEach(function(a1) {
-      shDash.getRange(a1).setFormula(dashKpis[a1]);
-      updated.push('Dashboard!' + a1);
-    });
+    if (isV3) {
+      var v3Formulas = buildDashboardV3Formulas_();
+      Object.keys(v3Formulas.kpis).forEach(function(a1) {
+        shDash.getRange(a1).setFormula(v3Formulas.kpis[a1]);
+        updated.push('Dashboard!' + a1);
+      });
 
-    for (var row = 11; row <= 22; row++) {
-      shDash.getRange('C' + row).setFormula('=COUNTIF(Treinos!$D$10:$D, B' + row + ')');
-      shDash.getRange('D' + row).setFormula('=IFERROR(MAXIFS(Treinos!$E$10:$E, Treinos!$D$10:$D, B' + row + '), 0)');
-      shDash.getRange('E' + row).setFormula('=IFERROR(MAXIFS(Treinos!$F$10:$F, Treinos!$D$10:$D, B' + row + ', Treinos!$E$10:$E, D' + row + '), 0)');
-      shDash.getRange('F' + row).setFormula('=IFERROR(SUMIFS(Treinos!$G$10:$G, Treinos!$D$10:$D, B' + row + '), 0)');
-      shDash.getRange('G' + row).setFormula('=IFERROR(MAXIFS(Treinos!$H$10:$H, Treinos!$D$10:$D, B' + row + '), 0)');
-      shDash.getRange('H' + row).setFormula('=IF(D' + row + '=0, "-", IF((D' + row + '<40)*(E' + row + '>=14)+(D' + row + '>=40)*(E' + row + '>=12), (D' + row + '+5)&" kg x 10 reps", D' + row + '&" kg x "&(E' + row + '+1)&" reps"))');
-      shDash.getRange('I' + row).setFormula('=IF(D' + row + '=0, 0, IF((D' + row + '<40)*(E' + row + '>=14)+(D' + row + '>=40)*(E' + row + '>=12), ROUND((D' + row + '+5)*(1+10/30), 1), ROUND(D' + row + '*(1+(E' + row + '+1)/30), 1)))');
-      updated.push('Dashboard!C' + row + ':I' + row);
+      var progRange = shDash.getRange('C11:I22');
+      if (progRange && typeof progRange.setFormulas === 'function') {
+        progRange.setFormulas(v3Formulas.progMatrix);
+        updated.push('Dashboard!C11:I22');
+      } else {
+        var colsV3 = ['C', 'D', 'E', 'F', 'G', 'H', 'I'];
+        for (var rIdx = 0; rIdx < v3Formulas.progMatrix.length; rIdx++) {
+          var rNum = 11 + rIdx;
+          for (var cIdx = 0; cIdx < colsV3.length; cIdx++) {
+            shDash.getRange(colsV3[cIdx] + rNum).setFormula(v3Formulas.progMatrix[rIdx][cIdx]);
+          }
+          updated.push('Dashboard!C' + rNum + ':I' + rNum);
+        }
+      }
+    } else {
+      var dashKpis = {
+        B6: "=INDEX('Página1'!B2:B, COUNTA('Página1'!B2:B))",
+        D6: "=INDEX('Página1'!D2:D, COUNTA('Página1'!D2:D))",
+        F6: "=INDEX('Página1'!E2:E, COUNTA('Página1'!E2:E))",
+        H6: '=IFERROR(SUM(Treinos!G10:G), 0)',
+        J6: '=IFERROR(MAX(Treinos!H10:H), 0)',
+        L6: '=IFERROR(COUNTA(Treinos!D10:D), 0)',
+        N6: "=INDEX('Página1'!F2:F, COUNTA('Página1'!F2:F))",
+        P6: '=IFERROR(ROUND(B6*(F6/100), 2), 0)',
+        R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(Treinos!R10:R))*(Treinos!S10:S>0)*(Treinos!T10:T>0)*(Treinos!V10:V>0), (Treinos!S10:S*1000)/(Treinos!T10:T*Treinos!V10:V), ""))), 2), 0)',
+        T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)'
+      };
+      Object.keys(dashKpis).forEach(function(a1) {
+        shDash.getRange(a1).setFormula(dashKpis[a1]);
+        updated.push('Dashboard!' + a1);
+      });
+
+      var legacyMatrix = [];
+      for (var row = 11; row <= 22; row++) {
+        legacyMatrix.push([
+          '=COUNTIF(Treinos!$D$10:$D, B' + row + ')',
+          '=IFERROR(MAXIFS(Treinos!$E$10:$E, Treinos!$D$10:$D, B' + row + '), 0)',
+          '=IFERROR(MAXIFS(Treinos!$F$10:$F, Treinos!$D$10:$D, B' + row + ', Treinos!$E$10:$E, D' + row + '), 0)',
+          '=IFERROR(SUMIFS(Treinos!$G$10:$G, Treinos!$D$10:$D, B' + row + '), 0)',
+          '=IFERROR(MAXIFS(Treinos!$H$10:$H, Treinos!$D$10:$D, B' + row + '), 0)',
+          '=IF(D' + row + '=0, "-", IF((D' + row + '<40)*(E' + row + '>=14)+(D' + row + '>=40)*(E' + row + '>=12), (D' + row + '+5)&" kg x 10 reps", D' + row + '&" kg x "&(E' + row + '+1)&" reps"))',
+          '=IF(D' + row + '=0, 0, IF((D' + row + '<40)*(E' + row + '>=14)+(D' + row + '>=40)*(E' + row + '>=12), ROUND((D' + row + '+5)*(1+10/30), 1), ROUND(D' + row + '*(1+(E' + row + '+1)/30), 1)))'
+        ]);
+      }
+      var legacyRange = shDash.getRange('C11:I22');
+      if (legacyRange && typeof legacyRange.setFormulas === 'function') {
+        legacyRange.setFormulas(legacyMatrix);
+        updated.push('Dashboard!C11:I22');
+      } else {
+        var colsV2 = ['C', 'D', 'E', 'F', 'G', 'H', 'I'];
+        for (var lIdx = 0; lIdx < legacyMatrix.length; lIdx++) {
+          var lRow = 11 + lIdx;
+          for (var lc = 0; lc < colsV2.length; lc++) {
+            shDash.getRange(colsV2[lc] + lRow).setFormula(legacyMatrix[lIdx][lc]);
+          }
+          updated.push('Dashboard!C' + lRow + ':I' + lRow);
+        }
+      }
     }
 
     shDash.getRange('C23').setFormula('=IFERROR(SUM(C11:C22), 0)');
@@ -1587,7 +1695,7 @@ function fixSheetFormulasOnce() {
     updated.push('Dashboard!C23,F23,G23,I23');
   }
 
-  var shTreinos = ss.getSheetByName('Treinos');
+  var shTreinos = !isV3 ? ss.getSheetByName('Treinos') : null;
   if (shTreinos) {
     var z2EfLbl = shTreinos.getRange('Y5');
     if (typeof z2EfLbl.setValue === 'function') {
@@ -1614,7 +1722,7 @@ function fixSheetFormulasOnce() {
     });
   }
 
-  return { status: 'ok', updatedCount: updated.length, updated: updated };
+  return { status: 'ok', schemaVersion: activeVersion, updatedCount: updated.length, updated: updated };
 }
 
 function createWeeklyBackup() {

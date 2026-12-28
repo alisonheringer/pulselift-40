@@ -138,7 +138,7 @@ function renderReadinessBottomSheetContent(readiness) {
         </div>
       `;
     }).join('');
-    safeCreateIcons();
+    safeCreateIcons(systemsEl);
   }
 }
 
@@ -195,7 +195,10 @@ function updateMotorReadinessUI() {
     statusEl.className = pillStyles.bio;
   }
 
-  renderReadinessBottomSheetContent(readiness);
+  const sheetDlg = document.getElementById('readinessBottomSheet');
+  if (sheetDlg && (sheetDlg.open || sheetDlg.hasAttribute('open'))) {
+    renderReadinessBottomSheetContent(readiness);
+  }
   if (typeof updateDeloadBannerUI === 'function') updateDeloadBannerUI(readiness);
   return readiness;
 }

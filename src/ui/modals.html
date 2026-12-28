@@ -1,0 +1,284 @@
+  <!-- NATIVE DIALOG: CONECTOR DIRETO GOOGLE SHEETS -->
+  <dialog id="sheetsConfigModal" closedby="any" aria-labelledby="sheetsConfigModalTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sheet" class="w-4 h-4 text-iosEmerald"></i>
+          <h2 id="sheetsConfigModalTitle" class="text-sm font-bold text-white">Conexão Direta • Google Sheets</h2>
+          <span id="appVersionBadge" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 border border-white/10">v3.0.0</span>
+        </div>
+        <button type="button" data-act="closeSheetsConfigModal" aria-label="Fechar modal de conexão" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <label for="sheetsWebhookInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">URL do Web App (Google Apps Script)</label>
+          <span id="sheetsAutoUrlBadge" class="hidden text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 shrink-0">Automática via deploy</span>
+        </div>
+        <input type="url" id="sheetsWebhookInput" autofocus value="" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
+      </div>
+
+      <div class="space-y-1.5">
+        <label for="sheetsTokenInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Token de Acesso (opcional • API_TOKEN no Apps Script)</label>
+        <input type="password" id="sheetsTokenInput" value="" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Opcional: só preencha se definiu API_TOKEN" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
+      </div>
+
+      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-ringStand uppercase flex items-center gap-1">
+            <i data-lucide="user" class="w-3.5 h-3.5"></i> Perfil Fisiológico Local (IMC / Karvonen / VO2)
+          </span>
+          <button type="button" data-act="applyTanakaMaxHrInModal" class="px-3 py-2 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-[11px] font-mono font-bold text-ringStand">Auto Tanaka</button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <label for="profileHeightInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Altura (cm)</label>
+            <input type="number" inputmode="numeric" id="profileHeightInput" min="120" max="230" value="177" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileBirthYearInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Ano Nasc.</label>
+            <input type="number" inputmode="numeric" id="profileBirthYearInput" min="1920" max="2012" value="1986" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileRestingHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Repouso</label>
+            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="58" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileMaxHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Máx</label>
+            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+          <div>
+            <label for="profileSexInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Sexo (FRIEND)</label>
+            <select id="profileSexInput" data-chg="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10">
+              <option value="M">Masc. (M)</option>
+              <option value="F">Fem. (F)</option>
+            </select>
+          </div>
+          <div>
+            <label for="profileForcaTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Força/sem</label>
+            <input type="number" inputmode="numeric" id="profileForcaTargetInput" min="1" max="7" value="2" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileHiitTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta 4x4/sem</label>
+            <input type="number" inputmode="numeric" id="profileHiitTargetInput" min="0" max="7" value="1" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+          <div>
+            <label for="profileZ2TargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Z2 (min)</label>
+            <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+          </div>
+        </div>
+        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: 134–147 bpm • 4x4: 157–176 bpm</div>
+      </div>
+
+      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-ringExercise uppercase">Importar Séries Colando da Planilha</span>
+          <button type="button" data-act="importPastedSheetRows" class="px-3 py-2 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 text-[11px] font-bold text-ringExercise flex items-center gap-1 shrink-0">
+            <i data-lucide="check" class="w-3.5 h-3.5"></i> Processar Linhas
+          </button>
+        </div>
+        <p class="text-[11px] text-zinc-400">
+          Você também pode colar diretamente qualquer bloco de linhas (`Colunas B a F`) da aba `Treinos` para adicionar ao histórico:
+        </p>
+        <textarea id="pasteSheetRowsInput" aria-label="Colar linhas da planilha Google Sheets" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
+      </div>
+
+      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-bold text-ringStand uppercase">Apps Script &amp; Manutenção Cloud</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="btnFixSheetFormulas" data-act="runRemoteSheetFormulaFix" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reparar Fórmulas
+            </button>
+            <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ver Code.gs
+            </a>
+          </div>
+        </div>
+        <p class="text-[11px] text-zinc-400 leading-relaxed">
+          Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻. Use "Reparar Fórmulas" para atualizar os KPIs da planilha remotamente.
+        </p>
+      </div>
+
+      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-[11px] font-bold text-iosIndigo uppercase">Backup Local v3 (JSON • 1 Clique)</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-act="exportConfigBackupJSON" class="px-3 py-2 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[11px] font-bold text-iosIndigo flex items-center gap-1">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar
+            </button>
+            <button type="button" data-act="triggerConfigBackupImport" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
+            </button>
+          </div>
+        </div>
+        <p class="text-[11px] text-zinc-400 leading-relaxed">
+          Salva ou restaura catálogo, treino Base, perfil e histórico v3 (RIR, sRPE, Prontidão e cardio) em JSON (nunca exporta o API_TOKEN).
+        </p>
+        <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" data-chg="importConfigBackupFile" />
+      </div>
+
+      <div id="pendingQueueBox" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
+        <div class="text-xs text-zinc-200">
+          <strong class="text-iosAmber block">Envios Pendentes na Fila Offline</strong>
+          <span id="pendingQueueText">Existem registros aguardando conexão.</span>
+        </div>
+        <button type="button" data-act="flushPendingSyncQueue" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-xs font-extrabold shrink-0">Reenviar Agora</button>
+      </div>
+
+      <div id="deadLetterQueueBox" class="hidden bg-red-500/15 border border-red-500/40 rounded-xl p-2.5 space-y-2">
+        <div class="text-xs text-zinc-200">
+          <strong class="text-red-400 block">Envios Rejeitados (Erro de Validação)</strong>
+          <span class="text-[11px] text-zinc-400">Removidos da fila automática. Você pode reenviar ou descartar:</span>
+        </div>
+        <div id="deadLetterQueueList" class="space-y-1.5"></div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" data-act="closeSheetsConfigModal" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Fechar</button>
+        <button type="button" data-act="saveSheetsWebhookUrl" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Salvar Conexão</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: CONFIRMAÇÃO DE TROCA DE SESSÃO / REINÍCIO -->
+  <dialog id="sessionProtectModal" closedby="any" aria-labelledby="protectModalTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center gap-2 text-iosAmber">
+        <i data-lucide="shield-alert" class="w-5 h-5 shrink-0"></i>
+        <h2 id="protectModalTitle" class="text-sm font-bold text-white">Treino em Andamento</h2>
+      </div>
+      <p id="protectModalDesc" class="text-xs text-zinc-300 leading-relaxed">
+        Você já possui Sets concluídos ou alterados neste treino. Deseja realmente substituir o progresso atual?
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" id="cancelProtectActionBtn" autofocus data-act="closeSessionProtectModal" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Manter Treino Atual</button>
+        <button type="button" id="confirmProtectActionBtn" class="px-4 py-2.5 rounded-xl bg-ringMoveFill text-white text-xs font-bold">Sim, Substituir</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: FINALIZAR SESSÃO (sRPE 0-10 + DURAÇÃO EM 1 TOQUE) -->
+  <dialog id="sessionFinishModal" closedby="any" aria-labelledby="finishModalTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div class="min-w-0">
+          <h2 id="finishModalTitle" class="text-sm font-bold text-white truncate">Finalizar Sessão</h2>
+          <p id="finishModalSummary" class="text-[11px] text-zinc-400">Pronto para envio ao Google Sheets.</p>
+        </div>
+        <button type="button" data-act="closeSessionFinishModal" aria-label="Fechar janela de finalização" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="finishModalPartialNotice" class="hidden p-2 rounded-xl bg-iosAmber/15 border border-iosAmber/40 text-xs font-semibold text-iosAmber"></div>
+
+      <div class="space-y-1.5">
+        <label for="finishDurationInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Duração da Sessão (min • opcional)</label>
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-act="stepFinishDuration" data-arg="-5" aria-label="Diminuir duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">-5</button>
+          <input type="number" inputmode="numeric" id="finishDurationInput" min="1" max="360" step="1" value="" placeholder="45" data-inp="updateFinishModalLoadPreview" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white focus:outline-none" />
+          <button type="button" data-act="stepFinishDuration" data-arg="5" aria-label="Aumentar duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">+5</button>
+        </div>
+      </div>
+
+      <div class="space-y-1.5">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">sRPE da Sessão (0–10 • opcional)</span>
+        <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE da sessão de 0 a 10">
+          <button type="button" id="finishSrpeBtn-0" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="0" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
+          <button type="button" id="finishSrpeBtn-1" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="1" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
+          <button type="button" id="finishSrpeBtn-2" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="2" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">2</button>
+          <button type="button" id="finishSrpeBtn-3" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="3" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">3</button>
+          <button type="button" id="finishSrpeBtn-4" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="4" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">4</button>
+          <button type="button" id="finishSrpeBtn-5" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="5" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">5</button>
+          <button type="button" id="finishSrpeBtn-6" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="6" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">6</button>
+          <button type="button" id="finishSrpeBtn-7" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="7" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">7</button>
+          <button type="button" id="finishSrpeBtn-8" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="8" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">8</button>
+          <button type="button" id="finishSrpeBtn-9" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="9" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">9</button>
+          <button type="button" id="finishSrpeBtn-10" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="10" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">10</button>
+        </div>
+        <p id="finishSrpeLoadPreview" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: toque no sRPE e duração ou confirme direto</p>
+      </div>
+
+      <div class="space-y-1">
+        <label for="finishSessionNotesInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Observações (opcional)</label>
+        <input type="text" id="finishSessionNotesInput" enterkeyhint="done" value="" placeholder="Ex.: Treino fluido, boa energia" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2.5 rounded-xl border border-white/10 focus:outline-none" />
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" data-act="closeSessionFinishModal" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Cancelar</button>
+        <button type="button" id="confirmSessionFinishBtn" autofocus data-act="confirmSessionFinishSubmit" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Confirmar e Enviar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: READINESS BOTTOM SHEET (4 SISTEMAS DO MOTOR EVOLUTIVO) -->
+  <dialog id="readinessBottomSheet" closedby="any" aria-labelledby="readinessSheetTitle" class="readiness-sheet">
+    <div class="w-full max-w-lg bg-iosCard border border-white/15 rounded-t-3xl sm:rounded-3xl p-4 pb-safe space-y-3 shadow-2xl overflow-y-auto max-h-[85dvh]">
+      <div class="w-10 h-1 rounded-full bg-white/20 mx-auto"></div>
+      <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
+        <div>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-ringExercise flex items-center gap-1">
+            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Motor Evolutivo v3.0.0
+          </span>
+          <h2 id="readinessSheetTitle" class="text-sm font-bold text-white mt-0.5">Prontidão Integrada (4 Sistemas)</h2>
+          <div id="readinessSheetProfileSummary" class="text-[11px] font-mono text-zinc-400 mt-0.5">177 cm • 40 anos • Z2 134–147 bpm</div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <div class="text-right">
+            <div class="flex items-baseline justify-end gap-1">
+              <span id="readinessSheetScore" class="text-3xl font-black font-mono tabular-nums text-zinc-400">—</span>
+              <span class="text-[11px] font-mono text-zinc-400">/100</span>
+            </div>
+            <span id="readinessSheetTier" class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15">SEM DADOS</span>
+          </div>
+          <button type="button" data-act="closeReadinessBottomSheet" aria-label="Fechar painel de prontidão" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0 transition-ui active:scale-[0.97]">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <div id="readinessSheetSystems" class="space-y-2"></div>
+
+      <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-start gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-ringStand shrink-0 mt-0.5"></i>
+        <p id="readinessSheetRec" class="text-xs text-zinc-200 leading-snug">Todos os 4 sistemas em zona verde.</p>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-act="openMorningFromReadiness" class="px-3 py-2.5 rounded-xl bg-iosEmerald/20 hover:bg-iosEmerald/30 text-xs font-bold text-iosEmerald flex items-center gap-1.5 transition-ui active:scale-[0.97]">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span>Leitura Matinal</span>
+          </button>
+          <button type="button" data-act="openConfigFromReadiness" class="px-3 py-2.5 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-semibold text-ringStand flex items-center gap-1.5 transition-ui active:scale-[0.97]">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>Ajustar Perfil</span>
+          </button>
+        </div>
+        <button type="button" data-act="closeReadinessBottomSheet" autofocus class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-ui active:scale-[0.97]">Fechar</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- NATIVE DIALOG: LEITURA MATINAL OPCIONAL (PRONTIDAO / RMSSD) -->
+  <dialog id="morningReadinessModal" closedby="any" aria-labelledby="morningReadinessTitle" class="dialog-modal">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
+        <div class="min-w-0">
+          <h2 id="morningReadinessTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="moon" class="w-4 h-4 text-iosEmerald"></i> Prontidão Matinal (Opcional)
+          </h2>
+          <p class="text-[11px] text-zinc-400">Baseline 7d de ln(RMSSD) ± 0,5·DP + sono/dor/energia.</p>
+        </div>
+        <button type="button" data-act="closeMorningReadinessModal" aria-label="Fechar leitura matinal" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="morningReadinessBody"></div>
+    </div>
+  </dialog>

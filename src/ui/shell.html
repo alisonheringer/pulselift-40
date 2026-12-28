@@ -43,13 +43,13 @@
         </div>
 
         <div class="flex items-center gap-1 shrink-0 sm:hidden">
-          <button type="button" onclick="syncFromGoogleSheets(true)" id="syncFromSheetsBtn" aria-label="Sincronizar histórico do Google Sheets" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Sincronizar todo o histórico direto do Google Sheets">
+          <button type="button" data-act="syncFromGoogleSheets" data-arg="true" id="syncFromSheetsBtn" aria-label="Sincronizar histórico do Google Sheets" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Sincronizar todo o histórico direto do Google Sheets">
             <i id="syncFromSheetsIcon" data-lucide="refresh-cw" class="w-4 h-4 text-ringExercise"></i>
           </button>
-          <button type="button" onclick="openResetConfirmModal()" aria-label="Reiniciar marcações da sessão atual" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Zerar marcações da sessão atual">
+          <button type="button" data-act="openResetConfirmModal" aria-label="Reiniciar marcações da sessão atual" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Zerar marcações da sessão atual">
             <i data-lucide="rotate-ccw" class="w-4 h-4 text-zinc-300"></i>
           </button>
-          <button type="button" onclick="openSheetsConfigModal()" id="sheetsStatusBtn" aria-label="Configurar conexão com o Google Sheets" class="relative w-11 h-11 flex items-center justify-center gap-1 bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-[11px] font-bold text-zinc-300 transition-ui" title="Configurar conexão com o Google Sheets">
+          <button type="button" data-act="openSheetsConfigModal" id="sheetsStatusBtn" aria-label="Configurar conexão com o Google Sheets" class="relative w-11 h-11 flex items-center justify-center gap-1 bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-[11px] font-bold text-zinc-300 transition-ui" title="Configurar conexão com o Google Sheets">
             <span id="sheetsStatusDot" class="w-1.5 h-1.5 rounded-full bg-iosEmerald"></span>
             <i data-lucide="cloud-upload" class="w-4 h-4 text-ringStand"></i>
             <span id="pendingSyncBadge" class="hidden absolute -top-1 -right-1 px-1 min-w-[18px] h-[18px] rounded-full bg-iosAmber text-black text-[11px] font-mono font-extrabold flex items-center justify-center">0</span>
@@ -59,7 +59,7 @@
 
       <!-- Row 2 (mobile) / Right (desktop): Motor Readiness Pill + Date + Desktop Icon Actions -->
       <div class="flex items-center justify-between gap-1.5 shrink-0">
-        <button type="button" id="motorStatusBadge" onclick="openReadinessBottomSheet()" aria-label="Abrir painel do Motor Evolutivo" title="Toque para ver a decomposição dos 4 sistemas" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15 shrink-0 transition-ui active:scale-[0.97]">
+        <button type="button" id="motorStatusBadge" data-act="openReadinessBottomSheet" aria-label="Abrir painel do Motor Evolutivo" title="Toque para ver a decomposição dos 4 sistemas" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[44px] rounded-xl text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15 shrink-0 transition-ui active:scale-[0.97]">
           <span class="w-2 h-2 rounded-full bg-zinc-400"></span>
           Sem dados
         </button>
@@ -67,16 +67,16 @@
         <div class="flex items-center gap-1 shrink-0">
           <div class="flex items-center bg-iosInput rounded-xl px-2 min-h-[44px] border border-white/10">
             <i data-lucide="calendar" class="w-3.5 h-3.5 text-zinc-400 mr-1.5 shrink-0"></i>
-            <input type="date" id="workoutDate" aria-label="Data do treino" class="bg-transparent text-xs font-mono font-semibold text-white focus:outline-none w-[112px]" onchange="syncState()" />
+            <input type="date" id="workoutDate" aria-label="Data do treino" class="bg-transparent text-xs font-mono font-semibold text-white focus:outline-none w-[112px]" data-chg="syncState" />
           </div>
           <div class="hidden sm:flex items-center gap-1 shrink-0">
-            <button type="button" onclick="syncFromGoogleSheets(true)" aria-label="Sincronizar histórico do Google Sheets" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Sincronizar todo o histórico direto do Google Sheets">
+            <button type="button" data-act="syncFromGoogleSheets" data-arg="true" aria-label="Sincronizar histórico do Google Sheets" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Sincronizar todo o histórico direto do Google Sheets">
               <i data-lucide="refresh-cw" class="w-4 h-4 text-ringExercise"></i>
             </button>
-            <button type="button" onclick="openResetConfirmModal()" aria-label="Reiniciar marcações da sessão atual" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Zerar marcações da sessão atual">
+            <button type="button" data-act="openResetConfirmModal" aria-label="Reiniciar marcações da sessão atual" class="w-11 h-11 flex items-center justify-center bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-zinc-300 transition-ui" title="Zerar marcações da sessão atual">
               <i data-lucide="rotate-ccw" class="w-4 h-4 text-zinc-300"></i>
             </button>
-            <button type="button" onclick="openSheetsConfigModal()" aria-label="Configurar conexão com o Google Sheets" class="w-11 h-11 flex items-center justify-center gap-1 bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-[11px] font-bold text-zinc-300 transition-ui" title="Configurar conexão com o Google Sheets">
+            <button type="button" data-act="openSheetsConfigModal" aria-label="Configurar conexão com o Google Sheets" class="w-11 h-11 flex items-center justify-center gap-1 bg-iosInput hover:bg-zinc-700 active:scale-[0.97] rounded-xl border border-white/10 text-[11px] font-bold text-zinc-300 transition-ui" title="Configurar conexão com o Google Sheets">
               <i data-lucide="cloud-upload" class="w-4 h-4 text-ringStand"></i>
             </button>
           </div>
@@ -94,8 +94,8 @@
         <span class="text-zinc-100 font-semibold truncate">Nova versão do PulseLift 40 pronta.</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button type="button" onclick="applyPendingPwaUpdate()" class="px-3 py-2 rounded-lg bg-iosBlue text-black text-xs font-extrabold active:scale-[0.97] transition-ui">Atualizar</button>
-        <button type="button" onclick="dismissSwUpdateBanner()" aria-label="Dispensar aviso de atualização" class="w-11 h-11 flex items-center justify-center text-zinc-300 hover:text-white rounded-lg">
+        <button type="button" data-act="applyPendingPwaUpdate" class="px-3 py-2 rounded-lg bg-iosBlue text-black text-xs font-extrabold active:scale-[0.97] transition-ui">Atualizar</button>
+        <button type="button" data-act="dismissSwUpdateBanner" aria-label="Dispensar aviso de atualização" class="w-11 h-11 flex items-center justify-center text-zinc-300 hover:text-white rounded-lg">
           <i data-lucide="x" class="w-4 h-4"></i>
         </button>
       </div>
@@ -114,7 +114,7 @@
       <div class="bg-iosCard rounded-2xl p-2 border border-white/10">
         <div class="grid grid-cols-3 gap-1 bg-black/70 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Selecionar modelo de sessão">
           
-          <button type="button" role="tab" aria-selected="false" onclick="loadSessionPreset('base')" id="presetBtn-base" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
+          <button type="button" role="tab" aria-selected="false" data-act="loadSessionPreset" data-arg="base" id="presetBtn-base" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
             <div class="flex items-center justify-between gap-1">
               <span class="text-xs font-bold text-white truncate">Base</span>
               <span class="text-[11px] font-mono px-1 py-0.5 rounded bg-zinc-800 text-zinc-300 font-semibold hidden sm:inline">Config</span>
@@ -122,7 +122,7 @@
             <div id="presetSub-base" class="text-[11px] font-mono text-zinc-400 tabular-nums">6.300 kg</div>
           </button>
 
-          <button type="button" role="tab" aria-selected="false" onclick="loadSessionPreset('last')" id="presetBtn-last" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
+          <button type="button" role="tab" aria-selected="false" data-act="loadSessionPreset" data-arg="last" id="presetBtn-last" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
             <div class="flex items-center justify-between gap-1">
               <span class="text-xs font-bold text-white truncate">Último</span>
               <span id="presetBadge-last" class="text-[11px] font-mono px-1 py-0.5 rounded bg-iosBlue/20 text-blue-400 font-semibold hidden sm:inline">11/11</span>
@@ -130,7 +130,7 @@
             <div id="presetSub-last" class="text-[11px] font-mono text-zinc-400 tabular-nums">6.980 kg</div>
           </button>
 
-          <button type="button" role="tab" aria-selected="true" onclick="loadSessionPreset('suggested')" id="presetBtn-suggested" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm">
+          <button type="button" role="tab" aria-selected="true" data-act="loadSessionPreset" data-arg="suggested" id="presetBtn-suggested" class="preset-btn py-2 px-2 rounded-lg text-left transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm">
             <div class="flex items-center justify-between gap-1">
               <span class="text-xs font-bold text-white truncate">Sugestão</span>
               <span id="presetBadge-suggested" class="text-[11px] font-mono px-1 py-0.5 rounded bg-ringExercise/20 text-ringExercise font-bold hidden sm:inline">+6,6%</span>
@@ -147,7 +147,7 @@
           <i data-lucide="shield-alert" class="w-4 h-4 text-iosAmber shrink-0"></i>
           <span id="hypertrophyDeloadReason" class="text-xs text-zinc-100 font-medium truncate">Motor em alerta: deload -10% em placas de 5 kg disponível.</span>
         </div>
-        <button type="button" id="btnApplySmartDeload" onclick="applySmartDeloadSession()" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-[11px] font-extrabold shrink-0 active:scale-[0.97] transition-ui">Aplicar Deload</button>
+        <button type="button" id="btnApplySmartDeload" data-act="applySmartDeloadSession" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-[11px] font-extrabold shrink-0 active:scale-[0.97] transition-ui">Aplicar Deload</button>
       </div>
 
       <!-- APPLE FITNESS ACTIVITY RINGS & COMPACT TELEMETRY SUMMARY -->
@@ -184,7 +184,7 @@
                 <strong id="mobile1RMText" class="font-mono text-ringStand">119,0 kg</strong>
               </div>
               <div class="pt-0.5 text-right">
-                <button type="button" onclick="toggleAllBisets()" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Marcar/Desmarcar Todos</button>
+                <button type="button" data-act="toggleAllBisets" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Marcar/Desmarcar Todos</button>
               </div>
             </div>
           </div>
@@ -193,7 +193,7 @@
             <div class="bg-black/50 rounded-xl p-2.5 border border-white/5">
               <div class="flex items-center justify-between">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-ringMoveText">Sets</span>
-                <button type="button" onclick="toggleAllBisets()" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Marcar Todos</button>
+                <button type="button" data-act="toggleAllBisets" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Marcar Todos</button>
               </div>
               <div class="mt-0.5 flex items-baseline gap-1">
                 <span id="metricBisetsDone" class="text-xl font-extrabold font-mono tabular-nums text-white">0</span>
@@ -240,7 +240,7 @@
 
       <!-- ADD CUSTOM SET BUTTON AT THE END (STARTS WITH 2 EXERCISES BY DEFAULT) -->
       <div class="pt-0.5">
-        <button type="button" onclick="addCustomBiset()" class="w-full py-3 px-3 rounded-xl bg-iosInput hover:bg-zinc-800 active:scale-[0.97] text-xs font-bold text-zinc-200 border border-white/15 flex items-center justify-center gap-1.5 transition-ui">
+        <button type="button" data-act="addCustomBiset" class="w-full py-3 px-3 rounded-xl bg-iosInput hover:bg-zinc-800 active:scale-[0.97] text-xs font-bold text-zinc-200 border border-white/15 flex items-center justify-center gap-1.5 transition-ui">
           <i data-lucide="plus-circle" class="w-4 h-4 text-ringExercise"></i>
           Adicionar Novo Set Customizável
         </button>
@@ -248,7 +248,7 @@
 
       <!-- Footer Button: Finalizar Treino -->
       <div class="pt-1">
-        <button type="button" id="btnFinishHipertrofia" onclick="openSessionFinishModal('hipertrofia')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringMoveFill to-pink-700 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg shadow-ringMove/25 transition-ui">
+        <button type="button" id="btnFinishHipertrofia" data-act="openSessionFinishModal" data-arg="hipertrofia" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringMoveFill to-pink-700 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-2 shadow-lg shadow-ringMove/25 transition-ui">
           <i data-lucide="send" class="w-4 h-4"></i>
           <span>Finalizar Treino</span>
         </button>
@@ -273,11 +273,11 @@
         </div>
 
         <div class="grid grid-cols-2 gap-1.5 bg-black/60 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Selecionar protocolo de cardio">
-          <button type="button" role="tab" aria-selected="true" onclick="switchCardioMode('4x4')" id="cardioBtn-4x4" class="py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5">
+          <button type="button" role="tab" aria-selected="true" data-act="switchCardioMode" data-arg="4x4" id="cardioBtn-4x4" class="py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] bg-iosInput text-ringExercise border border-ringExercise/50 flex items-center justify-center gap-1.5">
             <i data-lucide="flame" class="w-3.5 h-3.5"></i>
             4x4 Norueguês
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="switchCardioMode('z2')" id="cardioBtn-z2" class="py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5">
+          <button type="button" role="tab" aria-selected="false" data-act="switchCardioMode" data-arg="z2" id="cardioBtn-z2" class="py-2.5 px-3 rounded-lg text-xs font-bold transition-ui active:scale-[0.97] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5">
             <i data-lucide="wind" class="w-3.5 h-3.5"></i>
             Corrida Zona 2 (5 km)
           </button>
@@ -294,7 +294,7 @@
               <h3 class="text-sm font-bold text-white">Protocolo 4x4 Norueguês</h3>
               <p class="text-[11px] text-zinc-400">4 tiros de 4 min (85–95% FCmáx) com 3 min de recuperação.</p>
             </div>
-            <input type="date" id="hiitDate" aria-label="Data do treino 4x4 Norueguês" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" onchange="updateHiitAnalysis()" />
+            <input type="date" id="hiitDate" aria-label="Data do treino 4x4 Norueguês" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" data-chg="updateHiitAnalysis" />
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -307,9 +307,9 @@
                 <span id="hiitCalcPaceTiro" class="text-[11px] font-mono font-bold text-ringExercise bg-ringExercise/10 px-1.5 py-0.5 rounded shrink-0">—</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('hiitSpeedTiro', -0.1)" aria-label="Diminuir pace dos tiros em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-                <input type="number" inputmode="decimal" id="hiitSpeedTiro" step="0.1" value="" placeholder="km/h" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
-                <button type="button" onclick="stepHiitField('hiitSpeedTiro', 0.3)" aria-label="Aumentar pace dos tiros em 0,3 km/h" class="w-11 h-11 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 active:scale-[0.97] transition-ui text-ringExercise text-xs font-mono font-bold shrink-0">+0,3</button>
+                <button type="button" data-act="stepHiitField" data-arg="hiitSpeedTiro" data-arg2="-0.1" aria-label="Diminuir pace dos tiros em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+                <input type="number" inputmode="decimal" id="hiitSpeedTiro" step="0.1" value="" placeholder="km/h" data-inp="updateHiitAnalysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
+                <button type="button" data-act="stepHiitField" data-arg="hiitSpeedTiro" data-arg2="0.3" aria-label="Aumentar pace dos tiros em 0,3 km/h" class="w-11 h-11 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 active:scale-[0.97] transition-ui text-ringExercise text-xs font-mono font-bold shrink-0">+0,3</button>
               </div>
             </div>
 
@@ -319,9 +319,9 @@
                 <span id="hiitCalcPaceDesc" class="text-[11px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">—</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('hiitSpeedDesc', -0.1)" aria-label="Diminuir pace do descanso em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-                <input type="number" inputmode="decimal" id="hiitSpeedDesc" step="0.1" value="" placeholder="km/h" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
-                <button type="button" onclick="stepHiitField('hiitSpeedDesc', 0.1)" aria-label="Aumentar pace do descanso em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+                <button type="button" data-act="stepHiitField" data-arg="hiitSpeedDesc" data-arg2="-0.1" aria-label="Diminuir pace do descanso em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+                <input type="number" inputmode="decimal" id="hiitSpeedDesc" step="0.1" value="" placeholder="km/h" data-inp="updateHiitAnalysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
+                <button type="button" data-act="stepHiitField" data-arg="hiitSpeedDesc" data-arg2="0.1" aria-label="Aumentar pace do descanso em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
               </div>
             </div>
 
@@ -331,9 +331,9 @@
                 <span id="hiitTargetHrRange" class="text-[11px] font-mono text-zinc-400">Alvo: 157–176</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('hiitFcMedia', -1)" aria-label="Diminuir FC média do 4x4 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-                <input type="number" inputmode="numeric" id="hiitFcMedia" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
-                <button type="button" onclick="stepHiitField('hiitFcMedia', 1)" aria-label="Aumentar FC média do 4x4 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+                <button type="button" data-act="stepHiitField" data-arg="hiitFcMedia" data-arg2="-1" aria-label="Diminuir FC média do 4x4 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+                <input type="number" inputmode="numeric" id="hiitFcMedia" step="1" value="" placeholder="bpm" data-inp="updateHiitAnalysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 focus:outline-none" />
+                <button type="button" data-act="stepHiitField" data-arg="hiitFcMedia" data-arg2="1" aria-label="Aumentar FC média do 4x4 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
               </div>
             </div>
 
@@ -343,9 +343,9 @@
                 <span id="hiitFcFinalTarget" class="text-[11px] font-mono text-iosEmerald">Meta &lt; 90% FCmáx</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('hiitFcFinal', -1)" aria-label="Diminuir FC final em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-                <input type="number" inputmode="numeric" id="hiitFcFinal" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringMoveText focus:outline-none" />
-                <button type="button" onclick="stepHiitField('hiitFcFinal', 1)" aria-label="Aumentar FC final em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+                <button type="button" data-act="stepHiitField" data-arg="hiitFcFinal" data-arg2="-1" aria-label="Diminuir FC final em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+                <input type="number" inputmode="numeric" id="hiitFcFinal" step="1" value="" placeholder="bpm" data-inp="updateHiitAnalysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringMoveText focus:outline-none" />
+                <button type="button" data-act="stepHiitField" data-arg="hiitFcFinal" data-arg2="1" aria-label="Aumentar FC final em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
               </div>
             </div>
 
@@ -356,9 +356,9 @@
                 <span id="hiitCalcDropBadge" class="text-[11px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded">Queda: —</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('hiitHrr60', -1)" aria-label="Diminuir FC após 60 segundos em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-                <input type="number" inputmode="numeric" id="hiitHrr60" step="1" value="" placeholder="bpm" oninput="updateHiitAnalysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringStand focus:outline-none" />
-                <button type="button" onclick="stepHiitField('hiitHrr60', 1)" aria-label="Aumentar FC após 60 segundos em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+                <button type="button" data-act="stepHiitField" data-arg="hiitHrr60" data-arg2="-1" aria-label="Diminuir FC após 60 segundos em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+                <input type="number" inputmode="numeric" id="hiitHrr60" step="1" value="" placeholder="bpm" data-inp="updateHiitAnalysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringStand focus:outline-none" />
+                <button type="button" data-act="stepHiitField" data-arg="hiitHrr60" data-arg2="1" aria-label="Aumentar FC após 60 segundos em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
               </div>
             </div>
 
@@ -379,7 +379,7 @@
             </div>
           </div>
 
-          <button type="button" id="btnFinish4x4" onclick="openSessionFinishModal('4x4')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringExercise to-emerald-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringExercise/20 transition-ui">
+          <button type="button" id="btnFinish4x4" data-act="openSessionFinishModal" data-arg="4x4" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringExercise to-emerald-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringExercise/20 transition-ui">
             <i data-lucide="send" class="w-4 h-4"></i>
             <span>Finalizar Treino</span>
           </button>
@@ -396,10 +396,10 @@
             </div>
             <div class="flex items-center gap-1.5">
               <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Superfície da corrida Zona 2">
-                <button type="button" role="tab" aria-selected="true" id="z2SurfaceBtn-esteira" onclick="setZone2Surface('esteira')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand">Esteira 1%</button>
-                <button type="button" role="tab" aria-selected="false" id="z2SurfaceBtn-rua" onclick="setZone2Surface('rua')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Rua</button>
+                <button type="button" role="tab" aria-selected="true" id="z2SurfaceBtn-esteira" data-act="setZone2Surface" data-arg="esteira" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand">Esteira 1%</button>
+                <button type="button" role="tab" aria-selected="false" id="z2SurfaceBtn-rua" data-act="setZone2Surface" data-arg="rua" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Rua</button>
               </div>
-              <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" onchange="updateZ2Analysis()" />
+              <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" data-chg="updateZ2Analysis" />
             </div>
           </div>
 
@@ -407,9 +407,9 @@
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
               <label for="z2Dist" class="text-[11px] text-zinc-300 font-medium block">Distância (km)</label>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('z2Dist', -0.5)" aria-label="Diminuir distância em 0,5 km" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,5</button>
-                <input type="number" inputmode="decimal" id="z2Dist" step="0.5" value="" placeholder="km" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10" />
-                <button type="button" onclick="stepHiitField('z2Dist', 0.5)" aria-label="Aumentar distância em 0,5 km" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,5</button>
+                <button type="button" data-act="stepHiitField" data-arg="z2Dist" data-arg2="-0.5" aria-label="Diminuir distância em 0,5 km" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,5</button>
+                <input type="number" inputmode="decimal" id="z2Dist" step="0.5" value="" placeholder="km" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10" />
+                <button type="button" data-act="stepHiitField" data-arg="z2Dist" data-arg2="0.5" aria-label="Aumentar distância em 0,5 km" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,5</button>
               </div>
             </div>
 
@@ -419,9 +419,9 @@
                 <span id="z2CalcPace" class="text-[11px] font-mono font-bold text-ringStand">—</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('z2Speed', -0.1)" aria-label="Diminuir velocidade Zona 2 em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-                <input type="number" inputmode="decimal" id="z2Speed" step="0.1" value="" placeholder="km/h" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10" />
-                <button type="button" onclick="stepHiitField('z2Speed', 0.1)" aria-label="Aumentar velocidade Zona 2 em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+                <button type="button" data-act="stepHiitField" data-arg="z2Speed" data-arg2="-0.1" aria-label="Diminuir velocidade Zona 2 em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+                <input type="number" inputmode="decimal" id="z2Speed" step="0.1" value="" placeholder="km/h" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10" />
+                <button type="button" data-act="stepHiitField" data-arg="z2Speed" data-arg2="0.1" aria-label="Aumentar velocidade Zona 2 em 0,1 km/h" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
               </div>
             </div>
 
@@ -431,9 +431,9 @@
                 <span id="z2KarvonenInputBadge" class="text-[11px] font-mono text-ringStand">134–147</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('z2Fc', -1)" aria-label="Diminuir FC média Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-                <input type="number" inputmode="numeric" id="z2Fc" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringStand" />
-                <button type="button" onclick="stepHiitField('z2Fc', 1)" aria-label="Aumentar FC média Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+                <button type="button" data-act="stepHiitField" data-arg="z2Fc" data-arg2="-1" aria-label="Diminuir FC média Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+                <input type="number" inputmode="numeric" id="z2Fc" step="1" value="" placeholder="bpm" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-ringStand" />
+                <button type="button" data-act="stepHiitField" data-arg="z2Fc" data-arg2="1" aria-label="Aumentar FC média Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
               </div>
             </div>
 
@@ -443,9 +443,9 @@
                 <span class="text-[11px] font-mono text-zinc-400">Opcional</span>
               </div>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="stepHiitField('z2FcMax', -1)" aria-label="Diminuir FC máxima Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-                <input type="number" inputmode="numeric" id="z2FcMax" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
-                <button type="button" onclick="stepHiitField('z2FcMax', 1)" aria-label="Aumentar FC máxima Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+                <button type="button" data-act="stepHiitField" data-arg="z2FcMax" data-arg2="-1" aria-label="Diminuir FC máxima Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+                <input type="number" inputmode="numeric" id="z2FcMax" step="1" value="" placeholder="bpm" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
+                <button type="button" data-act="stepHiitField" data-arg="z2FcMax" data-arg2="1" aria-label="Aumentar FC máxima Zona 2 em 1 bpm" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
               </div>
             </div>
 
@@ -461,14 +461,14 @@
                 <label for="z2FcFirstHalf" class="text-[11px] text-zinc-300 font-medium">FC 1ª metade</label>
                 <span class="text-[11px] font-mono text-zinc-400">Opcional</span>
               </div>
-              <input type="number" inputmode="numeric" id="z2FcFirstHalf" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
+              <input type="number" inputmode="numeric" id="z2FcFirstHalf" step="1" value="" placeholder="bpm" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
             </div>
             <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1">
               <div class="flex justify-between items-center">
                 <label for="z2FcSecondHalf" class="text-[11px] text-zinc-300 font-medium">FC 2ª metade</label>
                 <span class="text-[11px] font-mono text-zinc-400">Drift %</span>
               </div>
-              <input type="number" inputmode="numeric" id="z2FcSecondHalf" step="1" value="" placeholder="bpm" oninput="updateZ2Analysis()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
+              <input type="number" inputmode="numeric" id="z2FcSecondHalf" step="1" value="" placeholder="bpm" data-inp="updateZ2Analysis" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-lg border border-white/10 text-white" />
             </div>
           </div>
 
@@ -482,7 +482,7 @@
             </p>
           </div>
 
-          <button type="button" id="btnFinishZ2" onclick="openSessionFinishModal('z2')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringStand to-cyan-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringStand/20 transition-ui">
+          <button type="button" id="btnFinishZ2" data-act="openSessionFinishModal" data-arg="z2" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-ringStand to-cyan-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-ringStand/20 transition-ui">
             <i data-lucide="send" class="w-4 h-4"></i>
             <span>Finalizar Treino</span>
           </button>
@@ -507,7 +507,7 @@
               <span id="bioAutoFillBadge" class="hidden text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30">Auto-preenchido</span>
             </div>
           </div>
-          <input type="date" id="bioDate" aria-label="Data da medição de bioimpedância" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" onchange="updateBioAnalysis()" />
+          <input type="date" id="bioDate" aria-label="Data da medição de bioimpedância" class="bg-iosInput text-xs font-mono font-semibold text-white rounded-xl px-2 py-2 border border-white/10" data-chg="updateBioAnalysis" />
         </div>
 
         <!-- Live Composition Summary Pill Strip -->
@@ -552,9 +552,9 @@
               <span id="bioRefWeight" class="text-[11px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioWeight', -0.1, 1)" aria-label="Diminuir peso em 0,1 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioWeight" step="0.1" value="" placeholder="kg" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioWeight', 0.1, 1)" aria-label="Aumentar peso em 0,1 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioWeight" data-arg2="-0.1" data-arg3="1" aria-label="Diminuir peso em 0,1 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+              <input type="number" inputmode="decimal" id="bioWeight" step="0.1" value="" placeholder="kg" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioWeight" data-arg2="0.1" data-arg3="1" aria-label="Aumentar peso em 0,1 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
             </div>
           </div>
 
@@ -562,12 +562,12 @@
           <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
             <div class="flex justify-between items-center">
               <label for="bioBmi" class="text-xs text-zinc-200 font-semibold">BMI (IMC)</label>
-              <button type="button" id="bioAutoHeightBtn" onclick="autoCalcBMI(true)" class="px-2 py-2 rounded-lg text-[11px] font-mono text-blue-400 hover:underline">Auto (1,77m)</button>
+              <button type="button" id="bioAutoHeightBtn" data-act="autoCalcBMI" data-arg="true" class="px-2 py-2 rounded-lg text-[11px] font-mono text-blue-400 hover:underline">Auto (1,77m)</button>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioBmi', -0.1, 1)" aria-label="Diminuir IMC em 0,1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioBmi" step="0.1" value="" placeholder="IMC" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioBmi', 0.1, 1)" aria-label="Aumentar IMC em 0,1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioBmi" data-arg2="-0.1" data-arg3="1" aria-label="Diminuir IMC em 0,1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+              <input type="number" inputmode="decimal" id="bioBmi" step="0.1" value="" placeholder="IMC" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioBmi" data-arg2="0.1" data-arg3="1" aria-label="Aumentar IMC em 0,1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
             </div>
           </div>
 
@@ -578,9 +578,9 @@
               <span id="bioRefFat" class="text-[11px] font-mono text-ringMoveText">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioFat', -0.1, 1)" aria-label="Diminuir gordura corporal em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioFat" step="0.1" value="" placeholder="%" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-ringMoveText focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioFat', 0.1, 1)" aria-label="Aumentar gordura corporal em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioFat" data-arg2="-0.1" data-arg3="1" aria-label="Diminuir gordura corporal em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+              <input type="number" inputmode="decimal" id="bioFat" step="0.1" value="" placeholder="%" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-ringMoveText focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioFat" data-arg2="0.1" data-arg3="1" aria-label="Aumentar gordura corporal em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
             </div>
           </div>
 
@@ -591,9 +591,9 @@
               <span id="bioRefMuscle" class="text-[11px] font-mono text-iosEmerald">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioMuscle', -0.1, 1)" aria-label="Diminuir músculo em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
-              <input type="number" inputmode="decimal" id="bioMuscle" step="0.1" value="" placeholder="%" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-iosEmerald focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioMuscle', 0.1, 1)" aria-label="Aumentar músculo em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioMuscle" data-arg2="-0.1" data-arg3="1" aria-label="Diminuir músculo em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-0,1</button>
+              <input type="number" inputmode="decimal" id="bioMuscle" step="0.1" value="" placeholder="%" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-iosEmerald focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioMuscle" data-arg2="0.1" data-arg3="1" aria-label="Aumentar músculo em 0,1%" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+0,1</button>
             </div>
           </div>
 
@@ -604,9 +604,9 @@
               <span id="bioRefRm" class="text-[11px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioRm', -1, 0)" aria-label="Diminuir metabolismo basal em 1 kcal" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-              <input type="number" inputmode="numeric" id="bioRm" step="1" value="" placeholder="kcal" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioRm', 1, 0)" aria-label="Aumentar metabolismo basal em 1 kcal" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioRm" data-arg2="-1" data-arg3="0" aria-label="Diminuir metabolismo basal em 1 kcal" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+              <input type="number" inputmode="numeric" id="bioRm" step="1" value="" placeholder="kcal" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioRm" data-arg2="1" data-arg3="0" aria-label="Aumentar metabolismo basal em 1 kcal" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
             </div>
           </div>
 
@@ -617,9 +617,9 @@
               <span id="bioRefAge" class="text-[11px] font-mono text-zinc-400">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioAge', -1, 0)" aria-label="Diminuir idade corporal em 1 ano" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-              <input type="number" inputmode="numeric" id="bioAge" step="1" value="" placeholder="anos" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioAge', 1, 0)" aria-label="Aumentar idade corporal em 1 ano" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioAge" data-arg2="-1" data-arg3="0" aria-label="Diminuir idade corporal em 1 ano" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+              <input type="number" inputmode="numeric" id="bioAge" step="1" value="" placeholder="anos" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-white focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioAge" data-arg2="1" data-arg3="0" aria-label="Aumentar idade corporal em 1 ano" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
             </div>
           </div>
 
@@ -630,16 +630,16 @@
               <span id="bioRefVisceral" class="text-[11px] font-mono text-iosEmerald">Sem histórico</span>
             </div>
             <div class="flex items-center gap-1.5">
-              <button type="button" onclick="stepBioField('bioVisceral', -1, 0)" aria-label="Diminuir gordura visceral em 1 nível" class="w-12 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
-              <input type="number" inputmode="numeric" id="bioVisceral" step="1" value="" placeholder="nível" oninput="updateBioAnalysis()" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-ringStand focus:outline-none tabular-nums" />
-              <button type="button" onclick="stepBioField('bioVisceral', 1, 0)" aria-label="Aumentar gordura visceral em 1 nível" class="w-12 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
+              <button type="button" data-act="stepBioField" data-arg="bioVisceral" data-arg2="-1" data-arg3="0" aria-label="Diminuir gordura visceral em 1 nível" class="w-12 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">-1</button>
+              <input type="number" inputmode="numeric" id="bioVisceral" step="1" value="" placeholder="nível" data-inp="updateBioAnalysis" class="flex-1 bg-iosInput text-center font-mono font-extrabold text-base py-2 rounded-lg border border-white/10 text-ringStand focus:outline-none tabular-nums" />
+              <button type="button" data-act="stepBioField" data-arg="bioVisceral" data-arg2="1" data-arg3="0" aria-label="Aumentar gordura visceral em 1 nível" class="w-12 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-ui text-xs font-mono font-bold shrink-0">+1</button>
             </div>
           </div>
 
         </div>
 
         <!-- Botão de Carregamento Direto para a Planilha Página1 -->
-        <button type="button" id="btnFinishBio" onclick="submitToSheets('impedancia')" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-iosEmerald to-teal-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-iosEmerald/20 transition-ui">
+        <button type="button" id="btnFinishBio" data-act="submitToSheets" data-arg="impedancia" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-iosEmerald to-teal-500 hover:opacity-95 active:scale-[0.97] text-xs sm:text-sm font-extrabold text-black flex items-center justify-center gap-2 shadow-lg shadow-iosEmerald/20 transition-ui">
           <i data-lucide="cloud-upload" class="w-4 h-4"></i>
           <span>Carregar Impedância</span>
         </button>
@@ -655,15 +655,15 @@
       <!-- Seletor de Período (3 Opções Exclusivas) + Status de Atualização Recorrente -->
       <div class="bg-iosCard rounded-2xl p-2 border border-white/10 space-y-1.5">
         <div class="grid grid-cols-3 gap-1 bg-black/70 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Selecionar período do painel">
-          <button type="button" role="tab" aria-selected="true" onclick="setDashboardPeriod('30d')" id="dashPeriodBtn-30d" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm">
+          <button type="button" role="tab" aria-selected="true" data-act="setDashboardPeriod" data-arg="30d" id="dashPeriodBtn-30d" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] bg-iosInput border border-ringMove/70 shadow-sm">
             <span class="text-[11px] sm:text-xs font-bold text-white block">Últimos 30 dias</span>
             <span id="dashPeriodSub-30d" class="text-[11px] font-mono text-zinc-400">Por dia</span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="setDashboardPeriod('6m')" id="dashPeriodBtn-6m" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
+          <button type="button" role="tab" aria-selected="false" data-act="setDashboardPeriod" data-arg="6m" id="dashPeriodBtn-6m" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
             <span class="text-[11px] sm:text-xs font-bold text-white block">Últimos 6 meses</span>
             <span id="dashPeriodSub-6m" class="text-[11px] font-mono text-zinc-400">Por semana</span>
           </button>
-          <button type="button" role="tab" aria-selected="false" onclick="setDashboardPeriod('12m')" id="dashPeriodBtn-12m" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
+          <button type="button" role="tab" aria-selected="false" data-act="setDashboardPeriod" data-arg="12m" id="dashPeriodBtn-12m" class="py-2 px-2 rounded-lg text-center transition-ui active:scale-[0.97] hover:bg-white/5 border border-transparent">
             <span class="text-[11px] sm:text-xs font-bold text-white block">Últimos 12 meses</span>
             <span id="dashPeriodSub-12m" class="text-[11px] font-mono text-zinc-400">Por mês</span>
           </button>
@@ -675,7 +675,7 @@
             <span id="dashSyncPulseDot" class="w-1.5 h-1.5 rounded-full bg-iosEmerald shrink-0"></span>
             <span id="dashSyncStatusText" class="truncate">Atualiza ao abrir o app, concluir treino ou carregar impedância</span>
           </div>
-          <button type="button" onclick="syncFromGoogleSheets(true)" class="px-2.5 py-2 rounded-lg text-ringExercise hover:underline font-bold flex items-center gap-1 shrink-0 ml-2">
+          <button type="button" data-act="syncFromGoogleSheets" data-arg="true" class="px-2.5 py-2 rounded-lg text-ringExercise hover:underline font-bold flex items-center gap-1 shrink-0 ml-2">
             <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
             <span>Sincronizar Agora</span>
           </button>
@@ -750,8 +750,8 @@
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
             <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Lente do gráfico de cardio">
-              <button type="button" role="tab" aria-selected="true" id="dashCardioLens-4x4" onclick="setDashboardCardioLens('4x4')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise">4x4</button>
-              <button type="button" role="tab" aria-selected="false" id="dashCardioLens-z2" onclick="setDashboardCardioLens('z2')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Zona 2 (EF)</button>
+              <button type="button" role="tab" aria-selected="true" id="dashCardioLens-4x4" data-act="setDashboardCardioLens" data-arg="4x4" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise">4x4</button>
+              <button type="button" role="tab" aria-selected="false" id="dashCardioLens-z2" data-act="setDashboardCardioLens" data-arg="z2" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Zona 2 (EF)</button>
             </div>
             <span id="dashCardioDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
           </div>
@@ -760,8 +760,8 @@
         <div id="dashZ2SurfacePills" class="hidden flex items-center justify-between gap-2 px-1 flex-wrap">
           <span class="text-[11px] font-mono text-zinc-400">Filtro de superfície Zona 2:</span>
           <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Filtrar corridas Zona 2 por superfície">
-            <button type="button" role="tab" aria-selected="true" id="dashZ2SurfBtn-all" onclick="setDashboardZ2SurfaceFilter('all')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-white">Todas</button>
-            <button type="button" role="tab" aria-selected="false" id="dashZ2SurfBtn-esteira" onclick="setDashboardZ2SurfaceFilter('esteira')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Só Esteira 1%</button>
+            <button type="button" role="tab" aria-selected="true" id="dashZ2SurfBtn-all" data-act="setDashboardZ2SurfaceFilter" data-arg="all" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-white">Todas</button>
+            <button type="button" role="tab" aria-selected="false" id="dashZ2SurfBtn-esteira" data-act="setDashboardZ2SurfaceFilter" data-arg="esteira" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">Só Esteira 1%</button>
           </div>
         </div>
 
@@ -798,8 +798,8 @@
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
             <div class="inline-flex bg-black/70 p-0.5 rounded-lg border border-white/10" role="tablist" aria-label="Lente do gráfico de impedância">
-              <button type="button" role="tab" aria-selected="true" id="dashBioLens-pct" onclick="setDashboardBioLens('pct')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald">% Comp.</button>
-              <button type="button" role="tab" aria-selected="false" id="dashBioLens-kg" onclick="setDashboardBioLens('kg')" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">kg + EWMA</button>
+              <button type="button" role="tab" aria-selected="true" id="dashBioLens-pct" data-act="setDashboardBioLens" data-arg="pct" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald">% Comp.</button>
+              <button type="button" role="tab" aria-selected="false" id="dashBioLens-kg" data-act="setDashboardBioLens" data-arg="kg" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">kg + EWMA</button>
             </div>
             <span id="dashBioDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
           </div>
@@ -864,8 +864,8 @@
         <div class="bg-black/40 p-2.5 rounded-xl border border-white/5 space-y-1.5">
           <label for="newExerciseInput" class="text-xs text-zinc-200 font-semibold block">Cadastrar Novo Exercício / Máquina</label>
           <div class="flex items-center gap-2">
-            <input type="text" id="newExerciseInput" enterkeyhint="done" placeholder="Ex: Supino inclinado, Agachamento livre..." onkeydown="if(!event.isComposing && event.key === 'Enter') addCatalogExercise()" class="flex-1 bg-iosInput text-xs sm:text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosIndigo" />
-            <button type="button" onclick="addCatalogExercise()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 hover:opacity-95 active:scale-[0.97] text-xs font-extrabold text-white flex items-center gap-1.5 shrink-0 shadow-md shadow-iosIndigo/20 transition-ui">
+            <input type="text" id="newExerciseInput" enterkeyhint="done" placeholder="Ex: Supino inclinado, Agachamento livre..." data-enter="addCatalogExercise" class="flex-1 bg-iosInput text-xs sm:text-sm font-medium text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosIndigo" />
+            <button type="button" data-act="addCatalogExercise" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-purple-700 hover:opacity-95 active:scale-[0.97] text-xs font-extrabold text-white flex items-center gap-1.5 shrink-0 shadow-md shadow-iosIndigo/20 transition-ui">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Adicionar</span>
             </button>
@@ -875,7 +875,7 @@
         <div class="space-y-1.5">
           <div class="flex items-center justify-between px-1">
             <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Máquinas Disponíveis nos Seletores</span>
-            <button type="button" onclick="resetCatalogDefault()" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Restaurar Lista Padrão</button>
+            <button type="button" data-act="resetCatalogDefault" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-blue-400 hover:underline">Restaurar Lista Padrão</button>
           </div>
           <div id="catalogListContainer" class="space-y-1.5 max-h-[55vh] overflow-y-auto pr-0.5">
             <!-- Preenchido dinamicamente -->
@@ -887,290 +887,7 @@
 
   </main>
 
-  <!-- NATIVE DIALOG: CONECTOR DIRETO GOOGLE SHEETS -->
-  <dialog id="sheetsConfigModal" closedby="any" aria-labelledby="sheetsConfigModalTitle" class="dialog-modal">
-    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
-      <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
-        <div class="flex items-center gap-2">
-          <i data-lucide="sheet" class="w-4 h-4 text-iosEmerald"></i>
-          <h2 id="sheetsConfigModalTitle" class="text-sm font-bold text-white">Conexão Direta • Google Sheets</h2>
-          <span id="appVersionBadge" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-zinc-300 border border-white/10">v3.0.0</span>
-        </div>
-        <button type="button" onclick="closeSheetsConfigModal()" aria-label="Fechar modal de conexão" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-300 hover:text-white flex items-center justify-center shrink-0">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div class="space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <label for="sheetsWebhookInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">URL do Web App (Google Apps Script)</label>
-          <span id="sheetsAutoUrlBadge" class="hidden text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 shrink-0">Automática via deploy</span>
-        </div>
-        <input type="url" id="sheetsWebhookInput" autofocus value="" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
-      </div>
-
-      <div class="space-y-1.5">
-        <label for="sheetsTokenInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Token de Acesso (opcional • API_TOKEN no Apps Script)</label>
-        <input type="password" id="sheetsTokenInput" value="" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Opcional: só preencha se definiu API_TOKEN" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-ringStand uppercase flex items-center gap-1">
-            <i data-lucide="user" class="w-3.5 h-3.5"></i> Perfil Fisiológico Local (IMC / Karvonen / VO2)
-          </span>
-          <button type="button" onclick="applyTanakaMaxHrInModal()" class="px-3 py-2 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-[11px] font-mono font-bold text-ringStand">Auto Tanaka</button>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div>
-            <label for="profileHeightInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Altura (cm)</label>
-            <input type="number" inputmode="numeric" id="profileHeightInput" min="120" max="230" value="177" oninput="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-          <div>
-            <label for="profileBirthYearInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Ano Nasc.</label>
-            <input type="number" inputmode="numeric" id="profileBirthYearInput" min="1920" max="2012" value="1986" oninput="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-          <div>
-            <label for="profileRestingHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Repouso</label>
-            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="58" oninput="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-          <div>
-            <label for="profileMaxHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Máx</label>
-            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" oninput="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-          <div>
-            <label for="profileSexInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Sexo (FRIEND)</label>
-            <select id="profileSexInput" onchange="previewProfileZonesInModal()" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10">
-              <option value="M">Masc. (M)</option>
-              <option value="F">Fem. (F)</option>
-            </select>
-          </div>
-          <div>
-            <label for="profileForcaTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Força/sem</label>
-            <input type="number" inputmode="numeric" id="profileForcaTargetInput" min="1" max="7" value="2" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-          <div>
-            <label for="profileHiitTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta 4x4/sem</label>
-            <input type="number" inputmode="numeric" id="profileHiitTargetInput" min="0" max="7" value="1" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-          <div>
-            <label for="profileZ2TargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Z2 (min)</label>
-            <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
-          </div>
-        </div>
-        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: 134–147 bpm • 4x4: 157–176 bpm</div>
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-ringExercise uppercase">Importar Séries Colando da Planilha</span>
-          <button type="button" onclick="importPastedSheetRows()" class="px-3 py-2 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 text-[11px] font-bold text-ringExercise flex items-center gap-1 shrink-0">
-            <i data-lucide="check" class="w-3.5 h-3.5"></i> Processar Linhas
-          </button>
-        </div>
-        <p class="text-[11px] text-zinc-400">
-          Você também pode colar diretamente qualquer bloco de linhas (`Colunas B a F`) da aba `Treinos` para adicionar ao histórico:
-        </p>
-        <textarea id="pasteSheetRowsInput" aria-label="Colar linhas da planilha Google Sheets" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[11px] font-bold text-ringStand uppercase">Apps Script &amp; Manutenção Cloud</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="btnFixSheetFormulas" onclick="runRemoteSheetFormulaFix()" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reparar Fórmulas
-            </button>
-            <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ver Code.gs
-            </a>
-          </div>
-        </div>
-        <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻. Use "Reparar Fórmulas" para atualizar os KPIs da planilha remotamente.
-        </p>
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[11px] font-bold text-iosIndigo uppercase">Backup Local (JSON • 1 Clique)</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" onclick="exportConfigBackupJSON()" class="px-3 py-2 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[11px] font-bold text-iosIndigo flex items-center gap-1">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> Exportar
-            </button>
-            <button type="button" onclick="triggerConfigBackupImport()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
-            </button>
-          </div>
-        </div>
-        <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Salva ou restaura seu catálogo de exercícios, treino Base e URL do Sheets em JSON (nunca exporta o API_TOKEN).
-        </p>
-        <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" onchange="importConfigBackupFile(this)" />
-      </div>
-
-      <div id="pendingQueueBox" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
-        <div class="text-xs text-zinc-200">
-          <strong class="text-iosAmber block">Envios Pendentes na Fila Offline</strong>
-          <span id="pendingQueueText">Existem registros aguardando conexão.</span>
-        </div>
-        <button type="button" onclick="flushPendingSyncQueue()" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-xs font-extrabold shrink-0">Reenviar Agora</button>
-      </div>
-
-      <div id="deadLetterQueueBox" class="hidden bg-red-500/15 border border-red-500/40 rounded-xl p-2.5 space-y-2">
-        <div class="text-xs text-zinc-200">
-          <strong class="text-red-400 block">Envios Rejeitados (Erro de Validação)</strong>
-          <span class="text-[11px] text-zinc-400">Removidos da fila automática. Você pode reenviar ou descartar:</span>
-        </div>
-        <div id="deadLetterQueueList" class="space-y-1.5"></div>
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" onclick="closeSheetsConfigModal()" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Fechar</button>
-        <button type="button" onclick="saveSheetsWebhookUrl()" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Salvar Conexão</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- NATIVE DIALOG: CONFIRMAÇÃO DE TROCA DE SESSÃO / REINÍCIO -->
-  <dialog id="sessionProtectModal" closedby="any" aria-labelledby="protectModalTitle" class="dialog-modal">
-    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl">
-      <div class="flex items-center gap-2 text-iosAmber">
-        <i data-lucide="shield-alert" class="w-5 h-5 shrink-0"></i>
-        <h2 id="protectModalTitle" class="text-sm font-bold text-white">Treino em Andamento</h2>
-      </div>
-      <p id="protectModalDesc" class="text-xs text-zinc-300 leading-relaxed">
-        Você já possui Sets concluídos ou alterados neste treino. Deseja realmente substituir o progresso atual?
-      </p>
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" id="cancelProtectActionBtn" autofocus onclick="closeSessionProtectModal()" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Manter Treino Atual</button>
-        <button type="button" id="confirmProtectActionBtn" class="px-4 py-2.5 rounded-xl bg-ringMoveFill text-white text-xs font-bold">Sim, Substituir</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- NATIVE DIALOG: FINALIZAR SESSÃO (sRPE 0-10 + DURAÇÃO EM 1 TOQUE) -->
-  <dialog id="sessionFinishModal" closedby="any" aria-labelledby="finishModalTitle" class="dialog-modal">
-    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
-      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <div class="min-w-0">
-          <h2 id="finishModalTitle" class="text-sm font-bold text-white truncate">Finalizar Sessão</h2>
-          <p id="finishModalSummary" class="text-[11px] text-zinc-400">Pronto para envio ao Google Sheets.</p>
-        </div>
-        <button type="button" onclick="closeSessionFinishModal()" aria-label="Fechar janela de finalização" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-
-      <div id="finishModalPartialNotice" class="hidden p-2 rounded-xl bg-iosAmber/15 border border-iosAmber/40 text-xs font-semibold text-iosAmber"></div>
-
-      <div class="space-y-1.5">
-        <label for="finishDurationInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Duração da Sessão (min • opcional)</label>
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="stepFinishDuration(-5)" aria-label="Diminuir duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">-5</button>
-          <input type="number" inputmode="numeric" id="finishDurationInput" min="1" max="360" step="1" value="" placeholder="45" oninput="updateFinishModalLoadPreview()" class="w-full bg-iosInput text-center font-mono font-bold text-sm py-2.5 rounded-xl border border-white/10 text-white focus:outline-none" />
-          <button type="button" onclick="stepFinishDuration(5)" aria-label="Aumentar duração em 5 minutos" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-mono font-bold text-zinc-200 shrink-0">+5</button>
-        </div>
-      </div>
-
-      <div class="space-y-1.5">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">sRPE da Sessão (0–10 • opcional)</span>
-        <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE da sessão de 0 a 10">
-          <button type="button" id="finishSrpeBtn-0" aria-pressed="false" onclick="selectSessionFinishSrpe(0)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
-          <button type="button" id="finishSrpeBtn-1" aria-pressed="false" onclick="selectSessionFinishSrpe(1)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
-          <button type="button" id="finishSrpeBtn-2" aria-pressed="false" onclick="selectSessionFinishSrpe(2)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">2</button>
-          <button type="button" id="finishSrpeBtn-3" aria-pressed="false" onclick="selectSessionFinishSrpe(3)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">3</button>
-          <button type="button" id="finishSrpeBtn-4" aria-pressed="false" onclick="selectSessionFinishSrpe(4)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">4</button>
-          <button type="button" id="finishSrpeBtn-5" aria-pressed="false" onclick="selectSessionFinishSrpe(5)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">5</button>
-          <button type="button" id="finishSrpeBtn-6" aria-pressed="false" onclick="selectSessionFinishSrpe(6)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">6</button>
-          <button type="button" id="finishSrpeBtn-7" aria-pressed="false" onclick="selectSessionFinishSrpe(7)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">7</button>
-          <button type="button" id="finishSrpeBtn-8" aria-pressed="false" onclick="selectSessionFinishSrpe(8)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">8</button>
-          <button type="button" id="finishSrpeBtn-9" aria-pressed="false" onclick="selectSessionFinishSrpe(9)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">9</button>
-          <button type="button" id="finishSrpeBtn-10" aria-pressed="false" onclick="selectSessionFinishSrpe(10)" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">10</button>
-        </div>
-        <p id="finishSrpeLoadPreview" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: toque no sRPE e duração ou confirme direto</p>
-      </div>
-
-      <div class="space-y-1">
-        <label for="finishSessionNotesInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Observações (opcional)</label>
-        <input type="text" id="finishSessionNotesInput" enterkeyhint="done" value="" placeholder="Ex.: Treino fluido, boa energia" class="w-full bg-iosInput text-xs font-medium text-white px-2.5 py-2.5 rounded-xl border border-white/10 focus:outline-none" />
-      </div>
-
-      <div class="flex items-center justify-end gap-2 pt-1">
-        <button type="button" onclick="closeSessionFinishModal()" class="px-4 py-2.5 rounded-xl bg-iosInput text-xs font-semibold text-zinc-200">Cancelar</button>
-        <button type="button" id="confirmSessionFinishBtn" autofocus onclick="confirmSessionFinishSubmit()" class="px-4 py-2.5 rounded-xl bg-iosEmerald text-black text-xs font-extrabold">Confirmar e Enviar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- NATIVE DIALOG: READINESS BOTTOM SHEET (4 SISTEMAS DO MOTOR EVOLUTIVO) -->
-  <dialog id="readinessBottomSheet" closedby="any" aria-labelledby="readinessSheetTitle" class="readiness-sheet">
-    <div class="w-full max-w-lg bg-iosCard border border-white/15 rounded-t-3xl sm:rounded-3xl p-4 pb-safe space-y-3 shadow-2xl overflow-y-auto max-h-[85dvh]">
-      <div class="w-10 h-1 rounded-full bg-white/20 mx-auto"></div>
-      <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2.5">
-        <div>
-          <span class="text-[11px] font-bold uppercase tracking-wider text-ringExercise flex items-center gap-1">
-            <i data-lucide="activity" class="w-3.5 h-3.5"></i> Motor Evolutivo v3.0.0
-          </span>
-          <h2 id="readinessSheetTitle" class="text-sm font-bold text-white mt-0.5">Prontidão Integrada (4 Sistemas)</h2>
-          <div id="readinessSheetProfileSummary" class="text-[11px] font-mono text-zinc-400 mt-0.5">177 cm • 40 anos • Z2 134–147 bpm</div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          <div class="text-right">
-            <div class="flex items-baseline justify-end gap-1">
-              <span id="readinessSheetScore" class="text-3xl font-black font-mono tabular-nums text-zinc-400">—</span>
-              <span class="text-[11px] font-mono text-zinc-400">/100</span>
-            </div>
-            <span id="readinessSheetTier" class="px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15">SEM DADOS</span>
-          </div>
-          <button type="button" onclick="closeReadinessBottomSheet()" aria-label="Fechar painel de prontidão" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0 transition-ui active:scale-[0.97]">
-            <i data-lucide="x" class="w-4 h-4"></i>
-          </button>
-        </div>
-      </div>
-
-      <div id="readinessSheetSystems" class="space-y-2"></div>
-
-      <div class="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-start gap-2">
-        <i data-lucide="sparkles" class="w-4 h-4 text-ringStand shrink-0 mt-0.5"></i>
-        <p id="readinessSheetRec" class="text-xs text-zinc-200 leading-snug">Todos os 4 sistemas em zona verde.</p>
-      </div>
-
-      <div class="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
-        <div class="flex items-center gap-1.5">
-          <button type="button" onclick="closeReadinessBottomSheet(); openMorningReadinessModal();" class="px-3 py-2.5 rounded-xl bg-iosEmerald/20 hover:bg-iosEmerald/30 text-xs font-bold text-iosEmerald flex items-center gap-1.5 transition-ui active:scale-[0.97]">
-            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-            <span>Leitura Matinal</span>
-          </button>
-          <button type="button" onclick="closeReadinessBottomSheet(); openSheetsConfigModal();" class="px-3 py-2.5 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-semibold text-ringStand flex items-center gap-1.5 transition-ui active:scale-[0.97]">
-            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
-            <span>Ajustar Perfil</span>
-          </button>
-        </div>
-        <button type="button" onclick="closeReadinessBottomSheet()" autofocus class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white transition-ui active:scale-[0.97]">Fechar</button>
-      </div>
-    </div>
-  </dialog>
-
-  <!-- NATIVE DIALOG: LEITURA MATINAL OPCIONAL (PRONTIDAO / RMSSD) -->
-  <dialog id="morningReadinessModal" closedby="any" aria-labelledby="morningReadinessTitle" class="dialog-modal">
-    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-sm w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
-      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2">
-        <div class="min-w-0">
-          <h2 id="morningReadinessTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
-            <i data-lucide="moon" class="w-4 h-4 text-iosEmerald"></i> Prontidão Matinal (Opcional)
-          </h2>
-          <p class="text-[11px] text-zinc-400">Baseline 7d de ln(RMSSD) ± 0,5·DP + sono/dor/energia.</p>
-        </div>
-        <button type="button" onclick="closeMorningReadinessModal()" aria-label="Fechar leitura matinal" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center shrink-0">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <div id="morningReadinessBody"></div>
-    </div>
-  </dialog>
+<!-- __INJECT_MODALS__ -->
 
   <!-- TOAST NOTIFICATION (WITH OPTIONAL 6s UNDO ACTION) -->
   <div id="toastNotification" role="status" aria-live="polite" class="fixed toast-safe left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-ui duration-300 transform translate-y-2 w-[92%] max-w-sm">
@@ -1186,23 +903,23 @@
   <!-- BOTTOM iOS GLASS TAB BAR (5 ABAS) -->
   <nav aria-label="Navegação principal" class="fixed bottom-0 left-0 right-0 z-40 ios-glass border-t border-white/10 pb-safe">
     <div class="max-w-3xl mx-auto grid grid-cols-5 px-1 py-1">
-      <button type="button" onclick="switchTab('hipertrofia')" id="tabBtn-hipertrofia" aria-current="page" class="flex flex-col items-center justify-center py-1 rounded-2xl text-ringMoveText transition-ui active:scale-[0.97]">
+      <button type="button" data-act="switchTab" data-arg="hipertrofia" id="tabBtn-hipertrofia" aria-current="page" class="flex flex-col items-center justify-center py-1 rounded-2xl text-ringMoveText transition-ui active:scale-[0.97]">
         <i data-lucide="dumbbell" class="w-5 h-5"></i>
         <span class="text-[11px] font-bold tracking-tight mt-0.5 truncate max-w-full">Hipertrofia</span>
       </button>
-      <button type="button" onclick="switchTab('cardio')" id="tabBtn-cardio" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
+      <button type="button" data-act="switchTab" data-arg="cardio" id="tabBtn-cardio" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
         <i data-lucide="heart-pulse" class="w-5 h-5"></i>
         <span class="text-[11px] font-bold tracking-tight mt-0.5 truncate max-w-full">4x4 &amp; Z2</span>
       </button>
-      <button type="button" onclick="switchTab('impedancia')" id="tabBtn-impedancia" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
+      <button type="button" data-act="switchTab" data-arg="impedancia" id="tabBtn-impedancia" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
         <i data-lucide="scale" class="w-5 h-5"></i>
         <span class="text-[11px] font-bold tracking-tight mt-0.5 truncate max-w-full">Impedância</span>
       </button>
-      <button type="button" onclick="switchTab('dashboard')" id="tabBtn-dashboard" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
+      <button type="button" data-act="switchTab" data-arg="dashboard" id="tabBtn-dashboard" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
         <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
         <span class="text-[11px] font-bold tracking-tight mt-0.5 truncate max-w-full">Dashboard</span>
       </button>
-      <button type="button" onclick="switchTab('exercicios')" id="tabBtn-exercicios" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
+      <button type="button" data-act="switchTab" data-arg="exercicios" id="tabBtn-exercicios" class="flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]">
         <i data-lucide="list-plus" class="w-5 h-5"></i>
         <span class="text-[11px] font-bold tracking-tight mt-0.5 truncate max-w-full">Exercícios</span>
       </button>

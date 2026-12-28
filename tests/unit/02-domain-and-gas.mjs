@@ -11,6 +11,7 @@ export function register(test) {
     const utilsSrc = readSrc('src/core/utils.js');
     const physioSrc = readSrc('src/core/physiology.js');
     const persistSrc = readSrc('src/core/persistence.js');
+    const syncPayloadSrc = readSrc('src/core/sync-payload.js');
     const syncSrc = readSrc('src/core/sync.js');
 
     const fakeInputs = {
@@ -44,7 +45,7 @@ export function register(test) {
       crypto: globalThis.crypto,
       console
     };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncSrc}`, sandbox);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncPayloadSrc}\n${syncSrc}`, sandbox);
 
     // 6.2 Continuous e1RM progression (defaults: targetReps=8, targetRir=2, rir=0; strict 5kg steps)
     assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 15)), { weight: 45, reps: 8, badge: '+5 kg' });

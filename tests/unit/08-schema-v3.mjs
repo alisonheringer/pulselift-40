@@ -340,6 +340,7 @@ export function register(test) {
     const physioSrc = readSrc('src/core/physiology.js');
     const utilsSrc = readSrc('src/core/utils.js');
     const persistSrc = readSrc('src/core/persistence.js');
+    const syncPayloadSrc = readSrc('src/core/sync-payload.js');
     const syncSrc = readSrc('src/core/sync.js');
 
     const fakeInputs = {
@@ -386,7 +387,7 @@ export function register(test) {
       clearTimeout,
       console
     };
-    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncSrc}`, sb);
+    vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncPayloadSrc}\n${syncSrc}`, sb);
 
     // 1. Apply v2 fixture -> client switches to v2 write mode
     const resV2 = cloneRealm(sb.applyCloudSyncPayload({

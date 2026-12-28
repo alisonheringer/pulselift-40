@@ -16,6 +16,7 @@ function loadTelemetrySandbox(extraGlobals = {}) {
   const bleSrc = readSrc('src/core/ble-hr.js');
   const utilsSrc = readSrc('src/core/utils.js');
   const persistSrc = readSrc('src/core/persistence.js');
+  const syncPayloadSrc = readSrc('src/core/sync-payload.js');
   const syncSrc = readSrc('src/core/sync.js');
   const liveHrSrc = readSrc('src/ui/live-hr.js');
 
@@ -40,7 +41,7 @@ function loadTelemetrySandbox(extraGlobals = {}) {
     ...extraGlobals
   };
   vm.runInNewContext(
-    `${schemaSrc}\n${physioSrc}\n${hrAnalyticsSrc}\n${bleSrc}\n${utilsSrc}\n${persistSrc}\n${syncSrc}\n${liveHrSrc}`,
+    `${schemaSrc}\n${physioSrc}\n${hrAnalyticsSrc}\n${bleSrc}\n${utilsSrc}\n${persistSrc}\n${syncPayloadSrc}\n${syncSrc}\n${liveHrSrc}`,
     sb
   );
   return sb;

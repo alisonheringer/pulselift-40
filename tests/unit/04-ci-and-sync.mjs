@@ -53,6 +53,7 @@ export function register(test) {
     const physioSrc = readSrc('src/core/physiology.js');
     const persistSrc = readSrc('src/core/persistence.js');
     const syncCfgSrc = readSrc('src/core/sync-config.js');
+    const syncPayloadSrc = readSrc('src/core/sync-payload.js');
     const syncSrc = readSrc('src/core/sync.js');
 
     const toasts = [];
@@ -92,7 +93,7 @@ export function register(test) {
       Date, Math, JSON, Number, String, Array, Object, Set, RegExp, Error, Promise,
       parseInt, parseFloat, isNaN, encodeURIComponent, setTimeout, clearTimeout, console
     };
-    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
+    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncPayloadSrc, syncSrc].join('\n'), sandbox);
 
     const r1 = cloneRealm(sandbox.resolveInitialWebhookUrl('https://script.google.com/macros/s/AKfycb12345678901234567890/exec', '', ''));
     assert.equal(r1.url, 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec');
@@ -139,6 +140,7 @@ export function register(test) {
     const physioSrc = readSrc('src/core/physiology.js');
     const persistSrc = readSrc('src/core/persistence.js');
     const syncCfgSrc = readSrc('src/core/sync-config.js');
+    const syncPayloadSrc = readSrc('src/core/sync-payload.js');
     const syncSrc = readSrc('src/core/sync.js');
     const bootSrc = readSrc('src/core/bootstrap.js');
 
@@ -164,7 +166,7 @@ export function register(test) {
       Date, Math, JSON, Number, String, Array, Object, Set, RegExp, Error, Promise,
       parseInt, parseFloat, isNaN, setTimeout, clearTimeout, console
     };
-    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncSrc].join('\n'), sandbox);
+    vm.runInNewContext([schemaSrc, physioSrc, utilsSrc, persistSrc, syncCfgSrc, syncPayloadSrc, syncSrc].join('\n'), sandbox);
     vm.runInNewContext(`
       appState.sheetsWebhookUrl = 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec';
       appState.sheetsApiToken = 'tok-123';

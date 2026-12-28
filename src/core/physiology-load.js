@@ -373,8 +373,9 @@ function computeDeloadSessionPlan(sets, readiness) {
   const groups = new Map();
   src.forEach((item, idx) => {
     const b = Math.max(1, Number(item && item.biset) || Math.ceil((idx + 1) / 2));
-    if (!groups.has(b)) groups.set(b, []);
-    groups.get(b).push(item);
+    const grp = groups.get(b) || [];
+    grp.push(item);
+    groups.set(b, grp);
   });
 
   const orderedBisets = Array.from(groups.keys()).sort((a, b) => a - b);
@@ -554,7 +555,7 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
       const axisKey = typeof classifyMachineAxis === 'function'
         ? classifyMachineAxis(s.machine, axisOverrides)
         : 'core';
-      const targetKey = bucketMap[axisKey] ? axisKey : 'core';
+      const targetKey = (axisKey && bucketMap[axisKey]) ? axisKey : 'core';
       const hasRir = s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir));
       const isHard = !hasRir || Number(s.rir) <= 3;
 

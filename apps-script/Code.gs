@@ -631,6 +631,51 @@ function deleteTableRowsV3_(ss, tableKey, rawIds) {
   };
 }
 
+function batchDeleteTableRowsV3_(ss, normalizedOps) {
+  // Pre-validate every target sheet before mutating any sheet (all-or-nothing guard)
+  for (var v = 0; v < normalizedOps.length; v++) {
+    var vOp = normalizedOps[v];
+    var vSpec = SCHEMA_PL40.tables[vOp.target];
+    if (!vSpec) {
+      return { errorCode: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + String(vOp.target || '') };
+    }
+    var vSheet = ss.getSheetByName(vSpec.sheet);
+    if (!vSheet) {
+      return { errorCode: 'SHEET_NOT_FOUND', message: 'Aba nao encontrada: ' + vSpec.sheet };
+    }
+  }
+
+  var results = [];
+  var deletedTotal = 0;
+  var notFoundTotal = 0;
+  for (var i = 0; i < normalizedOps.length; i++) {
+    var op = normalizedOps[i];
+    var res = deleteTableRowsV3_(ss, op.target, op.ids);
+    if (res.errorCode) {
+      return res;
+    }
+    deletedTotal += res.deleted;
+    notFoundTotal += res.notFound;
+    results.push({
+      target: op.target,
+      sheet: res.sheet,
+      deleted: res.deleted,
+      notFound: res.notFound,
+      deletedIds: res.deletedIds
+    });
+  }
+
+  if (typeof SpreadsheetApp !== 'undefined' && typeof SpreadsheetApp.flush === 'function') {
+    SpreadsheetApp.flush();
+  }
+
+  return {
+    deletedTotal: deletedTotal,
+    notFoundTotal: notFoundTotal,
+    results: results
+  };
+}
+
 function updateTableRowV3_(ss, tableKey, idRaw, rawRow) {
   var spec = SCHEMA_PL40.tables[tableKey];
   if (!spec) {
@@ -1447,6 +1492,87 @@ function doPost(e) {
         saved: false,
         updatedAt: currentPrefs.updatedAt,
         userPrefs: currentPrefs
+      });
+    }
+
+    if (data.action === 'batchDeleteRows') {
+      var rawOps = Array.isArray(data.operations) ? data.operations : [];
+      if (rawOps.length === 0 || rawOps.length > 10) {
+        return jsonOutput_({ status: 'error', code: 'INVALID_OPERATIONS', message: 'Informe entre 1 e 10 operacoes validas em batchDeleteRows.' });
+      }
+      var normalizedOps = [];
+      var totalRequestedIds = 0;
+      for (var oi = 0; oi < rawOps.length; oi++) {
+        var rawOp = rawOps[oi];
+        if (!rawOp || typeof rawOp !== 'object') {
+          return jsonOutput_({ status: 'error', code: 'INVALID_OPERATIONS', message: 'Operacao invalida na posicao ' + oi + '.' });
+        }
+        var opNormKey = normalizeTableKey_(rawOp.target);
+        var opSpec = opNormKey ? SCHEMA_PL40.tables[opNormKey] : null;
+        if (!opSpec) {
+          return jsonOutput_({ status: 'error', code: 'INVALID_TARGET', message: 'Tabela fora de SCHEMA_PL40: ' + String(rawOp.target || '') });
+        }
+        var opRawIds = Array.isArray(rawOp.ids) ? rawOp.ids : [];
+        var opCleanIds = [];
+        var opSeen = {};
+        for (var oj = 0; oj < opRawIds.length; oj++) {
+          var opCid = String(opRawIds[oj] === null || opRawIds[oj] === undefined ? '' : opRawIds[oj]).trim();
+          if (opCid && !Object.prototype.hasOwnProperty.call(opSeen, opCid)) {
+            opSeen[opCid] = true;
+            opCleanIds.push(opCid);
+          }
+        }
+        if (opCleanIds.length === 0 || opCleanIds.length > 50) {
+          return jsonOutput_({ status: 'error', code: 'INVALID_ID', message: 'Informe entre 1 e 50 ids validos por operacao em batchDeleteRows.' });
+        }
+        totalRequestedIds += opCleanIds.length;
+        if (totalRequestedIds > 100) {
+          return jsonOutput_({ status: 'error', code: 'INVALID_OPERATIONS', message: 'Limite maximo de 100 ids por lote em batchDeleteRows.' });
+        }
+        normalizedOps.push({ target: opNormKey, ids: opCleanIds });
+      }
+
+      lock.waitLock(15000);
+      lockAcquired = true;
+
+      var batchDelCache = null;
+      var batchDelCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
+      if (batchDelCacheKey) {
+        try {
+          batchDelCache = CacheService.getScriptCache();
+          if (batchDelCache.get(batchDelCacheKey)) {
+            return jsonOutput_({
+              status: 'ok',
+              action: 'batchDeleteRows',
+              duplicate: true,
+              schemaVersion: SCHEMA_PL40.version,
+              deletedTotal: 0,
+              notFoundTotal: 0,
+              results: []
+            });
+          }
+        } catch (bdcErr) {}
+      }
+
+      var ssBatchDel = SpreadsheetApp.openById(getSpreadsheetId_());
+      var activeVerBatchDel = getActiveSchemaVersion_(ssBatchDel);
+      if (activeVerBatchDel.indexOf('3.') !== 0) {
+        return jsonOutput_({ status: 'error', code: 'SCHEMA_V3_REQUIRED', message: 'Exclusao em lote por UUID exige planilha migrada para v3.' });
+      }
+      var batchDelRes = batchDeleteTableRowsV3_(ssBatchDel, normalizedOps);
+      if (batchDelRes.errorCode) {
+        return jsonOutput_({ status: 'error', code: batchDelRes.errorCode, message: batchDelRes.message });
+      }
+      if (batchDelCache && batchDelCacheKey) {
+        try { batchDelCache.put(batchDelCacheKey, String(batchDelRes.deletedTotal), 21600); } catch (bdcPutErr) {}
+      }
+      return jsonOutput_({
+        status: 'ok',
+        action: 'batchDeleteRows',
+        schemaVersion: SCHEMA_PL40.version,
+        deletedTotal: batchDelRes.deletedTotal,
+        notFoundTotal: batchDelRes.notFoundTotal,
+        results: batchDelRes.results
       });
     }
 

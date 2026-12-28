@@ -42,6 +42,9 @@ function printFailure(step) {
 const tscBin = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const steps = [
   { name: 'typecheck', args: [tscBin, '--noEmit'] },
+  { name: 'typecheck:strict', args: [tscBin, '-p', 'tsconfig.strict.json', '--noEmit'] },
+  { name: 'typecheck:sw', args: [tscBin, '-p', 'tsconfig.sw.json', '--noEmit'] },
+  { name: 'typecheck:scripts', args: [tscBin, '-p', 'tsconfig.scripts.json', '--noEmit'] },
   { name: 'build', args: ['scripts/build.mjs'] },
   { name: 'test', args: ['scripts/test.mjs'] }
 ];
@@ -51,7 +54,7 @@ if (includeE2E) {
 
 const results = {};
 for (const step of steps) {
-  if (step.name === 'typecheck' && !fs.existsSync(tscBin)) {
+  if (step.name.startsWith('typecheck') && !fs.existsSync(tscBin)) {
     console.error('FAIL verify:quiet [typecheck]: TypeScript not installed. Run: npm ci');
     process.exit(1);
   }
@@ -70,4 +73,4 @@ const testSummary = mPass ? `${mPass[1]}/${Number(mPass[1]) + Number(mPass[2])} 
 const e2eSummary = includeE2E ? ' | e2e=PASS' : '';
 const sec = ((Date.now() - t0) / 1000).toFixed(2);
 
-console.log(`OK verify:quiet | typecheck=OK | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);
+console.log(`OK verify:quiet | typecheck=OK(4/4) | build=OK (${distKb}) | tests=${testSummary}${e2eSummary} | ${sec}s`);

@@ -478,7 +478,7 @@ function computeWeeklyRingsSummary(data, profileInput, anchorDateInput) {
  * Purely informative status (no injury prediction claims).
  * @param {Array<{ dateISO?: string, rmssd?: number | null, restingHr?: number | null, sleepHours?: number | null, sleepQuality?: number | null, soreness?: number | null, energy?: number | null }>} readinessHistory
  * @param {{ dateISO?: string, rmssd?: number | null, restingHr?: number | null, sleepHours?: number | null, sleepQuality?: number | null, soreness?: number | null, energy?: number | null } | null} [todayReading]
- * @param {string | Date} [anchorDateInput]
+ * @param {string | Date | null} [anchorDateInput]
  */
 function computeMorningReadinessStatus(readinessHistory, todayReading = null, anchorDateInput = null) {
   const hist = Array.isArray(readinessHistory) ? readinessHistory : [];
@@ -543,7 +543,7 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
   let flags = 0;
   const notes = [];
 
-  if (todayLnRmssd !== null && swcLow !== null && baselineMean !== null) {
+  if (todayLnRmssd !== null && swcLow !== null && swcHigh !== null && baselineMean !== null) {
     if (todayLnRmssd < swcLow) {
       flags += 2;
       notes.push(`ln(RMSSD) ${todayLnRmssd.toFixed(2)} abaixo da faixa 7d (${swcLow.toFixed(2)}–${swcHigh.toFixed(2)})`);

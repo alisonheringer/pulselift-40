@@ -686,6 +686,8 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
     const idx = arr.findIndex(item => String(item && item.id || '') === targetId);
     if (idx >= 0) {
       const cur = arr[idx];
+      const fcFinalVal = patch.fcFinal !== undefined ? numOrNull(patch.fcFinal) : cur.fcFinal;
+      const hrr60Val = patch.hrr60 !== undefined ? numOrNull(patch.hrr60) : cur.hrr60;
       const next = {
         ...cur,
         id: targetId,
@@ -693,11 +695,11 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
         speedTiro: numOrNull(patch.speedTiro) ?? cur.speedTiro,
         speedDesc: patch.speedDesc !== undefined ? numOrNull(patch.speedDesc) : cur.speedDesc,
         fcMedia: patch.fcMedia !== undefined ? numOrNull(patch.fcMedia) : cur.fcMedia,
-        fcFinal: patch.fcFinal !== undefined ? numOrNull(patch.fcFinal) : cur.fcFinal,
-        hrr60: patch.hrr60 !== undefined ? numOrNull(patch.hrr60) : cur.hrr60,
+        fcFinal: fcFinalVal,
+        hrr60: hrr60Val,
+        dropBpm: (fcFinalVal !== null && hrr60Val !== null) ? Math.max(0, fcFinalVal - hrr60Val) : null,
         notes: patch.notes !== undefined ? String(patch.notes).trim() : (cur.notes || '')
       };
-      next.dropBpm = (next.fcFinal !== null && next.hrr60 !== null) ? Math.max(0, next.fcFinal - next.hrr60) : null;
       arr[idx] = next;
       updatedRec = next;
     }
@@ -862,31 +864,60 @@ async function sendCloudRowDelete(tableKey, ids) {
 }
 
 /**
- * Persist grouped hypertrophy session deletion (all sets in Hipertrofia + linked row in Sessoes if present).
+ * Persist an atomic multi-table batchDeleteRows mutation to Apps Script (or enqueue offline as 1 atomic item).
+ * @param {Array<{ target: string, ids: Array<string> }>} operations
+ */
+async function sendCloudBatchRowDelete(operations) {
+  const cleanOps = (Array.isArray(operations) ? operations : [])
+    .map(op => {
+      const target = String((op && op.target) || '').trim();
+      const ids = Array.from(new Set((Array.isArray(op && op.ids) ? op.ids : []).map(x => String(x || '').trim()).filter(Boolean)));
+      return { target, ids };
+    })
+    .filter(op => op.target && op.ids.length > 0);
+
+  if (cleanOps.length === 0) return { ok: false, error: 'Nenhuma operação válida informada.' };
+  const payload = {
+    action: 'batchDeleteRows',
+    operations: cleanOps,
+    requestId: buildRequestId()
+  };
+  if (!appState.sheetsWebhookUrl || !appState.sheetsWebhookUrl.startsWith('https://')) {
+    return { ok: true, localOnly: true };
+  }
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    enqueuePendingSync(payload);
+    return { ok: true, queued: true };
+  }
+  try {
+    const res = await postToSheetsWebhook(payload);
+    return { ok: true, cloud: true, response: res };
+  } catch (err) {
+    const cat = typeof classifySyncError === 'function' ? classifySyncError(err) : 'TRANSIENT';
+    if (cat === 'TRANSIENT') {
+      enqueuePendingSync(payload);
+      return { ok: true, queued: true, error: err && err.message ? err.message : '' };
+    }
+    return { ok: false, code: err && err.code ? err.code : 'SYNC_ERROR', error: err && err.message ? err.message : 'Erro ao excluir lote na nuvem.' };
+  }
+}
+
+/**
+ * Persist grouped hypertrophy session deletion atomically (Hipertrofia + linked Sessoes in 1 round-trip).
  * @param {Array<string>} seriesIds
  * @param {Array<string>} [linkedSessionIds]
  */
 async function sendCloudHypertrophySessionDelete(seriesIds, linkedSessionIds = []) {
-  const hipRes = await sendCloudRowDelete('hipertrofia', seriesIds);
-  if (!hipRes || !hipRes.ok) return hipRes || { ok: false, error: 'Falha ao excluir séries de hipertrofia.' };
+  const cleanSeries = Array.from(new Set((Array.isArray(seriesIds) ? seriesIds : []).map(x => String(x || '').trim()).filter(Boolean)));
+  if (cleanSeries.length === 0) return { ok: false, error: 'Nenhum id de série informado.' };
 
-  const cleanLinked = (Array.isArray(linkedSessionIds) ? linkedSessionIds : []).map(x => String(x || '').trim()).filter(Boolean);
-  if (cleanLinked.length === 0) return hipRes;
-
-  const sessRes = await sendCloudRowDelete('sessoes', cleanLinked);
-  if (!sessRes || !sessRes.ok) {
-    return {
-      ok: true,
-      cloud: Boolean(hipRes.cloud),
-      queued: Boolean(hipRes.queued),
-      localOnly: Boolean(hipRes.localOnly),
-      warning: (sessRes && sessRes.error) || 'Sessão removida em Hipertrofia, mas registro vinculado em Sessoes não pôde ser excluído.'
-    };
+  const cleanLinked = Array.from(new Set((Array.isArray(linkedSessionIds) ? linkedSessionIds : []).map(x => String(x || '').trim()).filter(Boolean)));
+  if (cleanLinked.length === 0) {
+    return sendCloudRowDelete('hipertrofia', cleanSeries);
   }
-  return {
-    ok: true,
-    cloud: Boolean(hipRes.cloud && sessRes.cloud),
-    queued: Boolean(hipRes.queued || sessRes.queued),
-    localOnly: Boolean(hipRes.localOnly && sessRes.localOnly)
-  };
+
+  return sendCloudBatchRowDelete([
+    { target: 'hipertrofia', ids: cleanSeries },
+    { target: 'sessoes', ids: cleanLinked }
+  ]);
 }

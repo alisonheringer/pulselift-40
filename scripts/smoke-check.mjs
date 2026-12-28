@@ -233,8 +233,10 @@ async function runCli() {
     }
   }
 
+  const sizeKB = htmlCheck ? htmlCheck.sizeKB : '0.0';
+  const cacheName = swCheck ? swCheck.cacheName : 'unknown';
   console.log(
-    `OK smoke-check | pages=200 (v${opts.expectedVersion}, ${htmlCheck.sizeKB}KB) | csp=strict-sha256 | sw=${swCheck.cacheName} | manifest=OK | gas=${gasSummary}`
+    `OK smoke-check | pages=200 (v${opts.expectedVersion}, ${sizeKB}KB) | csp=strict-sha256 | sw=${cacheName} | manifest=OK | gas=${gasSummary}`
   );
 }
 

@@ -444,6 +444,7 @@ function classifySyncError(err) {
   }
   if (
     code === 'INVALID_TARGET' ||
+    code === 'INVALID_OPERATIONS' ||
     code === 'INVALID_ROWS' ||
     code === 'INVALID_COLUMNS' ||
     code === 'INVALID_ID' ||

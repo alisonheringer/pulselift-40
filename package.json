@@ -1,11 +1,11 @@
 {
   "name": "pulselift-40",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "description": "PulseLift 40 - Motor Evolutivo (PWA Apple Fitness+ OLED + Google Sheets/Apps Script)",
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.strict.json --noEmit && tsc -p tsconfig.sw.json --noEmit && tsc -p tsconfig.scripts.json --noEmit",
     "build": "node scripts/build.mjs",
     "test": "node scripts/test.mjs",
     "test:e2e": "node tests/e2e-browser.mjs",

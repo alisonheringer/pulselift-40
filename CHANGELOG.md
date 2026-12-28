@@ -1,5 +1,18 @@
 # Changelog — PulseLift 40
 
+## [3.3.0] — 2026-12-28 (Onda 13 — `batchDeleteRows` Atômico no Apps Script, `strictNullChecks` no Core Científico e Typecheck de SW + Scripts)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária; ação `deleteRows` preservada para exclusões unitárias e itens offline legados).
+
+### Exclusão Multi-Tabela Atômica (`batchDeleteRows`)
+- **Apps Script (`apps-script/Code.gs`):** nova ação `action: 'batchDeleteRows'` (`operations: [{ target, ids }, ...]`, 1–10 operações, até 50 ids/op e 100 ids/lote) executada sob **um único `LockService.getScriptLock()`**, **uma única chave de idempotência `CacheService` (21.600 s)** e **pré-validação de todas as abas antes de qualquer mutação** (`batchDeleteTableRowsV3_`), seguida de `SpreadsheetApp.flush()` único.
+- **Front-end (`src/core/history-crud.js`, `src/core/persistence.js`):** `sendCloudHypertrophySessionDelete` passa a usar `sendCloudBatchRowDelete` (1 round-trip HTTP e 1 item atômico na fila offline quando há registro vinculado em `Sessoes`), com classificação `INVALID_OPERATIONS` em `classifySyncError` (dead-letter para erros de validação).
+
+### Endurecimento Estático Multi-Projeto (`npm run typecheck` — 4/4 Projetos, Zero `@ts-ignore`, Zero Novas Dependências)
+- **`strictNullChecks: true` no núcleo de dados, ciência, BLE e CRUD (`tsconfig.strict.json`, `types/strict-bridge.d.ts`):** cobre 10 módulos (`src/data/*.js`, `utils.js`, `physiology.js`, `physiology-load.js`, `hr-analytics.js`, `ble-hr.js`, `history-crud.js`), corrigindo guards de nulidade em `estimate1RM`, `classifyMachineAxis`, `computeMorningReadinessStatus`, `computeWeeklyMuscleVolume`, `buildSmartDeloadSession`, `refreshLucideIcons` e `applyLocalHistoryUpdate`.
+- **Service Worker tipado (`tsconfig.sw.json`, `src/pwa/sw.js`):** `// @ts-check` com `lib: ["ES2022", "WebWorker"]` e `strictNullChecks: true`, adicionando fallback explícito `Response(503)` caso `caches.match('./index.html')` retorne `undefined` offline com cache vazio.
+- **Tooling de build/CI/smoke tipado (`tsconfig.scripts.json`, `types/node-scripts.d.ts`):** cobre todos os 8 `scripts/*.mjs` sob `strictNullChecks: true` sem instalar `@types/node`; `npm run typecheck`, `npm run verify:quiet` e CI agora executam os 4 projetos automaticamente.
+
 ## [3.2.0] — 2026-12-28 (Onda 12 — Typecheck Full-Src, Exclusão Agrupada por Sessão e Smoke-Check Pós-Deploy no CI)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).

@@ -636,8 +636,10 @@ img, svg, video, canvas {
 
 export function compileUtilitiesCSS(srcDir) {
   const tokens = extractUsedClasses(srcDir);
+  /** @type {Record<string, string[]>} */
   const buckets = {
     base: [],
+    baseHidden: [],
     hover: [],
     focus: [],
     active: [],

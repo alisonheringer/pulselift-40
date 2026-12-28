@@ -238,6 +238,7 @@ function safeCreateIcons(root) {
     const iconMap = typeof LUCIDE_ICONS !== 'undefined' ? LUCIDE_ICONS : {};
     nodes.forEach(node => {
       const name = node.getAttribute('data-lucide');
+      if (!name) return;
       const inner = iconMap[name];
       if (!inner) return;
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

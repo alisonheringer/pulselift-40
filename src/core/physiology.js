@@ -28,7 +28,7 @@ function normalizeCatalogLookupKey_(name) {
 /**
  * 6.8 Explicit muscle/biomechanical axis classification (overrides -> EXPLICIT_MACHINE_AXIS_MAP).
  * @param {string} machineName
- * @param {Record<string, string>} [overridesInput]
+ * @param {Record<string, string> | null} [overridesInput]
  * @returns {string | null}
  */
 function classifyMachineAxis(machineName, overridesInput) {
@@ -156,7 +156,7 @@ function computeKarvonenZones(profileInput) {
 
 /**
  * 6.1 Single canonical Epley 1RM estimator with Reps In Reserve (RIR).
- * @param {number} w @param {number} r @param {number} [rir=0] @returns {number}
+ * @param {number} w @param {number} r @param {number | null} [rir=0] @returns {number}
  */
 function estimate1RM(w, r, rir = 0) {
   const weight = Number(w);
@@ -354,7 +354,7 @@ function computeBioTelemetry(bioHistory, currentBio, profileInput) {
   const muscleKgEwmaSeries = computeEWMA(muscleKgs, 0.25);
 
   const datedWeight = series.filter(s => Boolean(s.date)).map(s => ({ date: s.date, value: s.weight }));
-  const datedMuscle = series.filter(s => Boolean(s.date) && s.muscle !== null).map(s => ({ date: s.date, value: Number((s.weight * (s.muscle / 100)).toFixed(2)) }));
+  const datedMuscle = series.filter(s => Boolean(s.date) && s.muscle !== null).map(s => ({ date: s.date, value: Number((s.weight * (Number(s.muscle) / 100)).toFixed(2)) }));
   const ewma7W = computeTimeAwareEWMA(datedWeight, 7);
   const ewma28W = computeTimeAwareEWMA(datedWeight, 28);
   const ewma7M = computeTimeAwareEWMA(datedMuscle, 7);

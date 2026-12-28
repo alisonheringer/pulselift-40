@@ -144,17 +144,17 @@ export function register(test) {
     assert.equal(vm.runInContext('dashboardData.hypertrophySessions.length', sandbox), 2);
     assert.equal(vm.runInContext('dashboardData.sessions.length', sandbox), 2);
 
-    // Cloud batch deleteRows dispatches Hipertrofia + Sessoes
+    // Cloud atomic batchDeleteRows dispatches Hipertrofia + Sessoes in 1 round-trip
     const cloudRes = cloneRealm(await sandbox.sendCloudHypertrophySessionDelete(delA.seriesIds, delA.linkedSessionIds));
     assert.equal(cloudRes.ok, true);
     assert.equal(cloudRes.cloud, true);
-    assert.equal(fetchCalls.length, 2, 'Must call deleteRows for both hipertrofia and sessoes');
-    assert.equal(fetchCalls[0].body.action, 'deleteRows');
-    assert.equal(fetchCalls[0].body.target, 'hipertrofia');
-    assert.deepEqual(fetchCalls[0].body.ids, ['set-a1', 'set-a2']);
-    assert.equal(fetchCalls[1].body.action, 'deleteRows');
-    assert.equal(fetchCalls[1].body.target, 'sessoes');
-    assert.deepEqual(fetchCalls[1].body.ids, ['sess-uuid-A']);
+    assert.equal(fetchCalls.length, 1, 'Must call atomic batchDeleteRows once for hipertrofia + sessoes');
+    assert.equal(fetchCalls[0].body.action, 'batchDeleteRows');
+    assert.equal(fetchCalls[0].body.operations.length, 2);
+    assert.equal(fetchCalls[0].body.operations[0].target, 'hipertrofia');
+    assert.deepEqual(fetchCalls[0].body.operations[0].ids, ['set-a1', 'set-a2']);
+    assert.equal(fetchCalls[0].body.operations[1].target, 'sessoes');
+    assert.deepEqual(fetchCalls[0].body.operations[1].ids, ['sess-uuid-A']);
 
     // Legacy fallback delete by dateISO (empty sessionId)
     const delB = cloneRealm(sandbox.applyLocalHypertrophySessionDelete('date:2026-12-20'));
@@ -162,7 +162,7 @@ export function register(test) {
     assert.deepEqual(delB.seriesIds, ['set-b1', 'set-b2']);
     assert.deepEqual(delB.linkedSessionIds, ['sess-legacy-B']);
 
-    // Offline fallback queues both mutations
+    // Offline fallback queues 1 atomic batchDeleteRows mutation
     const offlineCtx = buildHistorySandbox({
       online: false,
       webhookUrl: 'https://script.google.com/macros/s/AKfycb12345678901234567890/exec'
@@ -171,9 +171,10 @@ export function register(test) {
     assert.equal(offRes.ok, true);
     assert.equal(offRes.queued, true);
     const queued = cloneRealm(offlineCtx.sandbox.getPendingSyncQueue());
-    assert.equal(queued.length, 2, 'Offline session delete must enqueue both hipertrofia and sessoes deleteRows');
-    assert.equal(queued[0].target, 'hipertrofia');
-    assert.equal(queued[1].target, 'sessoes');
+    assert.equal(queued.length, 1, 'Offline session delete must enqueue 1 atomic batchDeleteRows payload');
+    assert.equal(queued[0].action, 'batchDeleteRows');
+    assert.equal(queued[0].operations[0].target, 'hipertrofia');
+    assert.equal(queued[0].operations[1].target, 'sessoes');
   });
 
   // 12.3 Post-deploy smoke-check validators (dist artifact pass + regression failure detection)

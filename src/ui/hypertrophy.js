@@ -23,7 +23,12 @@ function getMachineHistoricalPeak1RM(machineName) {
     (sess && Array.isArray(sess.sets) ? sess.sets : []).forEach(check);
   });
 
-  if (peak === 0 && typeof LAST_WORKOUT_SETS !== 'undefined' && Array.isArray(LAST_WORKOUT_SETS)) {
+  const hasRealLastWorkout = Boolean(
+    (typeof LAST_WORKOUT_DATE_FULL !== 'undefined' && LAST_WORKOUT_DATE_FULL) ||
+    (typeof LAST_WORKOUT_DATE_SHORT !== 'undefined' && LAST_WORKOUT_DATE_SHORT) ||
+    sessions.length > 0
+  );
+  if (peak === 0 && hasRealLastWorkout && typeof LAST_WORKOUT_SETS !== 'undefined' && Array.isArray(LAST_WORKOUT_SETS)) {
     LAST_WORKOUT_SETS.forEach(check);
   }
   return Number(peak.toFixed(2));
@@ -98,10 +103,11 @@ function updatePresetHeaderCards() {
     if (el) el.textContent = txt;
   };
 
+  const hasPlateJump = Array.isArray(SUGGESTED_WORKOUT_SETS) && SUGGESTED_WORKOUT_SETS.some(s => String(s && s.badge || '').includes('+5'));
   setTxt('presetSub-base', `${baseTon.toLocaleString('pt-BR')} kg`);
   setTxt('presetBadge-last', LAST_WORKOUT_DATE_SHORT || 'Último');
   setTxt('presetSub-last', `${lastTon.toLocaleString('pt-BR')} kg`);
-  setTxt('presetBadge-suggested', `${sign}${pctDiff.toFixed(1).replace('.', ',')}%`);
+  setTxt('presetBadge-suggested', (pctDiff < 0 && hasPlateJump) ? '+5 kg' : `${sign}${pctDiff.toFixed(1).replace('.', ',')}%`);
   setTxt('presetSub-suggested', `${suggTon.toLocaleString('pt-BR')} kg`);
 }
 
@@ -512,14 +518,23 @@ function buildBisetCardElement(bisetNum, group) {
     return card;
   }
 
-  card.className = `rounded-2xl p-2 sm:p-2.5 transition-colors border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
+  card.className = `rounded-2xl p-2.5 transition-colors border ${isBisetCompleted ? 'bg-iosCard/75 border-iosEmerald/50' : 'bg-iosCard border-white/10'}`;
 
   const addExBtnHTML = group.length < 3
     ? `<button type="button" data-act="addExerciseToSet" data-arg="${bisetNum}" class="px-2.5 h-11 rounded-xl bg-ringExercise/15 hover:bg-ringExercise/25 active:scale-[0.97] text-ringExercise border border-ringExercise/30 text-[11px] font-bold flex items-center gap-1 transition-ui" title="Adicionar exercício a este Set (${group.length}/3)" aria-label="Adicionar exercício ao Set ${bisetNum}">
          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
          <span>Exercício</span>
        </button>`
-    : `<span class="text-[11px] font-mono px-2 py-1 rounded bg-white/5 text-zinc-400 border border-white/5">Máx 3/3</span>`;
+    : `<span class="text-[11px] font-mono px-2 py-1 rounded bg-white/5 text-zinc-400">Máx 3/3</span>`;
+
+  const setCompleteBtnHTML = `<button type="button" data-act="toggleBisetCompleted" data-arg="${bisetNum}" class="px-3 h-11 rounded-xl flex items-center justify-center gap-1.5 transition-ui shrink-0 active:scale-[0.97] text-xs font-extrabold ${
+    isBisetCompleted
+      ? 'bg-iosEmerald text-black shadow-md shadow-iosEmerald/30'
+      : 'bg-iosInput hover:bg-zinc-700 text-white border border-white/15'
+  }" title="Concluir Set ${bisetNum}" aria-label="${isBisetCompleted ? `Reabrir Set ${bisetNum}` : `Concluir Set ${bisetNum}`}">
+    <i data-lucide="check" class="w-4 h-4 stroke-[3]"></i>
+    <span class="hidden sm:inline">${isBisetCompleted ? 'Concluído' : 'Concluir'}</span>
+  </button>`;
 
   const collapseBtnHTML = isBisetCompleted
     ? `<button type="button" data-act="toggleBisetCollapse" data-arg="${bisetNum}" class="text-[11px] font-bold px-2.5 h-11 rounded-xl bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 flex items-center gap-0.5" aria-label="Recolher Set ${bisetNum}">
@@ -529,8 +544,7 @@ function buildBisetCardElement(bisetNum, group) {
     : '';
 
   let rowsHTML = '';
-  group.forEach((s, pairIdx) => {
-    const isLastExerciseInSet = (pairIdx === group.length - 1);
+  group.forEach((s) => {
     const isPR = isSetHistoricalPR(s);
     const safeMachineLabel = escapeHtml(s.machine);
     const progressionPill = s.badge
@@ -547,16 +561,6 @@ function buildBisetCardElement(bisetNum, group) {
       return `<option value="${safeM}" ${m === s.machine ? 'selected' : ''}>${safeM}</option>`;
     }).join('');
 
-    const checkBtnHTML = isLastExerciseInSet
-      ? `<button type="button" data-act="toggleBisetCompleted" data-arg="${bisetNum}" class="w-11 sm:w-12 h-11 rounded-xl flex items-center justify-center transition-ui shrink-0 active:scale-[0.97] ${
-          isBisetCompleted
-            ? 'bg-iosEmerald text-black shadow-md shadow-iosEmerald/30'
-            : 'bg-iosInput hover:bg-zinc-700 text-white border border-white/15'
-        }" title="Concluir Set ${bisetNum}" aria-label="${isBisetCompleted ? `Reabrir Set ${bisetNum}` : `Concluir Set ${bisetNum}`}">
-          <i data-lucide="check" class="w-5 h-5 stroke-[3]"></i>
-        </button>`
-      : '';
-
     const activeRir = (s.rir !== null && s.rir !== undefined && String(s.rir) !== '' && Number.isFinite(Number(s.rir)))
       ? Number(s.rir)
       : null;
@@ -564,23 +568,23 @@ function buildBisetCardElement(bisetNum, group) {
       const isSel = activeRir === val;
       const cls = isSel
         ? 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-extrabold text-xs bg-ringStand/20 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
-        : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-300 border border-white/10 hover:text-white active:scale-[0.97] transition-ui';
+        : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput/75 text-zinc-300 border border-transparent hover:text-white active:scale-[0.97] transition-ui';
       return `<button type="button" id="rirBtn-${s.index}-${val}" data-rir-chip="${val}" aria-pressed="${isSel ? 'true' : 'false'}" aria-label="RIR ${val} para ${safeMachineLabel}" data-act="toggleSetRir" data-arg="${s.index}" data-arg2="${val}" class="${cls}">${val}</button>`;
     }).join('');
 
     rowsHTML += `
-      <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-1.5 sm:p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35 border-iosEmerald/30' : 'bg-black/60 border-white/5'} ${isPR ? 'pr-record-row' : ''} border space-y-1.5">
+      <div id="setRow-${s.index}" data-pr-active="${isPR ? 'true' : 'false'}" class="p-2 rounded-xl transition-colors ${s.completed ? 'bg-black/35' : 'bg-black/55'} ${isPR ? 'pr-record-row border' : ''} space-y-2">
         
         <div class="flex items-center justify-between gap-1.5">
           <div class="relative flex-1 min-w-0">
-            <select data-chg="updateSetMachine" data-arg="${s.index}" aria-label="Máquina da série ${s.serie} do Set ${bisetNum}" class="w-full appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-lg pl-2.5 pr-6 py-2.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
+            <select data-chg="updateSetMachine" data-arg="${s.index}" aria-label="Máquina da série ${s.serie} do Set ${bisetNum}" class="w-full min-h-[44px] appearance-none bg-iosInput text-xs sm:text-sm font-bold text-white rounded-xl pl-3 pr-7 py-2.5 border border-white/10 focus:outline-none focus:border-ringMove truncate">
               ${machineOptions}
             </select>
-            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
           </div>
-          <div class="flex items-center gap-1 shrink-0">
+          <div class="flex items-center gap-1.5 shrink-0">
             <div class="flex flex-col items-end justify-center gap-0.5">
-              <span class="text-[11px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded border border-white/5">
+              <span class="text-[11px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded">
                 Últ: ${Number(s.lastW) || 0}kg×${Number(s.lastR) || 0}
               </span>
               <div class="flex items-center gap-1">
@@ -588,39 +592,35 @@ function buildBisetCardElement(bisetNum, group) {
                 ${progressionPill}
               </div>
             </div>
-            <button type="button" data-act="removeExerciseFromSet" data-arg="${s.index}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}" aria-label="Remover ${safeMachineLabel} do Set ${bisetNum}">
+            <button type="button" data-act="removeExerciseFromSet" data-arg="${s.index}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-ringMove/20 text-zinc-300 hover:text-ringMoveText flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir este exercício do Set ${bisetNum}" aria-label="Remover ${safeMachineLabel} do Set ${bisetNum}">
               <i data-lucide="x" class="w-4 h-4"></i>
             </button>
           </div>
         </div>
 
-        <div class="flex items-center gap-1 sm:gap-1.5">
-          <div class="grid grid-cols-2 gap-1 sm:gap-1.5 flex-1 min-w-0">
-            
-            <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
-              <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="-5" aria-label="Diminuir carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
-              <div class="flex-1 min-w-0 text-center px-0.5">
-                <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${safeMachineLabel}" data-chg="setExactWeight" data-arg="${s.index}" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
-                <span class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">kg</span>
-              </div>
-              <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="5" aria-label="Aumentar carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
+        <div class="grid grid-cols-2 gap-1.5">
+          
+          <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
+            <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="-5" aria-label="Diminuir carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
+            <div class="relative flex-1 min-w-0 flex items-center justify-center">
+              <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${safeMachineLabel}" data-chg="setExactWeight" data-arg="${s.index}" class="w-full min-h-[44px] bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums pb-3 pt-0.5" />
+              <span aria-hidden="true" class="pointer-events-none absolute bottom-1 inset-x-0 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none">kg</span>
             </div>
-
-            <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
-              <button type="button" data-act="adjustReps" data-arg="${s.index}" data-arg2="-1" aria-label="Diminuir repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
-              <div class="flex-1 min-w-0 text-center px-0.5">
-                <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${Number(s.reps) || 0}" aria-label="Repetições para ${safeMachineLabel}" data-chg="setExactReps" data-arg="${s.index}" class="w-full bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums leading-none" />
-                <span class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none mt-0.5">reps</span>
-              </div>
-              <button type="button" data-act="adjustReps" data-arg="${s.index}" data-arg2="1" aria-label="Aumentar repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
-            </div>
-
+            <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="5" aria-label="Aumentar carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
           </div>
 
-          ${checkBtnHTML}
+          <div class="flex items-center justify-between bg-iosCard p-0.5 rounded-xl border border-white/10 min-w-0">
+            <button type="button" data-act="adjustReps" data-arg="${s.index}" data-arg2="-1" aria-label="Diminuir repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-1</button>
+            <div class="relative flex-1 min-w-0 flex items-center justify-center">
+              <input id="repsInput-${s.index}" type="number" inputmode="numeric" step="1" value="${Number(s.reps) || 0}" aria-label="Repetições para ${safeMachineLabel}" data-chg="setExactReps" data-arg="${s.index}" class="w-full min-h-[44px] bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums pb-3 pt-0.5" />
+              <span aria-hidden="true" class="pointer-events-none absolute bottom-1 inset-x-0 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none">reps</span>
+            </div>
+            <button type="button" data-act="adjustReps" data-arg="${s.index}" data-arg2="1" aria-label="Aumentar repetições de ${safeMachineLabel} em 1" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+1</button>
+          </div>
+
         </div>
 
-        <div class="flex items-center gap-1.5 pt-0.5" role="group" aria-label="RIR opcional para ${safeMachineLabel}">
+        <div class="flex items-center gap-1.5" role="group" aria-label="RIR opcional para ${safeMachineLabel}">
           <span class="text-[11px] font-mono font-bold uppercase tracking-wider text-zinc-400 shrink-0 w-7">RIR</span>
           <div class="flex items-center gap-1 flex-1 min-w-0">
             ${rirChipsHTML}
@@ -632,19 +632,20 @@ function buildBisetCardElement(bisetNum, group) {
   });
 
   card.innerHTML = `
-    <div class="flex items-center justify-between mb-1.5 px-0.5 gap-1">
+    <div class="flex items-center justify-between mb-2 gap-1.5">
       <div class="flex items-center gap-1.5 min-w-0">
         <span class="text-xs font-extrabold uppercase tracking-wider text-white shrink-0">Set ${bisetNum}</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         ${addExBtnHTML}
+        ${setCompleteBtnHTML}
         ${collapseBtnHTML}
-        <button type="button" data-act="removeBiset" data-arg="${bisetNum}" class="w-11 h-11 text-zinc-400 hover:text-red-400 rounded-xl hover:bg-white/5 flex items-center justify-center transition-colors" title="Remover Set ${bisetNum} inteiro" aria-label="Remover Set ${bisetNum} inteiro">
+        <button type="button" data-act="removeBiset" data-arg="${bisetNum}" class="w-11 h-11 text-zinc-400 hover:text-ringMoveText rounded-xl hover:bg-ringMove/15 flex items-center justify-center transition-colors" title="Remover Set ${bisetNum} inteiro" aria-label="Remover Set ${bisetNum} inteiro">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
       </div>
     </div>
-    <div class="space-y-1.5">
+    <div class="space-y-2">
       ${rowsHTML}
     </div>
   `;
@@ -765,10 +766,14 @@ function setExactWeight(idx, val) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const parsed = Math.max(0, parseInt(String(val), 10) || 0);
-  appState.sets[idx].weight = parsed;
+  const snapped = Math.round(parsed / 5) * 5;
+  appState.sets[idx].weight = snapped;
   const inputEl = getInputEl(`weightInput-${idx}`);
-  if (inputEl && String(inputEl.value) !== String(parsed)) {
-    inputEl.value = String(parsed);
+  if (inputEl && String(inputEl.value) !== String(snapped)) {
+    inputEl.value = String(snapped);
+  }
+  if (snapped !== parsed && typeof showToast === 'function') {
+    showToast(`Carga ajustada para placa de 5 kg (${snapped} kg).`);
   }
   refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
@@ -824,7 +829,7 @@ function toggleSetRir(idx, rirVal) {
     btn.setAttribute('aria-pressed', isSel ? 'true' : 'false');
     btn.className = isSel
       ? 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-extrabold text-xs bg-ringStand/20 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
-      : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-300 border border-white/10 hover:text-white active:scale-[0.97] transition-ui';
+      : 'h-11 min-w-[44px] flex-1 rounded-xl font-mono font-bold text-xs bg-iosInput/75 text-zinc-300 border border-transparent hover:text-white active:scale-[0.97] transition-ui';
   }
   refreshSetPRUI(idx, !wasPR && isSetHistoricalPR(appState.sets[idx]));
   updateSummaryMetrics();
@@ -863,6 +868,8 @@ function toggleBisetCompleted(bisetNum) {
 }
 
 function toggleAllBisets() {
+  const prevCompleted = appState.sets.map(s => Boolean(s.completed));
+  const prevCollapsed = { ...(appState.collapsedBisets || {}) };
   const allDone = appState.sets.every(s => s.completed);
   const nextState = !allDone;
   appState.sets.forEach(s => {
@@ -872,6 +879,19 @@ function toggleAllBisets() {
   renderBisets();
   updateSummaryMetrics();
   syncState();
+  if (typeof showToast === 'function') {
+    showToast(nextState ? 'Todos os Sets marcados como concluídos.' : 'Marcações dos Sets limpas.', {
+      actionLabel: 'Desfazer',
+      durationMs: 6000,
+      onAction: () => {
+        appState.sets.forEach((s, i) => { s.completed = Boolean(prevCompleted[i]); });
+        appState.collapsedBisets = prevCollapsed;
+        renderBisets();
+        updateSummaryMetrics();
+        syncState();
+      }
+    });
+  }
 }
 
 function updateSummaryMetrics() {
@@ -903,11 +923,11 @@ function updateSummaryMetrics() {
   const ringTonEl = document.getElementById('ringTonnage');
   const ring1RMEl = document.getElementById('ring1RM');
   if (ringSetsEl) {
-    const c1 = 314.16;
+    const c1 = 326.73;
     ringSetsEl.style.strokeDashoffset = String(c1 - (c1 * Math.min(1, doneSetsCount / Math.max(1, totalSetsCount))));
   }
   if (ringTonEl) {
-    const c2 = 232.48;
+    const c2 = 257.61;
     const tonRatio = projectedTon > 0 ? Math.min(1, completedTon / projectedTon) : 0;
     ringTonEl.style.strokeDashoffset = String(c2 - (c2 * tonRatio));
   }
@@ -916,7 +936,7 @@ function updateSummaryMetrics() {
     : { indexPct: Math.min(100, (peak1RM / 120) * 100), ratio: Math.min(1, peak1RM / 120), prCount: 0 };
 
   if (ring1RMEl) {
-    const c3 = 150.80;
+    const c3 = 188.50;
     ring1RMEl.style.strokeDashoffset = String(c3 - (c3 * relStrength.ratio));
   }
 

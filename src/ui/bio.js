@@ -39,7 +39,10 @@ function autoCalcBMI(markDirty = false) {
   const hM = (profile.heightCm || 177) / 100;
   const bmi = Math.round((w / (hM * hM)) * 10) / 10;
   const bmiEl = getInputEl('bioBmi');
-  if (bmiEl) bmiEl.value = bmi.toFixed(1);
+  if (bmiEl) {
+    bmiEl.value = bmi.toFixed(1);
+    if (bmiEl.dataset) bmiEl.dataset.autoBmi = '1';
+  }
   if (markDirty) {
     appState.bioDirty = true;
     const b = document.getElementById('bioAutoFillBadge');
@@ -47,6 +50,27 @@ function autoCalcBMI(markDirty = false) {
     syncState();
   }
   updateBioAnalysis();
+}
+
+function applyBioLastValues() {
+  const fields = ['bioWeight', 'bioBmi', 'bioFat', 'bioMuscle', 'bioRm', 'bioAge', 'bioVisceral'];
+  let filled = 0;
+  fields.forEach(id => {
+    const el = getInputEl(id);
+    const val = el && el.dataset ? String(el.dataset.lastValue || '').trim() : '';
+    if (el && val !== '') {
+      el.value = val;
+      filled += 1;
+    }
+  });
+  if (filled > 0) {
+    appState.bioDirty = true;
+    const b = document.getElementById('bioAutoFillBadge');
+    if (b) b.classList.add('hidden');
+    updateBioAnalysis();
+    syncState();
+    if (typeof showToast === 'function') showToast('Última medição carregada para ajuste rápido.');
+  }
 }
 
 function collectCurrentPhysioInputs() {
@@ -283,7 +307,7 @@ function previewProfileZonesInModal() {
     maxHr: getInputVal('profileMaxHrInput')
   });
   const z = computeKarvonenZones(draft);
-  el.textContent = `Idade ${z.age}a • Z2 Karvonen: ${z.z2Min}–${z.z2Max} bpm • 4x4: ${z.hiitMin}–${z.hiitMax} bpm`;
+  el.innerHTML = `Idade ${Number(z.age)}a • Z2 Karvonen: <span class="whitespace-nowrap">${Number(z.z2Min)}–${Number(z.z2Max)} bpm</span> • 4x4: <span class="whitespace-nowrap">${Number(z.hiitMin)}–${Number(z.hiitMax)} bpm</span>`;
 }
 
 function applyTanakaMaxHrInModal() {
@@ -307,6 +331,13 @@ function updateBioAnalysis() {
   const visceral = rawVisc !== '' ? parseInt(rawVisc, 10) : NaN;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : { heightCm: 177 };
 
+  const bmiEl = getInputEl('bioBmi');
+  if (Number.isFinite(w) && w > 0 && bmiEl && (!bmiEl.value || bmiEl.dataset?.autoBmi === '1')) {
+    const hM = (profile.heightCm || 177) / 100;
+    bmiEl.value = (Math.round((w / (hM * hM)) * 10) / 10).toFixed(1);
+    if (bmiEl.dataset) bmiEl.dataset.autoBmi = '1';
+  }
+
   const heightBtn = document.getElementById('bioAutoHeightBtn');
   if (heightBtn) {
     heightBtn.textContent = `Auto (${(profile.heightCm / 100).toFixed(2).replace('.', ',')}m)`;
@@ -321,9 +352,24 @@ function updateBioAnalysis() {
   const hasW = Number.isFinite(w) && w > 0;
   const hasFat = Number.isFinite(fat) && fat > 0;
   const hasMus = Number.isFinite(muscle) && muscle > 0;
+  const bioHist = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.bioHistory))
+    ? dashboardData.bioHistory
+    : [];
+  const lastHist = bioHist.length > 0 ? bioHist[bioHist.length - 1] : null;
+  const refW = lastHist && Number(lastHist.weight) > 0 ? Number(lastHist.weight) : NaN;
+  const refMus = lastHist && Number(lastHist.muscle) > 0 ? Number(lastHist.muscle) : NaN;
+  const refFat = lastHist && Number(lastHist.fat) > 0 ? Number(lastHist.fat) : NaN;
 
-  if (musEl) musEl.textContent = (hasW && hasMus) ? `${(w * (muscle / 100)).toFixed(2).replace('.', ',')} kg` : '—';
-  if (fatEl) fatEl.textContent = (hasW && hasFat) ? `${(w * (fat / 100)).toFixed(2).replace('.', ',')} kg` : '—';
+  if (musEl) {
+    musEl.textContent = (hasW && hasMus)
+      ? `${(w * (muscle / 100)).toFixed(2).replace('.', ',')} kg`
+      : ((Number.isFinite(refW) && Number.isFinite(refMus)) ? `${(refW * (refMus / 100)).toFixed(2).replace('.', ',')} kg (últ.)` : '—');
+  }
+  if (fatEl) {
+    fatEl.textContent = (hasW && hasFat)
+      ? `${(w * (fat / 100)).toFixed(2).replace('.', ',')} kg`
+      : ((Number.isFinite(refW) && Number.isFinite(refFat)) ? `${(refW * (refFat / 100)).toFixed(2).replace('.', ',')} kg (últ.)` : '—');
+  }
 
   if (typeof computeBioTelemetry === 'function') {
     const curBio = hasW ? {

@@ -17,116 +17,122 @@
           <label for="sheetsWebhookInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">URL do Web App (Google Apps Script)</label>
           <span id="sheetsAutoUrlBadge" class="hidden text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 shrink-0">Automática via deploy</span>
         </div>
-        <input type="url" id="sheetsWebhookInput" autofocus value="" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
+        <input type="url" id="sheetsWebhookInput" value="" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="https://script.google.com/macros/s/.../exec" class="w-full min-h-[44px] bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
       </div>
 
       <div class="space-y-1.5">
         <label for="sheetsTokenInput" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">Token de Acesso (opcional • API_TOKEN no Apps Script)</label>
-        <input type="password" id="sheetsTokenInput" value="" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Opcional: só preencha se definiu API_TOKEN" class="w-full bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
+        <input type="password" id="sheetsTokenInput" value="" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="done" placeholder="Opcional: só preencha se definiu API_TOKEN" class="w-full min-h-[44px] bg-iosInput text-xs font-mono text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-iosEmerald" />
       </div>
 
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
+      <div class="bg-black/50 rounded-xl p-3 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-ringStand uppercase flex items-center gap-1">
-            <i data-lucide="user" class="w-3.5 h-3.5"></i> Perfil Fisiológico Local (IMC / Karvonen / VO2)
+          <span class="text-[11px] font-bold text-ringStand uppercase flex items-center gap-1 min-w-0">
+            <i data-lucide="user" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="truncate">Perfil Fisiológico Local</span>
           </span>
-          <button type="button" data-act="applyTanakaMaxHrInModal" class="px-3 py-2 rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-[11px] font-mono font-bold text-ringStand">Auto Tanaka</button>
+          <button type="button" data-act="applyTanakaMaxHrInModal" class="px-3 py-2 min-h-[44px] rounded-lg bg-ringStand/15 hover:bg-ringStand/25 text-[11px] font-mono font-bold text-ringStand whitespace-nowrap shrink-0">Auto Tanaka</button>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div>
             <label for="profileHeightInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Altura (cm)</label>
-            <input type="number" inputmode="numeric" id="profileHeightInput" min="120" max="230" value="177" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileHeightInput" min="120" max="230" value="177" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileBirthYearInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Ano Nasc.</label>
-            <input type="number" inputmode="numeric" id="profileBirthYearInput" min="1920" max="2012" value="1986" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileBirthYearInput" min="1920" max="2012" value="1986" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileRestingHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Repouso</label>
-            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="58" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="58" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileMaxHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Máx</label>
-            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" data-inp="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
           <div>
             <label for="profileSexInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Sexo (FRIEND)</label>
-            <select id="profileSexInput" data-chg="previewProfileZonesInModal" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10">
+            <select id="profileSexInput" data-chg="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10">
               <option value="M">Masc. (M)</option>
               <option value="F">Fem. (F)</option>
             </select>
           </div>
           <div>
             <label for="profileForcaTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Força/sem</label>
-            <input type="number" inputmode="numeric" id="profileForcaTargetInput" min="1" max="7" value="2" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileForcaTargetInput" min="1" max="7" value="2" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileHiitTargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta 4x4/sem</label>
-            <input type="number" inputmode="numeric" id="profileHiitTargetInput" min="0" max="7" value="1" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileHiitTargetInput" min="0" max="7" value="1" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileZ2TargetInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">Meta Z2 (min)</label>
-            <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
         </div>
-        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: 134–147 bpm • 4x4: 157–176 bpm</div>
+        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: <span class="whitespace-nowrap">134–147 bpm</span> • 4x4: <span class="whitespace-nowrap">157–176 bpm</span></div>
       </div>
 
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-ringExercise uppercase">Importar Séries Colando da Planilha</span>
-          <button type="button" data-act="importPastedSheetRows" class="px-3 py-2 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 text-[11px] font-bold text-ringExercise flex items-center gap-1 shrink-0">
-            <i data-lucide="check" class="w-3.5 h-3.5"></i> Processar Linhas
-          </button>
-        </div>
-        <p class="text-[11px] text-zinc-400">
-          Você também pode colar diretamente qualquer bloco de linhas (`Colunas B a F`) da aba `Treinos` para adicionar ao histórico:
-        </p>
-        <textarea id="pasteSheetRowsInput" aria-label="Colar linhas da planilha Google Sheets" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-1.5">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[11px] font-bold text-ringStand uppercase">Apps Script &amp; Manutenção Cloud</span>
-          <div class="flex items-center gap-1.5">
-            <button type="button" id="btnFixSheetFormulas" data-act="runRemoteSheetFormulaFix" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
-              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reparar Fórmulas
-            </button>
-            <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
-              <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ver Code.gs
-            </a>
-          </div>
-        </div>
-        <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻. Use "Reparar Fórmulas" para atualizar os KPIs da planilha remotamente.
-        </p>
-      </div>
-
-      <div class="bg-black/60 rounded-xl p-2.5 border border-white/10 space-y-2">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-[11px] font-bold text-iosIndigo uppercase">Backup Local v3 (JSON &amp; CSV)</span>
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <button type="button" data-act="exportConfigBackupJSON" class="px-3 py-2 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[11px] font-bold text-iosIndigo flex items-center gap-1">
-              <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON
-            </button>
-            <button type="button" data-act="exportHistoryCsvV3" data-arg="all" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
-              <i data-lucide="sheet" class="w-3.5 h-3.5"></i> CSV v3
-            </button>
-            <button type="button" data-act="triggerConfigBackupImport" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
-              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
-            </button>
-            <button type="button" data-act="openHistoryFromConfig" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 flex items-center gap-1">
-              <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Histórico
+      <details class="pl40-details bg-black/50 rounded-xl p-3 space-y-2">
+        <summary class="flex items-center justify-between gap-2 min-h-[44px] text-[11px] font-bold uppercase tracking-wider text-ringExercise">
+          <span>Importar Séries Colando da Planilha</span>
+          <i data-lucide="chevron-down" class="pl40-details-chevron w-4 h-4 text-zinc-400 transition-transform"></i>
+        </summary>
+        <div class="space-y-2 pt-1">
+          <div class="flex items-center justify-between gap-2">
+            <p class="text-[11px] text-zinc-400">Cole qualquer bloco de linhas (Colunas B a F da aba Treinos) para adicionar ao histórico:</p>
+            <button type="button" data-act="importPastedSheetRows" class="px-3 py-2 rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 text-[11px] font-bold text-ringExercise flex items-center gap-1 shrink-0 whitespace-nowrap">
+              <i data-lucide="check" class="w-3.5 h-3.5"></i> Processar
             </button>
           </div>
+          <textarea id="pasteSheetRowsInput" aria-label="Colar linhas da planilha Google Sheets" rows="2" placeholder="Ex: 11/11/2026	Série 1 (Set 1)	Arm curl	30	9..." class="w-full bg-iosInput text-[11px] font-mono text-white p-2 rounded-lg border border-white/10 focus:outline-none focus:border-ringExercise"></textarea>
         </div>
-        <p class="text-[11px] text-zinc-400 leading-relaxed">
-          Salva ou restaura catálogo, treino Base, perfil e histórico v3 (JSON) ou exporta planilhas CSV RFC-4180 sem fórmulas maliciosas (nunca exporta o API_TOKEN).
-        </p>
-        <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" data-chg="importConfigBackupFile" />
-      </div>
+      </details>
+
+      <details class="pl40-details bg-black/50 rounded-xl p-3 space-y-2">
+        <summary class="flex items-center justify-between gap-2 min-h-[44px] text-[11px] font-bold uppercase tracking-wider text-ringStand">
+          <span>Apps Script &amp; Backup Local v3 (JSON / CSV)</span>
+          <i data-lucide="chevron-down" class="pl40-details-chevron w-4 h-4 text-zinc-400 transition-transform"></i>
+        </summary>
+        <div class="space-y-3 pt-1">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" id="btnFixSheetFormulas" data-act="runRemoteSheetFormulaFix" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reparar Fórmulas
+              </button>
+              <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ver Code.gs
+              </a>
+            </div>
+            <p class="text-[11px] text-zinc-400 leading-relaxed">
+              Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻.
+            </p>
+          </div>
+
+          <div class="border-t border-white/10 pt-2.5 space-y-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <button type="button" data-act="exportConfigBackupJSON" class="px-3 py-2 rounded-lg bg-iosIndigo/20 hover:bg-iosIndigo/30 text-[11px] font-bold text-iosIndigo flex items-center gap-1">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> JSON
+              </button>
+              <button type="button" data-act="exportHistoryCsvV3" data-arg="all" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
+                <i data-lucide="sheet" class="w-3.5 h-3.5"></i> CSV v3
+              </button>
+              <button type="button" data-act="triggerConfigBackupImport" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Restaurar
+              </button>
+              <button type="button" data-act="openHistoryFromConfig" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 flex items-center gap-1">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> Histórico
+              </button>
+            </div>
+            <p class="text-[11px] text-zinc-400 leading-relaxed">
+              Salva ou restaura catálogo, treino Base, perfil e histórico v3 (JSON) ou exporta CSV RFC-4180 (nunca exporta o API_TOKEN).
+            </p>
+            <input type="file" id="configBackupFileInput" aria-label="Selecionar arquivo JSON de backup" accept=".json,application/json" class="hidden" data-chg="importConfigBackupFile" />
+          </div>
+        </div>
+      </details>
 
       <div id="pendingQueueBox" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl p-2.5 flex items-center justify-between gap-2">
         <div class="text-xs text-zinc-200">
@@ -136,9 +142,9 @@
         <button type="button" data-act="flushPendingSyncQueue" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-xs font-extrabold shrink-0">Reenviar Agora</button>
       </div>
 
-      <div id="deadLetterQueueBox" class="hidden bg-red-500/15 border border-red-500/40 rounded-xl p-2.5 space-y-2">
+      <div id="deadLetterQueueBox" class="hidden bg-ringMove/15 border border-ringMove/40 rounded-xl p-2.5 space-y-2">
         <div class="text-xs text-zinc-200">
-          <strong class="text-red-400 block">Envios Rejeitados (Erro de Validação)</strong>
+          <strong class="text-ringMoveText block">Envios Rejeitados (Erro de Validação)</strong>
           <span class="text-[11px] text-zinc-400">Removidos da fila automática. Você pode reenviar ou descartar:</span>
         </div>
         <div id="deadLetterQueueList" class="space-y-1.5"></div>
@@ -193,7 +199,10 @@
       </div>
 
       <div class="space-y-1.5">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 block">sRPE da Sessão (0–10 • opcional)</span>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300">sRPE da Sessão (0–10)</span>
+          <span class="text-[11px] font-mono text-zinc-400">0–2 Leve • 5–6 Mod • 7–8 Pesado • 9–10 Máx</span>
+        </div>
         <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE da sessão de 0 a 10">
           <button type="button" id="finishSrpeBtn-0" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="0" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
           <button type="button" id="finishSrpeBtn-1" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="1" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
@@ -291,8 +300,8 @@
 
   <!-- NATIVE DIALOG: GESTÃO DE HISTÓRICO v3 NA NUVEM (CRUD UUID + UNDO 6s + CSV) -->
   <dialog id="cloudHistoryModal" closedby="any" aria-labelledby="cloudHistoryModalTitle" class="dialog-modal">
-    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-lg w-full p-4 space-y-3 shadow-2xl overflow-y-auto max-h-[90dvh] modal-scroll-body">
-      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+    <div class="bg-iosCard border border-white/15 rounded-2xl max-w-lg w-full p-4 flex flex-col gap-3 shadow-2xl max-h-[90dvh]">
+      <div class="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5 shrink-0">
         <div class="min-w-0">
           <h2 id="cloudHistoryModalTitle" class="text-sm font-bold text-white flex items-center gap-1.5">
             <i data-lucide="calendar-clock" class="w-4 h-4 text-ringStand shrink-0"></i> Histórico v3 &amp; Exportação CSV
@@ -309,32 +318,32 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-1 overflow-x-auto pb-0.5 bg-black/70 p-1 rounded-xl border border-white/10" role="tablist" aria-label="Selecionar tabela v3">
-        <button type="button" role="tab" aria-selected="true" id="histTabBtn-hipertrofia" data-act="setHistoryModalTable" data-arg="hipertrofia" class="px-2.5 py-2 rounded-lg text-[11px] font-bold bg-iosInput text-white border border-ringMove/70 shrink-0">Hipertrofia</button>
-        <button type="button" role="tab" aria-selected="false" id="histTabBtn-hiit4x4" data-act="setHistoryModalTable" data-arg="hiit4x4" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">4x4</button>
-        <button type="button" role="tab" aria-selected="false" id="histTabBtn-zona2" data-act="setHistoryModalTable" data-arg="zona2" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Zona 2</button>
-        <button type="button" role="tab" aria-selected="false" id="histTabBtn-impedancia" data-act="setHistoryModalTable" data-arg="impedancia" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Impedância</button>
-        <button type="button" role="tab" aria-selected="false" id="histTabBtn-prontidao" data-act="setHistoryModalTable" data-arg="prontidao" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Prontidão</button>
-        <button type="button" role="tab" aria-selected="false" id="histTabBtn-sessoes" data-act="setHistoryModalTable" data-arg="sessoes" class="px-2.5 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 shrink-0">Sessões</button>
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-1 bg-black/70 p-1 rounded-xl border border-white/10 shrink-0" role="tablist" aria-label="Selecionar tabela v3">
+        <button type="button" role="tab" aria-selected="true" id="histTabBtn-hipertrofia" data-act="setHistoryModalTable" data-arg="hipertrofia" class="px-2 py-2 rounded-lg text-[11px] font-bold bg-iosInput text-white border border-ringMove/70 text-center truncate">Hipertrofia</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-hiit4x4" data-act="setHistoryModalTable" data-arg="hiit4x4" class="px-2 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 text-center truncate">4x4</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-zona2" data-act="setHistoryModalTable" data-arg="zona2" class="px-2 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 text-center truncate">Zona 2</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-impedancia" data-act="setHistoryModalTable" data-arg="impedancia" class="px-2 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 text-center truncate">Impedância</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-prontidao" data-act="setHistoryModalTable" data-arg="prontidao" class="px-2 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 text-center truncate">Prontidão</button>
+        <button type="button" role="tab" aria-selected="false" id="histTabBtn-sessoes" data-act="setHistoryModalTable" data-arg="sessoes" class="px-2 py-2 rounded-lg text-[11px] font-semibold text-zinc-400 text-center truncate">Sessões</button>
       </div>
 
-      <div>
+      <div class="shrink-0">
         <label for="cloudHistorySearchInput" class="sr-only">Filtrar registros por data ou exercício</label>
-        <input type="search" id="cloudHistorySearchInput" autofocus data-inp="setHistoryModalQuery" placeholder="Filtrar por data, máquina ou observação..." class="w-full bg-iosInput text-xs text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-ringStand" />
+        <input type="search" id="cloudHistorySearchInput" data-inp="setHistoryModalQuery" placeholder="Filtrar por data, máquina ou observação..." class="w-full min-h-[44px] bg-iosInput text-xs text-white px-3 py-2.5 rounded-xl border border-white/10 focus:outline-none focus:border-ringStand" />
       </div>
 
-      <div id="cloudHistoryStatusBanner" role="status" aria-live="polite" class="hidden"></div>
+      <div id="cloudHistoryStatusBanner" role="status" aria-live="polite" class="hidden shrink-0"></div>
 
-      <div id="cloudHistoryUndoBar" role="status" aria-live="polite" class="hidden bg-iosAmber/15 border border-iosAmber/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+      <div id="cloudHistoryUndoBar" role="status" aria-live="polite" class="hidden shrink-0 bg-iosAmber/15 border border-iosAmber/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
         <span id="cloudHistoryUndoText" class="text-xs font-medium text-zinc-100 truncate">Registro removido.</span>
         <button type="button" id="cloudHistoryUndoBtn" data-act="undoPendingHistoryDelete" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-xs font-extrabold shrink-0 min-h-[44px] flex items-center gap-1">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Desfazer (6s)
         </button>
       </div>
 
-      <div id="cloudHistoryList" class="space-y-2 max-h-[48dvh] overflow-y-auto pr-0.5"></div>
+      <div id="cloudHistoryList" class="space-y-2 flex-1 min-h-0 overflow-y-auto modal-scroll-body pr-0.5"></div>
 
-      <div class="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+      <div class="flex items-center justify-between gap-2 pt-2 border-t border-white/10 shrink-0">
         <button type="button" data-act="exportHistoryCsvV3" data-arg="all" class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-200 flex items-center gap-1.5">
           <i data-lucide="sheet" class="w-3.5 h-3.5"></i> CSV Completo
         </button>

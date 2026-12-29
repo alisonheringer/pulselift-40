@@ -130,10 +130,11 @@ function updateRecurringSyncStatusUI(sourceName, errorMsg = '') {
   const txtEl = document.getElementById('dashSyncStatusText');
   const dotEl = document.getElementById('dashSyncPulseDot');
   if (txtEl) {
+    const nowHm = formatTimeHHMMSS(Date.now()).slice(0, 5);
     if (errorMsg) {
-      txtEl.textContent = `${errorMsg} • usando ${sourceName}`;
+      txtEl.textContent = `${errorMsg} • ${sourceName}`;
     } else {
-      txtEl.textContent = `Sincronizado às ${formatTimeHHMMSS(Date.now())} (${sourceName}) • Atualiza ao abrir, concluir treino ou impedância`;
+      txtEl.textContent = `Sync ${nowHm} (${sourceName})`;
     }
   }
   if (dotEl) {
@@ -158,7 +159,7 @@ function applyBioAutoFill(force = false) {
   const setHint = (id, val) => {
     const el = getInputEl(id);
     if (el && val !== null && val !== undefined && !Number.isNaN(Number(val))) {
-      el.placeholder = String(val);
+      el.placeholder = `Últ: ${String(val).replace('.', ',')}`;
       if (el.dataset) el.dataset.lastValue = String(val);
     }
   };
@@ -193,7 +194,7 @@ function applyBioAutoFill(force = false) {
     if (badge) {
       const parts = String(lastBio.date || '').split('-');
       const shortDt = parts.length === 3 ? `${parts[2]}/${parts[1]}` : 'Última';
-      badge.textContent = `Ref: ${shortDt}`;
+      badge.textContent = `Repetir ${shortDt}`;
       badge.classList.remove('hidden');
     }
     updateBioAnalysis();
@@ -210,7 +211,7 @@ function applyHiitAutoSuggestion(force = false) {
     const setZ2Hint = (id, val) => {
       const el = getInputEl(id);
       if (el && val !== null && val !== undefined && val !== '' && !Number.isNaN(Number(val))) {
-        el.placeholder = String(val);
+        el.placeholder = `Últ: ${String(val).replace('.', ',')}`;
         if (el.dataset) el.dataset.lastValue = String(val);
       }
     };
@@ -233,15 +234,15 @@ function applyHiitAutoSuggestion(force = false) {
     const canProgress = Boolean(evalLast && evalLast.canProgress);
     const targetSpeed = (evalLast && evalLast.suggestedNextSpeed) ? evalLast.suggestedNextSpeed : baseSpeed;
 
-    /** @param {string} id @param {any} val */
-    const setHint = (id, val) => {
+    /** @param {string} id @param {any} val @param {string} [prefix] */
+    const setHint = (id, val, prefix = 'Últ') => {
       const el = getInputEl(id);
       if (el && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) > 0) {
-        el.placeholder = String(val);
+        el.placeholder = `${prefix}: ${String(val).replace('.', ',')}`;
         if (el.dataset) el.dataset.lastValue = String(val);
       }
     };
-    if (targetSpeed > 0) setHint('hiitSpeedTiro', targetSpeed.toFixed(1));
+    if (targetSpeed > 0) setHint('hiitSpeedTiro', targetSpeed.toFixed(1), canProgress ? 'Sug' : 'Últ');
     if (lastHiit.speedDesc != null) setHint('hiitSpeedDesc', Number(lastHiit.speedDesc).toFixed(1));
     if (lastHiit.fcMedia != null) setHint('hiitFcMedia', Math.round(Number(lastHiit.fcMedia)));
     if (lastHiit.fcFinal != null) setHint('hiitFcFinal', Math.round(Number(lastHiit.fcFinal)));
@@ -249,11 +250,11 @@ function applyHiitAutoSuggestion(force = false) {
 
     if (badge && baseSpeed > 0) {
       if (canProgress) {
-        badge.textContent = `Sugerido (+0,3 → ${targetSpeed.toFixed(1).replace('.', ',')})`;
-        badge.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/30 shrink-0';
+        badge.textContent = `Sug: ${targetSpeed.toFixed(1).replace('.', ',')}`;
+        badge.className = 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-iosEmerald border border-iosEmerald/40 shrink-0 transition-ui active:scale-[0.97]';
       } else {
-        badge.textContent = `Mantido (${baseSpeed.toFixed(1).replace('.', ',')})`;
-        badge.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-iosAmber/20 text-iosAmber border border-iosAmber/30 shrink-0';
+        badge.textContent = `Últ: ${baseSpeed.toFixed(1).replace('.', ',')}`;
+        badge.className = 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-iosAmber/20 hover:bg-iosAmber/30 text-iosAmber border border-iosAmber/40 shrink-0 transition-ui active:scale-[0.97]';
       }
     }
     updateHiitAnalysis();

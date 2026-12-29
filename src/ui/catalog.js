@@ -110,7 +110,7 @@ function renderCatalogList() {
   MACHINE_CATALOG.forEach((machineName, idx) => {
     const inUseCount = appState.sets.filter(s => s.machine === machineName).length;
     const usageBadge = inUseCount > 0
-      ? `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-300 border border-white/5 shrink-0">${inUseCount}x</span>`
+      ? `<span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-zinc-300 shrink-0">${inUseCount}× hoje</span>`
       : '';
 
     const pr = getMachineBestPR(machineName);
@@ -125,7 +125,7 @@ function renderCatalogList() {
     )).join('');
 
     const item = document.createElement('div');
-    item.className = 'bg-black/50 hover:bg-black/70 px-3 py-2.5 rounded-xl border border-white/5 transition-colors space-y-2';
+    item.className = 'bg-black/50 hover:bg-black/70 px-3 py-2.5 rounded-xl transition-colors space-y-2';
     item.setAttribute('data-catalog-machine', machineName);
     item.innerHTML = `
       <div class="flex items-center justify-between gap-2 min-w-0">
@@ -138,7 +138,7 @@ function renderCatalogList() {
       </div>
       <div class="flex items-center justify-between gap-1.5">
         <div class="relative flex-1 min-w-0">
-          <select data-chg="changeCatalogMachineAxis" data-arg="${idx}" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-2.5 border focus:outline-none focus:border-iosIndigo truncate">
+          <select data-chg="changeCatalogMachineAxis" data-arg="${idx}" aria-label="Eixo biomecânico de ${escapeHtml(machineName)}" class="w-full min-h-[44px] appearance-none bg-iosInput text-[11px] font-mono font-semibold ${isCustomAxis ? 'text-iosIndigo border-iosIndigo/40' : 'text-zinc-200 border-white/10'} rounded-lg pl-2.5 pr-6 py-2.5 border focus:outline-none focus:border-iosIndigo truncate">
             ${selectOptions}
           </select>
           <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"></i>
@@ -147,7 +147,7 @@ function renderCatalogList() {
           <i data-lucide="bar-chart-3" class="w-3.5 h-3.5"></i>
           <span>Gráfico</span>
         </button>
-        <button type="button" data-act="removeCatalogExercise" data-arg="${idx}" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
+        <button type="button" data-act="removeCatalogExercise" data-arg="${idx}" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-ringMove/20 text-zinc-300 hover:text-ringMoveText flex items-center justify-center shrink-0 active:scale-[0.97] transition-ui" title="Excluir exercício" aria-label="Excluir ${escapeHtml(machineName)}">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
         </button>
       </div>
@@ -213,11 +213,28 @@ function removeCatalogExercise(index) {
 }
 
 function resetCatalogDefault() {
+  const prevCatalog = [...MACHINE_CATALOG];
+  const prevOverrides = { ...(appState.machineAxisOverrides || {}) };
   MACHINE_CATALOG = [...DEFAULT_MACHINE_CATALOG];
   appState.machineAxisOverrides = {};
-  saveCatalog();
+  saveCatalog(false);
   renderCatalogList();
   renderBisets();
   if (typeof renderDashboard === 'function') renderDashboard();
-  showToast('Catálogo padrão restaurado.');
+  showToast('Catálogo padrão restaurado.', {
+    actionLabel: 'Desfazer',
+    durationMs: 6000,
+    onAction: () => {
+      MACHINE_CATALOG = prevCatalog;
+      appState.machineAxisOverrides = prevOverrides;
+      saveCatalog(true);
+      renderCatalogList();
+      renderBisets();
+      if (typeof renderDashboard === 'function') renderDashboard();
+      showToast('Catálogo anterior restaurado.');
+    },
+    onExpire: () => {
+      if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+    }
+  });
 }

@@ -351,8 +351,8 @@ function applyFormValues(forms) {
 function updateAutoSaveBadge(ts) {
   const badge = document.getElementById('autoSaveBadge');
   if (!badge) return;
-  const { doneSetsCount } = getCompletedSetsCount();
-  badge.textContent = `Salvo ${formatTimeHHMMSS(ts || Date.now())} • ${doneSetsCount} Set${doneSetsCount === 1 ? '' : 's'}`;
+  const hhmm = formatTimeHHMMSS(ts || Date.now()).slice(0, 5);
+  badge.textContent = `Salvo ${hhmm}`;
 }
 
 async function findBestSavedSnapshot() {

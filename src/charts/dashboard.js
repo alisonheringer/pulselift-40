@@ -204,7 +204,7 @@ function renderAlertBoxesHTML(alertsArray) {
       emerald: 'bg-iosEmerald/15 border-iosEmerald/40 text-iosEmerald',
       amber: 'bg-iosAmber/15 border-iosAmber/40 text-iosAmber',
       red: 'bg-ringMove/15 border-ringMove/40 text-ringMoveText',
-      blue: 'bg-iosBlue/15 border-iosBlue/40 text-blue-400'
+      blue: 'bg-iosBlue/15 border-iosBlue/40 text-iosBlue'
     };
     const cls = toneMap[a.tone] || toneMap.blue;
     return `
@@ -284,25 +284,25 @@ function renderDashboardWeeklyRings() {
   const ariaSummary = `Anéis semanais dos últimos 7 dias: Força ${summary.forcaCount} de ${summary.forcaTarget}, 4x4 ${summary.hiitCount} de ${summary.hiitTarget}, Zona 2 ${summary.z2Minutes} de ${summary.z2MinTarget} minutos`;
 
   container.innerHTML = `
-    <div class="bg-iosCard rounded-2xl p-3 border border-white/10 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+    <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-ringExercise">Anéis Semanais (7d)</span>
+        <button type="button" data-act="openSheetsConfigModal" class="px-3 min-h-[44px] rounded-xl bg-iosInput hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0 transition-ui active:scale-[0.97]">Metas</button>
+      </div>
       <div class="flex items-center gap-3 min-w-0">
         <svg viewBox="0 0 88 88" class="w-20 h-20 shrink-0" role="img" aria-label="${escapeHtml(ariaSummary)}">
           ${ringsSvgParts}
-          <text x="44" y="47" text-anchor="middle" fill="#FFFFFF" font-size="13" font-weight="800" font-family="ui-monospace, monospace">${summary.closedCount}/3</text>
+          <text x="44" y="47" text-anchor="middle" fill="#F5F5F7" font-size="13" font-weight="800" font-family="ui-monospace, monospace">${summary.closedCount}/3</text>
         </svg>
-        <div class="min-w-0 space-y-1">
-          <div class="text-[11px] font-bold uppercase tracking-wider text-ringExercise">Anéis Semanais (7d)</div>
-          <div class="grid grid-cols-3 gap-2">
-            ${summary.rings.map(r => `
-              <div class="bg-black/50 rounded-xl px-2 py-1.5 border border-white/10">
-                <div class="text-[11px] font-bold truncate" style="color:${escapeHtml(r.color)}">${escapeHtml(r.label)}</div>
-                <div class="text-xs font-mono font-extrabold text-white tabular-nums">${r.value}/${r.target}${escapeHtml(r.unit)}</div>
-              </div>
-            `).join('')}
-          </div>
+        <div class="grid grid-cols-3 gap-2 flex-1 min-w-0">
+          ${summary.rings.map(r => `
+            <div class="bg-black/45 rounded-xl px-2 py-2">
+              <div class="text-[11px] font-bold truncate" style="color:${escapeHtml(r.color)}">${escapeHtml(r.label)}</div>
+              <div class="text-xs font-mono font-extrabold text-white tabular-nums mt-0.5">${r.value}/${r.target}${escapeHtml(r.unit)}</div>
+            </div>
+          `).join('')}
         </div>
       </div>
-      <button type="button" data-act="openSheetsConfigModal" class="px-3 py-2 rounded-xl bg-iosInput hover:bg-zinc-700 text-[11px] font-bold text-zinc-200 shrink-0 transition-ui active:scale-[0.97]">Metas</button>
     </div>
   `;
 }
@@ -324,7 +324,7 @@ function renderDashboardVolumeAndSrpe() {
       .sort((a, b) => b.hardSets - a.hardSets);
 
     const rowsHtml = activeGroups.length > 0
-      ? activeGroups.slice(0, 6).map(g => {
+      ? activeGroups.map(g => {
           const pct = Math.min(100, Math.round((g.hardSets / 20) * 100));
           const barColor = g.status === 'optimal'
             ? 'bg-iosEmerald'
@@ -382,19 +382,19 @@ function renderDashboardVolumeAndSrpe() {
           <span class="text-[11px] font-mono font-bold text-zinc-300 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">${escapeHtml(deltaTxt)}</span>
         </div>
         <div class="grid grid-cols-2 gap-2">
-          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+          <div class="bg-black/45 rounded-xl p-2.5">
             <span class="text-[11px] uppercase text-zinc-400 block">Semana Atual</span>
             <strong class="text-base font-mono font-extrabold text-white tabular-nums">${load.hasData ? `${load.weekLoad.toLocaleString('pt-BR')} UA` : '—'}</strong>
           </div>
-          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+          <div class="bg-black/45 rounded-xl p-2.5">
             <span class="text-[11px] uppercase text-zinc-400 block">Média 4 Sem.</span>
             <strong class="text-base font-mono font-extrabold text-ringStand tabular-nums">${load.hasData ? `${load.fourWeekAvg.toLocaleString('pt-BR')} UA` : '—'}</strong>
           </div>
-          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+          <div class="bg-black/45 rounded-xl p-2.5">
             <span class="text-[11px] uppercase text-zinc-400 block">Monotonia</span>
             <strong class="text-sm font-mono font-bold text-white tabular-nums">${monoTxt}</strong>
           </div>
-          <div class="bg-black/40 rounded-xl p-2 border border-white/5">
+          <div class="bg-black/45 rounded-xl p-2.5">
             <span class="text-[11px] uppercase text-zinc-400 block">Strain (7d)</span>
             <strong class="text-sm font-mono font-bold text-zinc-200 tabular-nums">${strainTxt}</strong>
           </div>
@@ -545,7 +545,7 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
   }
 
   // --- MODO GERAL (TODAS AS MÁQUINAS) ---
-  setTxt('dashHipCardTitle', 'Hipertrofia • Evolução de Volume e Força');
+  setTxt('dashHipCardTitle', 'Hipertrofia • Volume & 1RM');
   if (hipLegendEl) {
     hipLegendEl.innerHTML = `
       <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringMove inline-block"></span>Coluna: Tonelagem (kg)</span>
@@ -553,35 +553,58 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     `;
   }
 
+  /** @param {HypertrophySession | null | undefined} s */
+  const sessionTonnage = (s) => {
+    if (!s) return 0;
+    const direct = Number(s.tonnage);
+    if (Number.isFinite(direct) && direct > 0) return direct;
+    if (Array.isArray(s.sets) && s.sets.length > 0) {
+      return s.sets.reduce((acc, st) => acc + ((Number(st.weight) || 0) * (Number(st.reps) || 0)), 0);
+    }
+    return 0;
+  };
+
   const hipBuckets = bucketizeRecords(hipCurr, 'dateISO', periodKey).map(b => {
-    const avgTon = b.records.reduce((acc, r) => acc + (r.tonnage || 0), 0) / b.records.length;
-    const maxRM = Math.max(...b.records.map(r => r.peak1RM || 0));
+    const avgTon = b.records.reduce((acc, r) => acc + sessionTonnage(r), 0) / b.records.length;
+    const maxRM = Math.max(...b.records.map(r => Number(r.peak1RM) || 0));
     return { label: b.label, tonnage: Math.round(avgTon), peak1RM: Number(maxRM.toFixed(1)) };
   });
 
   const currAvgTon = hipCurr.length > 0
-    ? Math.round(hipCurr.reduce((a, b) => a + b.tonnage, 0) / hipCurr.length)
+    ? Math.round(hipCurr.reduce((a, b) => a + sessionTonnage(b), 0) / hipCurr.length)
     : 0;
   const prevAvgTon = hipPrev.length > 0
-    ? Math.round(hipPrev.reduce((a, b) => a + b.tonnage, 0) / hipPrev.length)
+    ? Math.round(hipPrev.reduce((a, b) => a + sessionTonnage(b), 0) / hipPrev.length)
     : 0;
   const currPeakRM = hipCurr.length > 0
-    ? Math.max(...hipCurr.map(s => s.peak1RM || 0))
+    ? Math.max(...hipCurr.map(s => Number(s.peak1RM) || 0))
     : 0;
 
-  setTxt('dashHipMainVal', currAvgTon > 0 ? `${currAvgTon.toLocaleString('pt-BR')} kg/treino` : 'Sem registros');
+  setTxt('dashHipMainVal', hipCurr.length > 0
+    ? (currAvgTon > 0 ? `${currAvgTon.toLocaleString('pt-BR')} kg/treino` : `${hipCurr.length} sessão(ões)`)
+    : 'Sem registros');
   setTxt('dashHipSubVal', currPeakRM > 0 ? `1RM Pico: ${currPeakRM.toFixed(1).replace('.', ',')} kg • ${hipCurr.length} dia(s)` : 'Aguardando sessões');
 
-  if (hipPrev.length > 0 && prevAvgTon > 0) {
+  if (hipPrev.length > 0 && prevAvgTon > 0 && currAvgTon > 0) {
     const pct = ((currAvgTon - prevAvgTon) / prevAvgTon) * 100;
     const sign = pct >= 0 ? '+' : '';
     setTxt('dashHipDeltaBadge', `${sign}${pct.toFixed(1).replace('.', ',')}% ${labelComp}`);
   } else if (hipCurr.length >= 2) {
-    const firstTon = hipCurr[0].tonnage;
-    const lastTon = hipCurr[hipCurr.length - 1].tonnage;
-    const pct = ((lastTon - firstTon) / firstTon) * 100;
-    const sign = pct >= 0 ? '+' : '';
-    setTxt('dashHipDeltaBadge', `${sign}${pct.toFixed(1).replace('.', ',')}% no período`);
+    const firstTon = sessionTonnage(hipCurr[0]);
+    const lastTon = sessionTonnage(hipCurr[hipCurr.length - 1]);
+    const firstRM = Number(hipCurr[0].peak1RM) || 0;
+    const lastRM = Number(hipCurr[hipCurr.length - 1].peak1RM) || 0;
+    if (firstTon > 0) {
+      const pct = ((lastTon - firstTon) / firstTon) * 100;
+      const sign = pct >= 0 ? '+' : '';
+      setTxt('dashHipDeltaBadge', `${sign}${pct.toFixed(1).replace('.', ',')}% no período`);
+    } else if (firstRM > 0) {
+      const pctRM = ((lastRM - firstRM) / firstRM) * 100;
+      const sign = pctRM >= 0 ? '+' : '';
+      setTxt('dashHipDeltaBadge', `${sign}${pctRM.toFixed(1).replace('.', ',')}% 1RM`);
+    } else {
+      setTxt('dashHipDeltaBadge', `Base inicial (${labelComp})`);
+    }
   } else {
     setTxt('dashHipDeltaBadge', `Base inicial (${labelComp})`);
   }
@@ -679,9 +702,18 @@ function renderDashboard() {
   const count30 = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('30d').currStart, getPeriodWindows('30d').currEnd).length;
   const count6m = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('6m').currStart, getPeriodWindows('6m').currEnd).length;
   const count12m = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('12m').currStart, getPeriodWindows('12m').currEnd).length;
-  setTxt('dashPeriodSub-30d', `Por dia (${count30} leit.)`);
-  setTxt('dashPeriodSub-6m', `Por sem. (${count6m} leit.)`);
-  setTxt('dashPeriodSub-12m', `Por mês (${count12m} leit.)`);
+  setTxt('dashPeriodSub-30d', `${count30} leit.`);
+  setTxt('dashPeriodSub-6m', `${count6m} leit.`);
+  setTxt('dashPeriodSub-12m', `${count12m} leit.`);
+
+  const totalAllRecords = (dashboardData.hypertrophySessions || []).length
+    + (dashboardData.hiitSessions || []).length
+    + (dashboardData.z2Sessions || []).length
+    + (dashboardData.bioHistory || []).length;
+  const emptyWelcomeEl = document.getElementById('dashEmptyWelcome');
+  if (emptyWelcomeEl) {
+    emptyWelcomeEl.classList.toggle('hidden', totalAllRecords > 0);
+  }
 
   const hipCurr = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', currStart, currEnd);
   const hipPrev = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', prevStart, prevEnd);
@@ -698,5 +730,5 @@ function renderDashboard() {
   renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt);
   renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt);
 
-  safeCreateIcons(document.getElementById('tab-dashboard'));
+  safeCreateIcons(document.getElementById('view-dashboard'));
 }

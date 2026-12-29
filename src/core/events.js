@@ -54,6 +54,19 @@ function dispatchDeclarativeClick(el) {
     case 'stepHiitField':
       if (typeof stepHiitField === 'function') stepHiitField(arg, parseFloat(arg2));
       break;
+    case 'applyHiitSuggestionValue':
+      if (typeof applyHiitSuggestionValue === 'function') applyHiitSuggestionValue();
+      break;
+    case 'applyBioLastValues':
+      if (typeof applyBioLastValues === 'function') applyBioLastValues();
+      break;
+    case 'scrollToDashboardCard': {
+      const targetEl = arg ? document.getElementById(arg) : null;
+      if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      break;
+    }
     case 'setZone2Surface':
       if (typeof setZone2Surface === 'function') setZone2Surface(arg);
       break;

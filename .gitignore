@@ -17,3 +17,6 @@ Thumbs.db
 .vscode/
 .idea/
 node_modules/
+
+# Impeccable local-only config (keep shared .impeccable/ artifacts committed)
+.impeccable/config.local.json

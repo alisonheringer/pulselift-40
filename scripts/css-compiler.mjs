@@ -135,6 +135,7 @@ const MAX_WIDTHS = {
   '2xl': '42rem',
   '3xl': '48rem',
   '4xl': '56rem',
+  '5xl': '64rem',
   full: '100%',
   none: 'none'
 };
@@ -208,6 +209,7 @@ function compileUtilityDeclaration(rawBase) {
     inline: 'display: inline;',
     flex: 'display: flex;',
     'inline-flex': 'display: inline-flex;',
+    'inset-x-0': 'left: 0px; right: 0px;',
     grid: 'display: grid;',
     hidden: 'display: none;',
     static: 'position: static;',

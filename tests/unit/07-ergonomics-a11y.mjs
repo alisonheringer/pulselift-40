@@ -80,15 +80,25 @@ export function register(test) {
       assert.ok(ratio >= 4.5, `Black on ${bgKey} (${tokens[bgKey]}) must be >= 4.5:1, got ${ratio.toFixed(2)}:1`);
     }
 
-    // Static scan across src/ for low-contrast zinc-500, white-on-raw-ringMove, and sub-11px labels
+    // Static scan across src/ for low-contrast zinc-500, white-on-raw-ringMove, off-palette hues, and sub-11px labels
     const srcFiles = walkFiles(path.join(ROOT, 'src')).filter(f => /\.(html|js|css)$/.test(f));
+    const offPaletteHueRe = /\b(?:bg|text|border)-(?:red|pink|emerald|cyan|teal|purple|amber|blue)-(?:400|500|600|700)\b/;
     for (const f of srcFiles) {
       const content = fs.readFileSync(f, 'utf8');
       const rel = path.relative(ROOT, f);
       assert.ok(!content.includes('text-zinc-500'), `Low-contrast text-zinc-500 found in ${rel}`);
       assert.ok(!/bg-ringMove\s+text-white/.test(content), `Low-contrast bg-ringMove text-white found in ${rel}`);
       assert.ok(!/text-\[(?:8|9|10)px\]/.test(content), `Sub-11px typography found in ${rel}`);
+      assert.ok(!offPaletteHueRe.test(content), `Off-palette raw Tailwind hue found in ${rel}; use semantic OLED tokens`);
     }
+
+    // Impeccable visual regression guards (legacy copy, version drift, nested catalog scroll, 44px form floor)
+    const shellCheck = readSrc('src/ui/shell.html');
+    const bentoCheck = readSrc('src/charts/bento.js');
+    assert.ok(!shellCheck.includes('(P\u00e1gina1)') && !shellCheck.includes('Pagina1'), 'Legacy sheet name (Pagina1) must not appear in UI');
+    assert.ok(!bentoCheck.includes('Score Motor 2.1'), 'Stale Score Motor 2.1 label must not appear in bento.js');
+    assert.ok(!/id="catalogListContainer"[^>]*max-h-\[55vh\]/.test(shellCheck), 'Catalog list must not be trapped in a nested 55vh scroll box');
+    assert.ok(/select\s*\{[\s\S]*?min-height:\s*44px/.test(css), 'Form inputs and selects must enforce 44px minimum height in theme.css');
   });
 
   // 7.1, 7.3, 7.4, 7.6 Structural DOM & CSS checks

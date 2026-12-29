@@ -40,6 +40,46 @@ header {
   position: relative;
   padding-top: max(0.5rem, env(safe-area-inset-top, 0px));
 }
+.pl40-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.5rem;
+}
+.pl40-header-brand {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pl40-header-actions {
+  order: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+.pl40-header-meta {
+  order: 3;
+  flex: 1 0 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+}
+@media (min-width: 640px) {
+  .pl40-header-row {
+    flex-wrap: nowrap;
+  }
+  .pl40-header-meta {
+    order: 2;
+    flex: 0 0 auto;
+    justify-content: flex-end;
+  }
+  .pl40-header-actions {
+    order: 3;
+  }
+}
 button,
 a,
 [role="button"],
@@ -51,6 +91,20 @@ button,
 [role="button"] {
   min-width: 44px;
   min-height: 44px;
+}
+input[type="text"],
+input[type="number"],
+input[type="url"],
+input[type="password"],
+input[type="search"],
+input[type="date"],
+select {
+  min-height: 44px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #A1A1AA;
+  font-weight: 500;
 }
 button,
 [role="button"],
@@ -90,12 +144,18 @@ nav button {
   -webkit-backdrop-filter: saturate(200%) blur(28px);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
-.modal-scroll-body,
-#catalogListContainer {
+.modal-scroll-body {
   overscroll-behavior: contain;
 }
-#bisetsContainer {
-  min-height: 760px;
+details.pl40-details > summary {
+  list-style: none;
+  cursor: pointer;
+}
+details.pl40-details > summary::-webkit-details-marker {
+  display: none;
+}
+details.pl40-details[open] .pl40-details-chevron {
+  transform: rotate(180deg);
 }
 .defer-below-fold {
   content-visibility: auto;
@@ -142,27 +202,20 @@ dialog.readiness-sheet[open] {
   justify-content: center;
 }
 @media (min-width: 640px) {
-  dialog.dialog-modal {
-  padding: 0.75rem;
-  border: none;
-  background: transparent;
-  color: #F5F5F7;
-  max-width: 100%;
-  width: 100%;
-  max-height: 100dvh;
-  margin: auto;
-}
-dialog.dialog-modal[open] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-dialog.readiness-sheet {
+  dialog.readiness-sheet {
     margin: auto;
     max-width: 30rem;
   }
   dialog.readiness-sheet[open] {
     align-items: center;
+  }
+}
+@media (min-width: 768px) {
+  body {
+    padding-bottom: 2.5rem;
+  }
+  .toast-safe {
+    bottom: 1.5rem;
   }
 }
 ::-webkit-scrollbar {
@@ -259,7 +312,7 @@ input[type=number] {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 7px;
+  font-size: 11px;
   line-height: 1;
   font-weight: 800;
 }

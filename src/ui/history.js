@@ -21,7 +21,7 @@ function setCloudHistoryStatus(message, tone = 'info') {
     return;
   }
   const toneCls = tone === 'error'
-    ? 'bg-red-500/15 border-red-500/40 text-red-300'
+    ? 'bg-ringMove/15 border-ringMove/40 text-ringMoveText'
     : tone === 'warn'
       ? 'bg-iosAmber/15 border-iosAmber/40 text-iosAmber'
       : 'bg-iosEmerald/15 border-iosEmerald/40 text-iosEmerald';
@@ -216,7 +216,7 @@ function buildInlineEditFormHTML(tableKey, rec) {
   const field = (name, label, value, type = 'number', extra = '') => `
     <div>
       <label class="text-[11px] font-bold uppercase text-zinc-400 block mb-0.5">${escapeHtml(label)}</label>
-      <input type="${type}" data-hist-field="${name}" value="${esc(value)}" ${extra} class="w-full bg-iosInput text-xs font-mono text-white px-2.5 py-2 rounded-lg border border-white/15 focus:outline-none focus:border-iosEmerald" />
+      <input type="${type}" data-hist-field="${name}" value="${esc(value)}" ${extra} class="w-full min-h-[44px] bg-iosInput text-xs font-mono text-white px-2.5 py-2 rounded-lg border border-white/15 focus:outline-none focus:border-iosEmerald" />
     </div>`;
 
   let fieldsHTML = field('dateISO', 'Data', raw.dateISO || raw.date || '', 'date');
@@ -288,11 +288,11 @@ function renderSingleHistoryRecordCardHTML(tableKey, rec) {
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">${escapeHtml(rec.subtitle)}</p>
         </div>
-        <div class="flex items-center gap-1 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
           <button type="button" data-act="startEditHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Editar registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-zinc-700 text-zinc-200 flex items-center justify-center active:scale-[0.97] transition-ui">
-            <i data-lucide="sliders" class="w-4 h-4"></i>
+            <i data-lucide="pencil" class="w-4 h-4"></i>
           </button>
-          <button type="button" data-act="requestDeleteHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Excluir registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-300 hover:text-red-400 flex items-center justify-center active:scale-[0.97] transition-ui">
+          <button type="button" data-act="requestDeleteHistoryRecord" data-arg="${safeTable}" data-arg2="${safeId}" aria-label="Excluir registro de ${dateBR}" class="w-11 h-11 rounded-xl bg-iosInput hover:bg-ringMove/20 text-zinc-300 hover:text-ringMoveText flex items-center justify-center active:scale-[0.97] transition-ui">
             <i data-lucide="trash-2" class="w-4 h-4"></i>
           </button>
         </div>
@@ -350,7 +350,7 @@ function renderCloudHistoryModalList() {
                 <span class="text-[11px] font-mono text-zinc-400">• ${seriesLabel} • ${tonLabel}</span>
               </div>
             </div>
-            <button type="button" data-act="requestDeleteHistorySession" data-arg="${safeGroupKey}" aria-label="Excluir sessão de ${dateBR} (${seriesLabel})" class="px-2.5 min-h-[44px] rounded-xl bg-iosInput hover:bg-red-500/20 text-zinc-200 hover:text-red-400 text-[11px] font-bold flex items-center gap-1.5 shrink-0 active:scale-[0.97] transition-ui">
+            <button type="button" data-act="requestDeleteHistorySession" data-arg="${safeGroupKey}" aria-label="Excluir sessão de ${dateBR} (${seriesLabel})" class="px-2.5 min-h-[44px] rounded-xl bg-iosInput hover:bg-ringMove/20 text-zinc-200 hover:text-ringMoveText text-[11px] font-bold flex items-center gap-1.5 shrink-0 active:scale-[0.97] transition-ui">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               <span>Excluir sessão</span>
             </button>

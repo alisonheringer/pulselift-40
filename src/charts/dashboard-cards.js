@@ -172,14 +172,22 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   }
 
   const hiitBuckets = bucketizeRecords(hiitCurr, 'dateISO', periodKey).map(b => {
-    const avgSpd = b.records.reduce((a, r) => a + (r.speedTiro || 0), 0) / b.records.length;
-    const avgDrop = b.records.reduce((a, r) => a + (r.dropBpm || 0), 0) / b.records.length;
-    const avgFcFinal = b.records.reduce((a, r) => a + (r.fcFinal || 168), 0) / b.records.length;
+    const avgSpd = b.records.reduce((a, r) => a + (Number(r.speedTiro) || 0), 0) / b.records.length;
+    const avgDrop = b.records.reduce((a, r) => {
+      const h = typeof normalizeHrr60 === 'function' ? normalizeHrr60(r) : null;
+      const d = (h && h.dropBpm !== null) ? h.dropBpm : (Number(r.dropBpm) || Number(r.hrr60) || 0);
+      return a + d;
+    }, 0) / b.records.length;
+    const avgFcFinal = b.records.reduce((a, r) => a + (Number(r.fcFinal) || 168), 0) / b.records.length;
     const vo2 = computeOperationalVO2(avgSpd, avgFcFinal, getUserProfile());
     return { label: b.label, dropBpm: Math.round(avgDrop), speedTiro: Number(avgSpd.toFixed(1)), vo2Max: vo2.vo2MaxEst };
   });
 
   const lastHiit = hiitCurr.length > 0 ? hiitCurr[hiitCurr.length - 1] : (dashboardData.hiitSessions[dashboardData.hiitSessions.length - 1] || null);
+  const lastHrrNorm = lastHiit && typeof normalizeHrr60 === 'function' ? normalizeHrr60(lastHiit) : null;
+  const lastDropVal = (lastHrrNorm && lastHrrNorm.dropBpm !== null)
+    ? lastHrrNorm.dropBpm
+    : (lastHiit && Number.isFinite(Number(lastHiit.dropBpm)) ? Number(lastHiit.dropBpm) : null);
   const profileObj = getUserProfile();
   const lastVo2 = lastHiit ? computeOperationalVO2(lastHiit.speedTiro, lastHiit.fcFinal || 168, profileObj) : null;
   const lastFriend = (lastVo2 && lastVo2.vo2MaxEst > 0 && typeof lookupFriend2022Vo2Percentile === 'function')
@@ -187,7 +195,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
     : null;
   setTxt('dashCardioMainVal', lastHiit ? `${lastHiit.speedTiro.toFixed(1).replace('.', ',')} km/h` : 'Sem registros');
   setTxt('dashCardioSubVal', lastHiit
-    ? `Queda HRR60: ${lastHiit.dropBpm} bpm${lastVo2 && lastVo2.vo2MaxEst ? ` • VO2 ~${lastVo2.vo2MaxEst.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
+    ? `${lastDropVal !== null ? `Queda HRR60: ${Math.round(lastDropVal)} bpm` : 'HRR60: —'}${lastVo2 && lastVo2.vo2MaxEst ? ` • VO2 ~${lastVo2.vo2MaxEst.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
     : 'Aguardando sessões');
 
   if (hiitPrev.length > 0 && hiitCurr.length > 0) {

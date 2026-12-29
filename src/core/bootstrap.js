@@ -30,14 +30,29 @@ function switchTab(tabKey, shouldSync = true) {
     if (!views[k] || !btns[k]) return;
     if (k === tabKey) {
       views[k].classList.remove('hidden');
-      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-ringMoveText transition-ui active:scale-[0.97]';
+      btns[k].className = 'flex flex-col items-center justify-center py-1 px-0.5 rounded-2xl text-ringMoveText transition-ui active:scale-[0.97]';
       btns[k].setAttribute('aria-current', 'page');
     } else {
       views[k].classList.add('hidden');
-      btns[k].className = 'flex flex-col items-center justify-center py-1 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]';
+      btns[k].className = 'flex flex-col items-center justify-center py-1 px-0.5 rounded-2xl text-zinc-400 hover:text-zinc-200 transition-ui active:scale-[0.97]';
       btns[k].removeAttribute('aria-current');
     }
+    const deskBtn = document.getElementById(`deskTabBtn-${k}`);
+    if (deskBtn) {
+      if (k === tabKey) {
+        deskBtn.className = 'px-3 py-2 min-h-[44px] rounded-xl text-xs font-bold bg-iosInput text-ringMoveText border border-ringMove/50 transition-ui active:scale-[0.97]';
+        deskBtn.setAttribute('aria-current', 'page');
+      } else {
+        deskBtn.className = 'px-3 py-2 min-h-[44px] rounded-xl text-xs font-semibold text-zinc-400 hover:text-white hover:bg-white/5 border border-transparent transition-ui active:scale-[0.97]';
+        deskBtn.removeAttribute('aria-current');
+      }
+    }
   });
+
+  const dateWrap = document.getElementById('workoutDateWrap');
+  if (dateWrap) {
+    dateWrap.classList.toggle('hidden', tabKey !== 'hipertrofia');
+  }
 
   if (tabKey === 'dashboard') {
     renderDashboard();
@@ -162,6 +177,9 @@ function hideToastNotification() {
   }
 }
 
+/** @type {Array<{ onAction: () => void, onExpire: (() => void) | null }>} */
+let pendingUndoStack = [];
+
 /**
  * @param {string} msg
  * @param {Record<string, any> | null} [options]
@@ -172,19 +190,41 @@ function showToast(msg, options = null) {
   const actionBtn = document.getElementById('toastActionBtn');
   if (!toast || !msgEl) return;
 
+  const opts = (options && typeof options === 'object') ? options : {};
+  const hasAction = Boolean(opts.actionLabel && typeof opts.onAction === 'function');
+  const isUndoAction = hasAction && String(opts.actionLabel).toLowerCase() === 'desfazer';
+
   if (toastTimeout) {
     clearTimeout(toastTimeout);
     toastTimeout = null;
   }
-  if (typeof pendingToastExpire === 'function') {
-    const flushExpire = pendingToastExpire;
-    pendingToastExpire = null;
-    try { flushExpire(); } catch (e) {}
+
+  if (isUndoAction) {
+    pendingUndoStack.push({
+      onAction: opts.onAction,
+      onExpire: typeof opts.onExpire === 'function' ? opts.onExpire : null
+    });
+  } else {
+    if (pendingUndoStack.length > 0) {
+      const toExpire = pendingUndoStack.splice(0);
+      toExpire.forEach(item => {
+        if (typeof item.onExpire === 'function') {
+          try { item.onExpire(); } catch (e) {}
+        }
+      });
+    }
+    if (typeof pendingToastExpire === 'function') {
+      const flushExpire = pendingToastExpire;
+      pendingToastExpire = null;
+      try { flushExpire(); } catch (e) {}
+    }
   }
 
-  const opts = (options && typeof options === 'object') ? options : {};
-  const hasAction = Boolean(opts.actionLabel && typeof opts.onAction === 'function');
   const durationMs = Number(opts.durationMs) > 0 ? Number(opts.durationMs) : (hasAction ? 6000 : 2600);
+  const undoCount = pendingUndoStack.length;
+  const effectiveLabel = isUndoAction && undoCount > 1
+    ? `Desfazer (${undoCount})`
+    : String(opts.actionLabel || '');
 
   msgEl.textContent = msg;
   if (typeof document !== 'undefined' && typeof document.ariaNotify === 'function') {
@@ -195,7 +235,7 @@ function showToast(msg, options = null) {
 
   if (actionBtn) {
     if (hasAction) {
-      actionBtn.textContent = String(opts.actionLabel);
+      actionBtn.textContent = effectiveLabel;
       actionBtn.classList.remove('hidden');
       toast.classList.remove('pointer-events-none');
       toast.classList.add('pointer-events-auto');
@@ -206,7 +246,14 @@ function showToast(msg, options = null) {
         }
         pendingToastExpire = null;
         hideToastNotification();
-        try { opts.onAction(); } catch (e) {}
+        if (isUndoAction && pendingUndoStack.length > 0) {
+          const stack = pendingUndoStack.splice(0).reverse();
+          stack.forEach(item => {
+            try { item.onAction(); } catch (e) {}
+          });
+        } else {
+          try { opts.onAction(); } catch (e) {}
+        }
       };
     } else {
       actionBtn.classList.add('hidden');
@@ -219,7 +266,7 @@ function showToast(msg, options = null) {
   toast.classList.remove('opacity-0', 'translate-y-2');
   toast.classList.add('opacity-100', 'translate-y-0');
 
-  if (typeof opts.onExpire === 'function') {
+  if (!isUndoAction && typeof opts.onExpire === 'function') {
     pendingToastExpire = opts.onExpire;
   }
 
@@ -234,7 +281,13 @@ function showToast(msg, options = null) {
       toastTimeout = null;
       const expireFn = pendingToastExpire;
       pendingToastExpire = null;
+      const expiredStack = pendingUndoStack.splice(0);
       hideToastNotification();
+      expiredStack.forEach(item => {
+        if (typeof item.onExpire === 'function') {
+          try { item.onExpire(); } catch (e) {}
+        }
+      });
       if (typeof expireFn === 'function') {
         try { expireFn(); } catch (e) {}
       }
@@ -340,6 +393,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       normalizeSetsOrder();
       applyFormValues(bestSnapshot.forms);
 
+      const hasDoneSets = appState.sets.some(s => s.completed);
+      const hasCloudLast = Boolean(LAST_WORKOUT_DATE_FULL || LAST_WORKOUT_DATE_SHORT);
+      if (!hasDoneSets && hasCloudLast && (appState.activePreset === 'suggested' || appState.activePreset === 'last')) {
+        const expectedPool = appState.activePreset === 'suggested' ? SUGGESTED_WORKOUT_SETS : LAST_WORKOUT_SETS;
+        if (Array.isArray(expectedPool) && expectedPool.length > 0 && appState.sets.length !== expectedPool.length) {
+          applySessionPresetData(appState.activePreset, false);
+        }
+      }
+
       updatePresetButtonsUI(appState.activePreset);
       updatePresetHeaderCards();
       renderCatalogList();
@@ -370,6 +432,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     registerPwaServiceWorker();
     renderDashboard();
     safeCreateIcons();
+
+    const morningDlg = document.getElementById('morningReadinessModal');
+    if (morningDlg) {
+      morningDlg.addEventListener('close', () => {
+        if (typeof stopMorningRmssdCapture === 'function') stopMorningRmssdCapture(false);
+      });
+    }
 
     // Progressive-enhancement light-dismiss fallback for <dialog closedby="any"> (Safari)
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {

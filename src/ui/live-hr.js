@@ -355,7 +355,7 @@ function renderLiveHrPanel() {
             <button type="button" id="btnBleNextInterval" data-act="markNextHiitInterval" class="py-2.5 px-3 rounded-xl bg-iosInput hover:bg-zinc-700 text-xs font-bold text-white border border-white/10 transition-ui active:scale-[0.97]">Próximo tiro</button>
             <button type="button" id="btnBleEffortEnd" data-act="startAutoHrr60Capture" class="py-2.5 px-3 rounded-xl bg-iosAmber/20 hover:bg-iosAmber/30 text-xs font-bold text-iosAmber border border-iosAmber/40 transition-ui active:scale-[0.97]">Fim do esforço</button>
           ` : ''}
-          <button type="button" id="btnBleAutoFill" data-act="finishLiveBleSessionAndAutoFill" class="py-2.5 px-3 rounded-xl bg-iosEmerald text-black text-xs font-extrabold transition-ui active:scale-[0.97] ${mode === '4x4' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-3'}">Encerrar e Preencher</button>
+          <button type="button" id="btnBleAutoFill" data-act="finishLiveBleSessionAndAutoFill" class="py-2.5 px-3 rounded-xl bg-iosEmerald text-black text-xs font-extrabold transition-ui active:scale-[0.97] ${mode === '4x4' ? 'col-span-2 sm:col-span-1' : 'col-span-2 sm:col-span-3'}">Parar Cinta e Preencher</button>
         </div>
       ` : ''}
     </div>

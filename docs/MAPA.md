@@ -15,10 +15,10 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | Arquivo | Linhas | Responsabilidade e Ancoras Principais |
 | :--- | :---: | :--- |
 | `src/data/schema.js` | 196 | Contrato `SCHEMA_PL40` (espelhado em `Code.gs`), constantes e catalogo padrao (DEFAULT_MACHINE_CATALOG (`L87`)) |
-| `src/data/icons.js` | 50 | Mapa de SVGs Lucide inline usados no build Zero-CDN |
-| `src/styles/theme.css` | 322 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
-| `src/ui/shell.html` | 941 | Hipertrofia (`L111`) · Cardio (`L262`) · Bio (`L497`) · Dashboard (`L653`) · Catalogo (`L857`) |
-| `src/ui/modals.html` | 345 | SheetsModal (`L2`) · ProtectModal (`L155`) · FinishModal (`L172`) · ReadinessSheet (`L226`) · MorningModal (`L275`) · HistoryModal (`L293`) |
+| `src/data/icons.js` | 51 | Mapa de SVGs Lucide inline usados no build Zero-CDN |
+| `src/styles/theme.css` | 375 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
+| `src/ui/shell.html` | 952 | Hipertrofia (`L108`) · Cardio (`L258`) · Bio (`L490`) · Dashboard (`L647`) · Catalogo (`L870`) |
+| `src/ui/modals.html` | 354 | SheetsModal (`L2`) · ProtectModal (`L161`) · FinishModal (`L178`) · ReadinessSheet (`L235`) · MorningModal (`L284`) · HistoryModal (`L302`) |
 | `src/core/physiology.js` | 601 | `estimate1RM` (`L160`), `computeProgressionStep` (`L173`), `computeTimeAwareEWMA` (`L225`), `normalizeHrr60` (`L419`), `evaluateHiitSession` (`L459`), `computeZone2Efficiency` (`L536`) |
 | `src/core/physiology-load.js` | 693 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L140`), `computeWeeklyMuscleVolume` (`L493`), `computeSessionRpeLoad` (`L598`) |
 | `src/core/hr-analytics.js` | 613 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L208`), `computeRmssdFromRR` (`L251`), `lookupFriend2022Vo2Percentile` (`L304`), `computeWeeklyRingsSummary` (`L372`), `computeMorningReadinessStatus` (`L485`) |
@@ -27,20 +27,20 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/persistence.js` | 1035 | `saveCloudHistoryCache` (`L78`), `syncState` (`L140`), `enqueuePendingSync` (`L439`), `flushPendingSyncQueue` (`L496`), `buildConfigBackupPayload` (`L606`) |
 | `src/core/sync-config.js` | 374 | `syncPreferencesToCloud` (`L83`), `runRemoteSheetFormulaFix` (`L112`), `saveSheetsWebhookUrl` (`L252`), `renderDeadLetterQueueBox` (`L311`) |
 | `src/core/sync-payload.js` | 561 | `sanitizeSessionMeta` (`L9`), `openSessionFinishModal` (`L74`), `buildPayloadForTarget` (`L184`) |
-| `src/core/sync.js` | 788 | `applyNewLastWorkoutData` (`L45`), `applyHiitAutoSuggestion` (`L203`), `computeIncrementalSinceISO` (`L321`), `syncFromGoogleSheets` (`L432`), `submitToSheets` (`L525`) |
+| `src/core/sync.js` | 789 | `applyNewLastWorkoutData` (`L45`), `applyHiitAutoSuggestion` (`L204`), `computeIncrementalSinceISO` (`L322`), `syncFromGoogleSheets` (`L433`), `submitToSheets` (`L526`) |
 | `src/core/history-crud.js` | 943 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L308`), `applyLocalHistoryUpdate` (`L619`), `applyLocalHistoryDelete` (`L571`), `sendCloudRowUpdate` (`L820`), `sendCloudRowDelete` (`L854`) |
-| `src/core/events.js` | 375 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L243`), `initEventDelegation` (`L326`) |
-| `src/core/bootstrap.js` | 471 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L169`), `initApp` |
-| `src/ui/hypertrophy.js` | 967 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L114`), `renderBisets` (`L684`), `updateSummaryMetrics` (`L877`) |
-| `src/ui/cardio.js` | 281 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L185`) |
+| `src/core/events.js` | 388 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L256`), `initEventDelegation` (`L339`) |
+| `src/core/bootstrap.js` | 540 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
+| `src/ui/hypertrophy.js` | 987 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L120`), `renderBisets` (`L685`), `updateSummaryMetrics` (`L897`) |
+| `src/ui/cardio.js` | 310 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L210`) |
 | `src/ui/live-hr.js` | 568 | `connectBleHeartRate` (`L89`), `startAutoHrr60Capture` (`L120`), `finishLiveBleSessionAndAutoFill` (`L172`), `renderLiveHrPanel` (`L274`), `openMorningReadinessModal` (`L370`) |
-| `src/ui/bio.js` | 355 | `collectCurrentPhysioInputs` (`L52`), `renderReadinessBottomSheetContent` (`L91`), `updateMotorReadinessUI` (`L164`), `updateBioAnalysis` (`L298`) |
-| `src/ui/catalog.js` | 224 | `getMachineBestPR` (`L15`), `setMachineAxisTag` (`L49`), `renderCatalogList` (`L89`) |
+| `src/ui/bio.js` | 401 | `collectCurrentPhysioInputs` (`L76`), `renderReadinessBottomSheetContent` (`L115`), `updateMotorReadinessUI` (`L188`), `updateBioAnalysis` (`L322`) |
+| `src/ui/catalog.js` | 241 | `getMachineBestPR` (`L15`), `setMachineAxisTag` (`L49`), `renderCatalogList` (`L89`) |
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
-| `src/charts/bento.js` | 405 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L93`), `computeBiomechanicalRadarData` (`L261`), `buildBiomechanicalRadarSVG` (`L310`) |
-| `src/charts/svg-engine.js` | 1103 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L900`), `buildMachineDrilldownSeries` (`L1048`) |
-| `src/charts/dashboard.js` | 703 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L414`), `renderDashboard` (`L676`) |
-| `src/charts/dashboard-cards.js` | 545 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L303`) |
+| `src/charts/bento.js` | 414 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L101`), `computeBiomechanicalRadarData` (`L269`), `buildBiomechanicalRadarSVG` (`L318`) |
+| `src/charts/svg-engine.js` | 1109 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
+| `src/charts/dashboard.js` | 735 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L414`), `renderDashboard` (`L699`) |
+| `src/charts/dashboard-cards.js` | 553 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L311`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
@@ -56,7 +56,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `scripts/build.mjs` | 194 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L107`), `build` (`L109`) |
 | `scripts/build-gas.mjs` | 80 | `GAS_MODULES` (`L14`), `buildGas` (`L47`) |
 | `scripts/minify-js.mjs` | 349 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L335`) |
-| `scripts/css-compiler.mjs` | 745 | `compileUtilityDeclaration` (`L195`), `compileUtilitiesCSS` (`L638`) |
+| `scripts/css-compiler.mjs` | 747 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L640`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
@@ -68,7 +68,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/04-ci-and-sync.mjs` | 257 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/05-physiology-and-v2.mjs` | 429 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/06-science-v3.mjs` | 303 | Suite unitaria ASCII puro (7 teste(s)) |
-| `tests/unit/07-ergonomics-a11y.mjs` | 224 | Suite unitaria ASCII puro (3 teste(s)) |
+| `tests/unit/07-ergonomics-a11y.mjs` | 234 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/08-schema-v3.mjs` | 553 | Suite unitaria ASCII puro (5 teste(s)) |
 | `tests/unit/09-telemetry-ble.mjs` | 448 | Suite unitaria ASCII puro (7 teste(s)) |
 | `tests/unit/10-v31-hardening-and-sync.mjs` | 341 | Suite unitaria ASCII puro (5 teste(s)) |

@@ -22,10 +22,18 @@ function buildReadinessRingWidgetHTML(readiness) {
     verde: '#30D158',
     amarelo: '#FF9F0A',
     protecao: '#FA114F',
-    sem_dados: '#71717A'
+    sem_dados: '#52525B'
+  };
+  /** @type {Record<string, string>} */
+  const textColorMap = {
+    verde: '#30D158',
+    amarelo: '#FF9F0A',
+    protecao: '#FF5C85',
+    sem_dados: '#A1A1AA'
   };
   const hasScore = r.score !== null && r.score !== undefined && Number.isFinite(Number(r.score));
-  const ringColor = strokeMap[r.tier] || '#71717A';
+  const ringColor = strokeMap[r.tier] || '#52525B';
+  const badgeTextColor = textColorMap[r.tier] || '#A1A1AA';
   const radius = 32;
   const circ = 2 * Math.PI * radius;
   const pct = hasScore ? Math.max(0, Math.min(100, Number(r.score))) : 0;
@@ -57,9 +65,9 @@ function buildReadinessRingWidgetHTML(readiness) {
     <button type="button" data-act="openReadinessBottomSheet" class="bento-card w-full text-left bg-iosCard hover:bg-iosCardElevated active:scale-[0.98] transition-ui rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5 h-full">
       <div class="flex items-center justify-between gap-2 w-full">
         <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300 flex items-center gap-1">
-          <i data-lucide="gauge" class="w-3.5 h-3.5 text-ringStand"></i> Score Motor 2.1
+          <i data-lucide="gauge" class="w-3.5 h-3.5 text-ringStand"></i> Score Motor
         </span>
-        <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10" style="color:${ringColor}">${escapeHtml(r.label || 'Sem dados')}</span>
+        <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10" style="color:${badgeTextColor}">${escapeHtml(r.label || 'Sem dados')}</span>
       </div>
 
       <div class="flex items-center gap-3 w-full">
@@ -202,8 +210,8 @@ function buildConsistencyHeatmapHTML(heatmapData) {
       const cell = hm.days[w * 7 + d];
       if (!cell) continue;
       const bg = colorByLevel[cell.level] || colorByLevel[0];
-      const glow = cell.level === 3 ? 'border:1px solid #FFFFFF;' : '';
-      const border = cell.level === 0 ? 'border:1px solid rgba(255,255,255,0.08);' : (cell.level === 2 ? 'border:1px solid rgba(48,209,88,0.8);' : '');
+      const glow = cell.level === 3 ? 'border:1px solid #F5F5F7;' : '';
+      const border = cell.level === 0 ? 'border:1px solid #38383A;' : (cell.level === 2 ? 'border:1px solid rgba(48,209,88,0.8);' : '');
       const glyph = glyphByLevel[cell.level] || '';
       colCells += `<div role="gridcell" tabindex="0" class="heatmap-cell w-full aspect-square rounded-[3px] transition-ui cursor-pointer" data-heatmap-cell="1" data-act="inspectHeatmapCell" data-date="${escapeHtml(cell.iso)}" data-level="${cell.level}" data-summary="${escapeHtml(cell.summary)}" aria-label="${escapeHtml(cell.summary)}" style="background-color:${bg};${border}${glow}">${glyph}</div>`;
     }
@@ -217,31 +225,31 @@ function buildConsistencyHeatmapHTML(heatmapData) {
     <div class="bento-card bg-iosCard rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2 h-full">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[11px] font-bold uppercase tracking-wider text-iosEmerald flex items-center gap-1">
-          <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Consistência • 12 Semanas
+          <i data-lucide="calendar" class="w-3.5 h-3.5"></i> Consistência • 12 Sem.
         </span>
-        <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 tabular-nums">${hm.activeDays}d • ${hm.weeklyStreak} sem.</span>
+        <span class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-iosEmerald/15 text-iosEmerald border border-iosEmerald/30 tabular-nums shrink-0">${hm.activeDays}d • ${hm.weeklyStreak} sem.</span>
       </div>
 
       <div class="flex items-stretch gap-1.5">
-        <div class="flex flex-col justify-between text-[11px] font-mono text-zinc-400 py-0.5 select-none">
-          <span>S</span>
-          <span>Q</span>
-          <span>S</span>
-          <span>D</span>
+        <div class="flex flex-col justify-between text-[11px] font-mono text-zinc-400 py-0.5 select-none leading-none">
+          <span>Seg</span>
+          <span>Qua</span>
+          <span>Sex</span>
+          <span>Dom</span>
         </div>
         <div class="grid grid-cols-12 gap-1 flex-1" role="grid" aria-label="Matriz de consistência de 12 semanas">
           ${colsHTML}
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-2 border-t border-white/5 pt-1.5 text-[11px] font-mono">
+      <div class="flex items-center justify-between gap-2 border-t border-white/10 pt-1.5 text-[11px] font-mono">
         <span id="dashHeatmapReadout" aria-live="polite" class="text-zinc-300 truncate">${escapeHtml(defaultReadout)}</span>
         <div class="flex items-center gap-1 shrink-0 text-zinc-400">
           <span>-</span>
-          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px]" data-level="0" style="background-color:#141416;border:1px solid rgba(255,255,255,0.12)" aria-hidden="true"></span>
-          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-white/85" data-level="1" style="background-color:rgba(0,245,234,0.38)" aria-hidden="true">·</span>
-          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-black/80" data-level="2" style="background-color:#30D158" aria-hidden="true">▪</span>
-          <span class="heatmap-cell w-2.5 h-2.5 rounded-[2px] text-black" data-level="3" style="background-color:#A4FF00;border:1px solid #FFFFFF" aria-hidden="true">◆</span>
+          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="0" style="background-color:#141416;border:1px solid #38383A" aria-hidden="true"></span>
+          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="1" style="background-color:rgba(0,245,234,0.45)" aria-hidden="true"></span>
+          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="2" style="background-color:#30D158" aria-hidden="true"></span>
+          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="3" style="background-color:#A4FF00;border:1px solid #F5F5F7" aria-hidden="true"></span>
           <span>+</span>
         </div>
       </div>
@@ -309,9 +317,9 @@ function computeBiomechanicalRadarData(sessions) {
 /** @param {ReturnType<typeof computeBiomechanicalRadarData> | null | undefined} radarData */
 function buildBiomechanicalRadarSVG(radarData) {
   const rd = radarData || computeBiomechanicalRadarData([]);
-  const cx = 130;
-  const cy = 96;
-  const maxR = 64;
+  const cx = 160;
+  const cy = 112;
+  const maxR = 66;
 
   /** @param {number} angleDeg @param {number} ratio */
   const pointFor = (angleDeg, ratio) => {
@@ -344,9 +352,9 @@ function buildBiomechanicalRadarSVG(radarData) {
     spokesSVG += `<line x1="${cx}" y1="${cy}" x2="${outer.x.toFixed(1)}" y2="${outer.y.toFixed(1)}" stroke="rgba(255,255,255,0.09)" stroke-width="1" />`;
 
     const lblPt = pointFor(ax.angleDeg, 1.24);
-    const anchor = Math.abs(lblPt.x - cx) < 8 ? 'middle' : (lblPt.x > cx ? 'start' : 'end');
-    const dy = lblPt.y < cy - 35 ? '-2' : (lblPt.y > cy + 35 ? '6' : '3');
-    labelsSVG += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + Number(dy)).toFixed(1)}" fill="#D4D4D8" font-size="8.2" font-weight="600" font-family="SF Mono, monospace" text-anchor="${anchor}">${escapeHtml(ax.label)} (${ax.sets})</text>`;
+    const anchor = Math.abs(lblPt.x - cx) < 10 ? 'middle' : (lblPt.x > cx ? 'start' : 'end');
+    const dy = lblPt.y < cy - 42 ? '-4' : (lblPt.y > cy + 42 ? '11' : '4');
+    labelsSVG += `<text x="${lblPt.x.toFixed(1)}" y="${(lblPt.y + Number(dy)).toFixed(1)}" fill="#D4D4D8" font-size="11" font-weight="600" font-family="SF Mono, monospace" text-anchor="${anchor}">${escapeHtml(ax.label)} (${ax.sets})</text>`;
 
     const valRatio = rd.totalSets > 0 ? Math.max(0.12, ax.normalized) : 0.12;
     const dp = pointFor(ax.angleDeg, valRatio);
@@ -361,8 +369,9 @@ function buildBiomechanicalRadarSVG(radarData) {
     }
   });
 
+  const coreNote = rd.coreSets > 0 ? ` + ${rd.coreSets} Core` : '';
   const insightText = rd.totalSets > 0 && rd.weakest
-    ? `Foco sugerido: ${rd.weakest.label} (${rd.weakest.sets} séries)`
+    ? `Foco sugerido: ${rd.weakest.label} (${rd.weakest.sets} sér.)`
     : 'Aguardando sessões de hipertrofia';
 
   const radarAria = rd.totalSets > 0 && rd.weakest && rd.strongest
@@ -375,11 +384,11 @@ function buildBiomechanicalRadarSVG(radarData) {
         <span class="text-[11px] font-bold uppercase tracking-wider text-ringStand flex items-center gap-1">
           <i data-lucide="target" class="w-3.5 h-3.5"></i> Radar Muscular • ${rd.axes.length} Grupos
         </span>
-        <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${rd.totalSets} séries</span>
+        <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${rd.totalSets} sér.${coreNote}</span>
       </div>
 
       <div class="w-full flex items-center justify-center">
-        <svg viewBox="0 0 260 192" class="w-full max-w-[260px] h-40 overflow-visible" role="img" aria-label="${escapeHtml(radarAria)}">
+        <svg viewBox="0 0 320 224" class="w-full max-w-[300px] h-44 overflow-visible" role="img" aria-label="${escapeHtml(radarAria)}">
           <title>${escapeHtml(radarAria)}</title>
           <defs>
             <linearGradient id="pl40RadarGrad" x1="0%" y1="0%" x2="100%" y2="100%">

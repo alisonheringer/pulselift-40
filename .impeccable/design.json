@@ -1,0 +1,277 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-28T23:40:00-03:00",
+  "title": "Design System: PulseLift 40",
+  "extensions": {
+    "colorMeta": {
+      "oled-black": {
+        "role": "neutral",
+        "displayName": "OLED Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#0A0A0B",
+          "#141416",
+          "#1C1C1E",
+          "#242426",
+          "#2C2C2E",
+          "#38383A",
+          "#52525B"
+        ]
+      },
+      "card-surface": {
+        "role": "neutral",
+        "displayName": "Card Surface",
+        "canonical": "#1C1C1E",
+        "tonalRamp": [
+          "#0E0E10",
+          "#161618",
+          "#1C1C1E",
+          "#242426",
+          "#2C2C2E",
+          "#3A3A3C",
+          "#545458",
+          "#8E8E93"
+        ]
+      },
+      "ring-move-fill": {
+        "role": "primary",
+        "displayName": "Move Action Fill",
+        "canonical": "#C80A3C",
+        "tonalRamp": [
+          "#3D0312",
+          "#6E0521",
+          "#9B082E",
+          "#C80A3C",
+          "#FA114F",
+          "#FF5C85",
+          "#FF9BB5",
+          "#FFD6E1"
+        ]
+      },
+      "ring-exercise": {
+        "role": "secondary",
+        "displayName": "Exercise Lime",
+        "canonical": "#A4FF00",
+        "tonalRamp": [
+          "#1C2E00",
+          "#345400",
+          "#528500",
+          "#76BF00",
+          "#A4FF00",
+          "#C0FF4D",
+          "#DCFF99",
+          "#F0FFD6"
+        ]
+      },
+      "ring-stand": {
+        "role": "secondary",
+        "displayName": "Stand Cyan",
+        "canonical": "#00F5EA",
+        "tonalRamp": [
+          "#002E2C",
+          "#005955",
+          "#008A84",
+          "#00C2B9",
+          "#00F5EA",
+          "#5CF9F2",
+          "#A8FCF8",
+          "#E0FFFD"
+        ]
+      },
+      "signal-emerald": {
+        "role": "tertiary",
+        "displayName": "Signal Emerald",
+        "canonical": "#30D158",
+        "tonalRamp": [
+          "#072B10",
+          "#0F4D1E",
+          "#197530",
+          "#24A344",
+          "#30D158",
+          "#65DF84",
+          "#A3EEB5",
+          "#DCF9E3"
+        ]
+      },
+      "signal-amber": {
+        "role": "tertiary",
+        "displayName": "Signal Amber",
+        "canonical": "#FF9F0A",
+        "tonalRamp": [
+          "#382100",
+          "#663D00",
+          "#995C00",
+          "#CC7C00",
+          "#FF9F0A",
+          "#FFBC52",
+          "#FFD99C",
+          "#FFF0D6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles and modal headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headers, brand title, and exercise rows."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Operational copy, notices, and modal content."
+      },
+      "kpi-mono": {
+        "displayName": "KPI Mono",
+        "purpose": "Tabular numeric readouts for score, load, reps, and cardio telemetry."
+      },
+      "label-mono": {
+        "displayName": "Label Mono",
+        "purpose": "11px minimum micro-labels, badges, and chart axes."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating-toast",
+        "value": "0 12px 34px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.1)",
+        "purpose": "Dynamic Island toast elevation over dark OLED content."
+      },
+      {
+        "name": "pr-glow",
+        "value": "0 0 12px rgba(0, 245, 234, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.08)",
+        "purpose": "Subtle cyan highlight for personal record exercise rows."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Ring progress, tooltip entrance, and UI state transitions."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "Symmetric state shifts."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Bottom sheet and modal entrance."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Move CTA",
+      "kind": "button",
+      "refersTo": "button-primary-move",
+      "description": "High-contrast AA-compliant primary workout action button.",
+      "html": "<button class=\"ds-btn-move\" type=\"button\">Finalizar Sessão</button>",
+      "css": ".ds-btn-move { background: var(--accent-move-fill, #C80A3C); color: #F5F5F7; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; min-height: 44px; padding: 10px 18px; font: 700 13px/1.2 -apple-system, system-ui, sans-serif; cursor: pointer; transition: transform 140ms cubic-bezier(0.23,1,0.32,1), filter 140ms ease; } .ds-btn-move:hover { filter: brightness(1.08); } .ds-btn-move:active { transform: scale(0.97); } .ds-btn-move:focus-visible { outline: 2px solid #00F5EA; outline-offset: 2px; }"
+    },
+    {
+      "name": "5kg / 1rep Stepper Group",
+      "kind": "input",
+      "refersTo": "button-stepper",
+      "description": "One-handed thumb stepper for 5 kg plates or 1 rep increments.",
+      "html": "<div class=\"ds-stepper\"><button class=\"ds-step-btn\" type=\"button\">-5</button><div class=\"ds-step-val\"><strong>40</strong><span>KG</span></div><button class=\"ds-step-btn\" type=\"button\">+5</button></div>",
+      "css": ".ds-stepper { display: inline-flex; align-items: center; gap: 6px; background: #141416; border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 4px; font-family: -apple-system, system-ui, sans-serif; } .ds-step-btn { min-width: 44px; min-height: 44px; border-radius: 8px; background: #2C2C2E; color: #F5F5F7; border: 1px solid rgba(255,255,255,0.08); font: 700 13px/1 ui-monospace, monospace; cursor: pointer; } .ds-step-btn:active { transform: scale(0.96); } .ds-step-btn:focus-visible { outline: 2px solid #00F5EA; outline-offset: 2px; } .ds-step-val { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; } .ds-step-val strong { display: block; color: #F5F5F7; font-size: 15px; line-height: 1.1; } .ds-step-val span { display: block; color: #A1A1AA; font-size: 11px; letter-spacing: 0.05em; }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "nav",
+      "refersTo": "segmented-control",
+      "description": "Recessed OLED segmented switcher for session presets and time windows.",
+      "html": "<div class=\"ds-seg\" role=\"tablist\"><button class=\"ds-seg-item\" role=\"tab\" aria-selected=\"false\">Base</button><button class=\"ds-seg-item ds-seg-active\" role=\"tab\" aria-selected=\"true\">Sugestão</button></div>",
+      "css": ".ds-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #000; padding: 4px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); } .ds-seg-item { min-height: 44px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: #A1A1AA; font: 700 12px/1.2 -apple-system, system-ui, sans-serif; cursor: pointer; } .ds-seg-active { background: #2C2C2E; color: #F5F5F7; border-color: rgba(250,17,79,0.7); } .ds-seg-item:focus-visible { outline: 2px solid #00F5EA; outline-offset: 2px; }"
+    },
+    {
+      "name": "OLED Metric Card",
+      "kind": "card",
+      "refersTo": "card-container",
+      "description": "Primary dark surface module with hairline border and tabular KPI.",
+      "html": "<article class=\"ds-card\"><div class=\"ds-card-eyebrow\">MOTOR EVOLUTIVO</div><div class=\"ds-card-kpi\">89<span>/100</span></div></article>",
+      "css": ".ds-card { background: #1C1C1E; color: #F5F5F7; border: 1px solid rgba(255,255,255,0.1); border-radius: 16px; padding: 14px; font-family: -apple-system, system-ui, sans-serif; } .ds-card-eyebrow { font: 700 11px/1.2 ui-monospace, monospace; letter-spacing: 0.06em; color: #A1A1AA; margin-bottom: 6px; } .ds-card-kpi { font: 800 26px/1.1 ui-monospace, monospace; font-variant-numeric: tabular-nums; color: #30D158; } .ds-card-kpi span { font-size: 12px; color: #A1A1AA; margin-left: 2px; }"
+    },
+    {
+      "name": "Status Readiness Pill",
+      "kind": "chip",
+      "refersTo": "button-secondary",
+      "description": "Interactive readiness badge displaying color plus text state.",
+      "html": "<button class=\"ds-pill\" type=\"button\"><span class=\"ds-dot\"></span>VERDE · 89</button>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: rgba(48,209,88,0.14); border: 1px solid rgba(48,209,88,0.45); color: #30D158; font: 700 11px/1 ui-monospace, monospace; letter-spacing: 0.06em; cursor: pointer; } .ds-dot { width: 8px; height: 8px; border-radius: 9999px; background: #30D158; } .ds-pill:focus-visible { outline: 2px solid #00F5EA; outline-offset: 2px; }"
+    },
+    {
+      "name": "Bottom Glass Tab Item",
+      "kind": "nav",
+      "refersTo": "button-secondary",
+      "description": "Active tab state inside the fixed iOS glass bottom bar.",
+      "html": "<button class=\"ds-tab\" aria-current=\"page\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 12h4l3-9 4 18 3-9h4\"/></svg><span>Hipertrofia</span></button>",
+      "css": ".ds-tab { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 64px; min-height: 44px; border-radius: 14px; background: transparent; border: none; color: #FF5C85; font: 700 11px/1.1 -apple-system, system-ui, sans-serif; cursor: pointer; } .ds-tab:focus-visible { outline: 2px solid #00F5EA; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Precision OLED Cockpit",
+    "overview": "PulseLift 40 is built as a pure-black OLED performance instrument engineered to be operated one-handed under real physical load—between strength sets, on a 1% incline treadmill, or during a fasted morning weigh-in. The interface rejects decorative chrome, marketing flourishes, and tutorial clutter in favor of razor-sharp contrast, tonal surface separation, tabular telemetry, and unmistakable 44px touch targets.\n\nEvery pixel earns its place by answering one operational question: what did I do last time, what should I execute now, and how are my four physiological systems responding? High-chroma fitness ring accents stay disciplined—each signal maps to a specific physiological pillar or state—while true black canvas (#000000) lets active data and controls pop immediately without glare.",
+    "keyCharacteristics": [
+      "Pure OLED #000000 canvas paired with stacked dark charcoal surfaces (#1C1C1E cards, #242426 elevated layers, #2C2C2E inputs).",
+      "Domain-locked Activity Ring signals: Move Crimson for hypertrophy/strength, Exercise Lime for cardio/readiness peak, Stand Cyan for telemetry/PRs/focus.",
+      "Tabular monospace metrics (tabular-nums) for zero layout jitter across steppers, tonnage counters, HR readouts, and SVG chart axes.",
+      "Mobile-native ergonomics: >= 44px hit targets, 16px coarse-pointer inputs, static top header, safe-area glass bottom tab bar, and native <dialog> sheets."
+    ],
+    "rules": [
+      {
+        "name": "The AA Ring Split Rule",
+        "body": "Never place white text directly over raw #FA114F Move Ring; always use #C80A3C (ring-move-fill) for filled white-text CTAs and #FF5C85 (ring-move-text) for crimson text on dark surfaces.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single-Meaning Accent Rule",
+        "body": "Reserve vivid ring accents for active data, primary state signals, and active selection—never flood neutral chrome or competing buttons with multiple unrelated saturated hues in the same viewport.",
+        "section": "colors"
+      },
+      {
+        "name": "The Glass Restraint Rule",
+        "body": "Limit backdrop-filter blur to the bottom navigation bar, toast, and native <dialog> backdrop; never stack blurred cards inside scrollable feeds, and fall back cleanly to solid #1C1C1E/#18181B under prefers-reduced-transparency: reduce.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do keep every interactive target >= 44x44px and every text label >= 11px across all viewports.",
+      "Do use semantic CSS variables (--bg-oled, --bg-card, --bg-input, --fg-primary, --fg-muted, --accent-*) and tabular-nums for all numeric telemetry.",
+      "Do preserve prefers-reduced-motion with crisp 120ms opacity/color state feedback rather than disabling visual state changes completely.",
+      "Do pair color status with non-color cues (labels, icons, hatch patterns, diamond markers) for color-vision accessibility."
+    ],
+    "donts": [
+      "Don't use text-zinc-500, bg-ringMove text-white, or <11px font sizes anywhere in src/.",
+      "Don't make <header> sticky or fixed, add rest timers/audio, or expose legacy sheet names like (Página1) in UI titles.",
+      "Don't mix unrelated Tailwind raw hues (purple-600, pink-500, blue-400) when a canonical semantic token exists.",
+      "Don't trap full-page lists inside nested scrollable divs (max-h-[55vh] overflow-y-auto) on mobile."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "0bae20e771ba10c39c06453eaabff0782b6da5443e67d8baf097ac4009104a0a"
+  }
+}

@@ -91,8 +91,20 @@ function updateHiitAnalysis() {
   const fcFinalTargetEl = document.getElementById('hiitFcFinalTarget');
   const vo2BadgeEl = document.getElementById('hiitVo2Badge');
 
-  if (paceTiroEl) paceTiroEl.textContent = speedToPace(speedTiro);
-  if (paceDescEl) paceDescEl.textContent = speedToPace(speedDesc);
+  if (paceTiroEl) {
+    const pt = speedToPace(speedTiro);
+    paceTiroEl.textContent = pt;
+    paceTiroEl.className = pt === '—'
+      ? 'text-[11px] font-mono text-zinc-400 shrink-0'
+      : 'text-[11px] font-mono font-bold text-ringExercise bg-ringExercise/10 px-1.5 py-0.5 rounded shrink-0';
+  }
+  if (paceDescEl) {
+    const pd = speedToPace(speedDesc);
+    paceDescEl.textContent = pd;
+    paceDescEl.className = pd === '—'
+      ? 'text-[11px] font-mono text-zinc-400 shrink-0'
+      : 'text-[11px] font-mono font-bold text-ringStand bg-ringStand/10 px-1.5 py-0.5 rounded shrink-0';
+  }
   if (dropBadgeEl) {
     dropBadgeEl.textContent = (evalHiit && evalHiit.dropBpm !== null)
       ? `Queda: ${evalHiit.dropBpm} bpm`
@@ -150,6 +162,19 @@ function updateHiitAnalysis() {
   if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
 }
 
+function applyHiitSuggestionValue() {
+  const el = getInputEl('hiitSpeedTiro');
+  const val = el && el.dataset ? String(el.dataset.lastValue || '').trim() : '';
+  if (!el || !val) return;
+  el.value = val;
+  appState.hiitDirty = true;
+  const b = document.getElementById('hiitAutoSuggestBadge');
+  if (b) b.classList.add('hidden');
+  updateHiitAnalysis();
+  syncState();
+  if (typeof showToast === 'function') showToast(`Velocidade sugerida (${val.replace('.', ',')} km/h) aplicada.`);
+}
+
 /** @param {string} surface @param {boolean} [shouldSync] */
 function setZone2Surface(surface, shouldSync = true) {
   const clean = surface === 'rua' ? 'rua' : 'esteira';
@@ -195,7 +220,11 @@ function updateZ2Analysis() {
   const fcSecondHalf = rawFc2 !== '' ? parseInt(rawFc2, 10) : null;
   const profile = typeof getUserProfile === 'function' ? getUserProfile() : null;
   const notesVal = getInputVal('z2Notes');
-  const detectedSurface = typeof detectZone2Surface === 'function' ? detectZone2Surface(notesVal) : (appState.z2Surface || 'esteira');
+  const hasExplicitRuaNote = /\b(rua|outdoor|asfalto|parque|externa|estrada|trilha)\b/i.test(String(notesVal || ''));
+  const hasExplicitEsteiraNote = /\b(esteira|treadmill|1%)\b/i.test(String(notesVal || ''));
+  const detectedSurface = hasExplicitRuaNote
+    ? 'rua'
+    : (hasExplicitEsteiraNote ? 'esteira' : (appState.z2Surface === 'rua' ? 'rua' : 'esteira'));
   appState.z2Surface = detectedSurface;
 
   const btnEst = document.getElementById('z2SurfaceBtn-esteira');

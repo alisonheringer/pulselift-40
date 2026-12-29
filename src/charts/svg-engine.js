@@ -109,8 +109,8 @@ function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabe
   const maxXLabels = isNarrow ? 5 : 8;
   const xStride = keepAllXLabels ? 1 : Math.max(1, Math.ceil(count / maxXLabels));
   const xFontSize = isNarrow
-    ? (count <= 6 ? '9.2' : (count <= 10 ? '8.0' : '7.2'))
-    : (count <= 8 ? '9.5' : (count <= 13 ? '8.2' : '7.4'));
+    ? (count <= 6 ? '10.5' : (count <= 10 ? '9.5' : '9.0'))
+    : (count <= 8 ? '10.5' : (count <= 13 ? '9.5' : '9.0'));
   return { isNarrow, w, padL, padR, padT, padB, rotateXLabels, xStride, xFontSize };
 }
 
@@ -127,7 +127,7 @@ function formatYAxisTick(val, unit = '', decimals = 0) {
 
 /** @param {{ padL: number, padR: number, w: number, padT: number, baselineY: number, leftMaxLabel: string, leftMinLabel: string, rightMaxLabel: string, rightMinLabel: string, rightColor?: string, isNarrow?: boolean }} cfg */
 function buildYAxisScaleSVG({ padL, padR, w, padT, baselineY, leftMaxLabel, leftMinLabel, rightMaxLabel, rightMinLabel, rightColor = '#A1A1AA', isNarrow = false }) {
-  const fs = isNarrow ? '7.2' : '8.0';
+  const fs = isNarrow ? '9.5' : '9.5';
   const lx = (padL - 4).toFixed(1);
   const rx = (w - padR + 4).toFixed(1);
   const topY = (padT + 3).toFixed(1);
@@ -780,8 +780,8 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   const colPairW = Math.min(44, Math.max(9, stepX * 0.64));
   const singleColW = Math.max(4, (colPairW - 2) / 2);
 
-  const colFontSize = cfg.isNarrow ? '6.4' : (points.length <= 8 ? '7.5' : '6.5');
-  const weightFontSize = cfg.isNarrow ? '7.4' : (points.length <= 8 ? '8.8' : (points.length <= 13 ? '7.6' : '6.8'));
+  const colFontSize = cfg.isNarrow ? '8.5' : (points.length <= 8 ? '9.2' : '8.5');
+  const weightFontSize = cfg.isNarrow ? '9.2' : (points.length <= 8 ? '10.0' : '9.2');
 
   let colsSVG = '';
   let labelsSVG = '';
@@ -806,17 +806,23 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
     colsSVG += `<rect x="${mX.toFixed(1)}" y="${mY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${mH.toFixed(1)}" rx="3" fill="#30D158" fill-opacity="0.85" data-series="muscle" />`;
     colsSVG += `<rect x="${fX.toFixed(1)}" y="${fY.toFixed(1)}" width="${singleColW.toFixed(1)}" height="${fH.toFixed(1)}" rx="3" fill="url(#pl40HatchFatPct)" stroke="#FA114F" stroke-width="0.9" data-series="fat" />`;
 
-    const showColVals = cfg.isNarrow
-      ? (points.length <= 5 || idx === 0 || idx === points.length - 1)
-      : (points.length <= 12 || idx === 0 || idx === points.length - 1 || idx % 2 === 0);
-    if (showColVals) {
-      colsSVG += `<text x="${(mX + singleColW / 2).toFixed(1)}" y="${Math.min(baselineY - 4, mY + 11).toFixed(1)}" fill="#052E16" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.muscle.toFixed(1).replace('.', ',')}</text>`;
-      colsSVG += `<text x="${(fX + singleColW / 2).toFixed(1)}" y="${Math.min(baselineY - 4, fY + 11).toFixed(1)}" fill="#FFFFFF" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.fat.toFixed(1).replace('.', ',')}</text>`;
-    }
-
     const wRatio = (pt.weight - minW) / Math.max(0.5, maxW - minW);
     const wY = baselineY - wRatio * plotH;
     weightCoords.push({ x: cx, y: wY, val: pt.weight });
+
+    const showColVals = cfg.isNarrow
+      ? (points.length <= 4 || idx === 0 || idx === points.length - 1)
+      : (points.length <= 8 || idx === 0 || idx === points.length - 1);
+    const mLblY = Math.min(baselineY - 4, mY + 12);
+    const fLblY = Math.min(baselineY - 4, fY + 12);
+    if (showColVals) {
+      if (Math.abs(mLblY - wY) > 18) {
+        colsSVG += `<text x="${(mX + singleColW / 2).toFixed(1)}" y="${mLblY.toFixed(1)}" fill="#052E16" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.muscle.toFixed(1).replace('.', ',')}</text>`;
+      }
+      if (Math.abs(fLblY - wY) > 18) {
+        colsSVG += `<text x="${(fX + singleColW / 2).toFixed(1)}" y="${fLblY.toFixed(1)}" fill="#F5F5F7" font-size="${colFontSize}" font-weight="bold" font-family="SF Mono, monospace" text-anchor="middle">${pt.fat.toFixed(1).replace('.', ',')}</text>`;
+      }
+    }
 
     const safeLbl = escapeHtml(pt.label);
     if (cfg.rotateXLabels) {

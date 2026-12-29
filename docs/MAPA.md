@@ -16,7 +16,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | :--- | :---: | :--- |
 | `src/data/schema.js` | 198 | Contrato `SCHEMA_PL40` (espelhado em `Code.gs`), constantes e catalogo padrao (DEFAULT_MACHINE_CATALOG (`L87`)) |
 | `src/data/icons.js` | 51 | Mapa de SVGs Lucide inline usados no build Zero-CDN |
-| `src/styles/theme.css` | 375 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
+| `src/styles/theme.css` | 378 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
 | `src/ui/shell.html` | 952 | Hipertrofia (`L108`) · Cardio (`L258`) · Bio (`L490`) · Dashboard (`L647`) · Catalogo (`L870`) |
 | `src/ui/modals.html` | 364 | SheetsModal (`L2`) · ProtectModal (`L171`) · FinishModal (`L188`) · ReadinessSheet (`L245`) · MorningModal (`L294`) · HistoryModal (`L312`) |
 | `src/core/physiology.js` | 667 | `estimate1RM` (`L160`), `computeProgressionStep` (`L173`), `computeTimeAwareEWMA` (`L225`), `normalizeHrr60` (`L476`), `evaluateHiitSession` (`L517`), `computeZone2Efficiency` (`L594`) |
@@ -31,7 +31,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/sync.js` | 789 | `applyNewLastWorkoutData` (`L45`), `applyHiitAutoSuggestion` (`L204`), `computeIncrementalSinceISO` (`L322`), `syncFromGoogleSheets` (`L433`), `submitToSheets` (`L526`) |
 | `src/core/history-crud.js` | 943 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L308`), `applyLocalHistoryUpdate` (`L619`), `applyLocalHistoryDelete` (`L571`), `sendCloudRowUpdate` (`L820`), `sendCloudRowDelete` (`L854`) |
 | `src/core/events.js` | 400 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L265`), `initEventDelegation` (`L351`) |
-| `src/core/bootstrap.js` | 540 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
+| `src/core/bootstrap.js` | 561 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
 | `src/ui/hypertrophy.js` | 987 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L120`), `renderBisets` (`L685`), `updateSummaryMetrics` (`L897`) |
 | `src/ui/cardio.js` | 310 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L210`) |
 | `src/ui/live-hr.js` | 568 | `connectBleHeartRate` (`L89`), `startAutoHrr60Capture` (`L120`), `finishLiveBleSessionAndAutoFill` (`L172`), `renderLiveHrPanel` (`L274`), `openMorningReadinessModal` (`L370`) |

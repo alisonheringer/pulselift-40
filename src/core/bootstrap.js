@@ -358,28 +358,28 @@ window.addEventListener('DOMContentLoaded', async () => {
     loadCloudHistoryCache();
     updatePresetHeaderCards();
 
-    const bestSnapshot = await findBestSavedSnapshot();
-    if (bestSnapshot) {
-      appState.activePreset = bestSnapshot.activePreset || 'suggested';
-      appState.activeTab = bestSnapshot.activeTab || 'hipertrofia';
-      appState.cardioMode = bestSnapshot.cardioMode || '4x4';
-      appState.dashboardPeriod = bestSnapshot.dashboardPeriod || '30d';
-      appState.collapsedBisets = bestSnapshot.collapsedBisets || {};
-      appState.bioDirty = Boolean(bestSnapshot.bioDirty);
-      appState.hiitDirty = Boolean(bestSnapshot.hiitDirty);
-      if (Array.isArray(bestSnapshot.customBaseSets) && bestSnapshot.customBaseSets.length > 0) {
-        appState.customBaseSets = bestSnapshot.customBaseSets;
+    /** @param {Record<string, any>} snap */
+    const applySavedSnapshot_ = (snap) => {
+      appState.activePreset = snap.activePreset || 'suggested';
+      appState.activeTab = snap.activeTab || 'hipertrofia';
+      appState.cardioMode = snap.cardioMode || '4x4';
+      appState.dashboardPeriod = snap.dashboardPeriod || '30d';
+      appState.collapsedBisets = snap.collapsedBisets || {};
+      appState.bioDirty = Boolean(snap.bioDirty);
+      appState.hiitDirty = Boolean(snap.hiitDirty);
+      if (Array.isArray(snap.customBaseSets) && snap.customBaseSets.length > 0) {
+        appState.customBaseSets = snap.customBaseSets;
       }
-      if (Array.isArray(bestSnapshot.catalog) && bestSnapshot.catalog.length > 0) {
-        MACHINE_CATALOG = bestSnapshot.catalog;
+      if (Array.isArray(snap.catalog) && snap.catalog.length > 0) {
+        MACHINE_CATALOG = snap.catalog;
       }
-      if (!savedProfile && bestSnapshot.userProfile) {
-        appState.userProfile = sanitizeUserProfile(bestSnapshot.userProfile);
+      if (!savedProfile && snap.userProfile) {
+        appState.userProfile = sanitizeUserProfile(snap.userProfile);
       }
-      if (!savedAxes && bestSnapshot.machineAxisOverrides) {
-        appState.machineAxisOverrides = sanitizeMachineAxisOverrides(bestSnapshot.machineAxisOverrides);
+      if (!savedAxes && snap.machineAxisOverrides) {
+        appState.machineAxisOverrides = sanitizeMachineAxisOverrides(snap.machineAxisOverrides);
       }
-      appState.sets = bestSnapshot.sets.map((/** @type {any} */ s, /** @type {number} */ idx) => ({
+      appState.sets = snap.sets.map((/** @type {any} */ s, /** @type {number} */ idx) => ({
         ...s,
         serie: Number(s && s.serie) || (idx + 1),
         biset: Math.max(1, Number(s && s.biset) || Math.ceil((idx + 1) / 2)),
@@ -391,7 +391,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         completed: Boolean(s && s.completed)
       }));
       normalizeSetsOrder();
-      applyFormValues(bestSnapshot.forms);
+      applyFormValues(snap.forms);
 
       const hasDoneSets = appState.sets.some(s => s.completed);
       const hasCloudLast = Boolean(LAST_WORKOUT_DATE_FULL || LAST_WORKOUT_DATE_SHORT);
@@ -410,11 +410,32 @@ window.addEventListener('DOMContentLoaded', async () => {
       setDashboardPeriod(appState.dashboardPeriod, false);
       switchCardioMode(appState.cardioMode, false);
       switchTab(appState.activeTab, false);
-      updateAutoSaveBadge(bestSnapshot.updatedAt);
+      updateAutoSaveBadge(snap.updatedAt);
+    };
+
+    // Synchronous 0ms render BEFORE yielding to IndexedDB prevents any first-frame CLS under CPU throttling
+    /** @type {Record<string, any> | null} */
+    let syncSnap = null;
+    try {
+      const rawLS = safeGetStorage(SNAPSHOT_STORAGE_KEY);
+      const parsedLS = rawLS ? JSON.parse(rawLS) : null;
+      if (parsedLS && Array.isArray(parsedLS.sets) && parsedLS.sets.length > 0) {
+        syncSnap = parsedLS;
+      }
+    } catch (e) {}
+
+    if (syncSnap) {
+      applySavedSnapshot_(syncSnap);
     } else {
       renderCatalogList();
       applySessionPresetData('suggested', false);
       setDashboardPeriod('30d', false);
+    }
+    safeCreateIcons();
+
+    const bestSnapshot = await findBestSavedSnapshot();
+    if (bestSnapshot && (!syncSnap || Number(bestSnapshot.updatedAt || 0) > Number(syncSnap.updatedAt || 0))) {
+      applySavedSnapshot_(bestSnapshot);
     }
 
     applyBioAutoFill(false);

@@ -155,6 +155,150 @@ async function runRemoteSheetFormulaFix() {
   }
 }
 
+async function runRemoteGarminDriveSync() {
+  const url = (appState.sheetsWebhookUrl || '').trim();
+  if (!url || !url.startsWith('https://')) {
+    showToast('Configure a URL do Apps Script primeiro.');
+    return;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    showToast('Sem conexão para sincronizar a pasta GARMIN do Drive.');
+    return;
+  }
+  const btn = getButtonEl('btnSyncGarminDrive');
+  const prevHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Lendo FIT...';
+  }
+  try {
+    /** @type {Record<string, any>} */
+    const payload = { action: 'syncGarmin', maxFiles: 30 };
+    if (appState.sheetsApiToken) payload.token = appState.sheetsApiToken;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(payload),
+      redirect: 'follow'
+    });
+    const text = await res.text();
+    const json = text && text.trim().startsWith('{') ? JSON.parse(text) : null;
+    if (json && json.status === 'ok') {
+      showToast(`Garmin Drive: ${json.imported || 0} importado(s), ${json.paired || 0} pareado(s)!`);
+      if (typeof syncFromGoogleSheets === 'function') syncFromGoogleSheets(true);
+    } else if (json && json.code === 'UNAUTHORIZED') {
+      showToast('API_TOKEN inválido ou ausente para sincronizar Garmin.');
+    } else {
+      showToast((json && json.message) || 'Erro ao sincronizar pasta GARMIN no Drive.');
+    }
+  } catch (err) {
+    showToast('Falha de rede ao acionar sincronização Garmin no Apps Script.');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = prevHtml;
+      safeCreateIcons();
+    }
+  }
+}
+
+function triggerGarminFitImport() {
+  const inp = getInputEl('garminFitFileInput');
+  if (inp) inp.click();
+}
+
+/** @param {HTMLInputElement | null} inputEl */
+async function importGarminFitFiles(inputEl) {
+  if (!inputEl || !inputEl.files || inputEl.files.length === 0) return;
+  if (typeof parseGarminFitBuffer !== 'function' || typeof classifyGarminActivity !== 'function') return;
+  const files = Array.from(inputEl.files).slice(0, 20);
+  let cF = 0, cC = 0, cP = 0;
+  const prof = getUserProfile();
+  const qRow = (/** @type {string} */ t, /** @type {Record<string, any[][]>} */ rows) => {
+    enqueuePendingSync({ target: t, schemaVersion: SCHEMA_PL40.version, requestId: buildRequestId(), rows });
+  };
+
+  for (let i = 0; i < files.length; i++) {
+    const cls = classifyGarminActivity(parseGarminFitBuffer(await files[i].arrayBuffer()), prof);
+    if (!cls.dateISO) continue;
+    const dBR = formatDateBR(cls.dateISO);
+    const note = cls.noteTag || '';
+
+    if (cls.kind === 'forca' && (cls.durationMin || 0) >= 10) {
+      const ex = dashboardData.sessions.find(s => s.dateISO === cls.dateISO && s.type === 'forca');
+      if (ex) {
+        if (!ex.durationMin) ex.durationMin = cls.durationMin || null;
+        if (note && !String(ex.notes || '').includes('[G:')) ex.notes = `${String(ex.notes || '').trim()} ${note}`.trim();
+      } else {
+        const sid = `garmin-forca-${cls.dateISO}`;
+        dashboardData.sessions.push({ id: sid, dateISO: cls.dateISO, type: 'forca', durationMin: cls.durationMin || null, srpe: null, load: null, notes: note });
+        qRow('sessoes', { sessoes: [[sid, dBR, 'forca', cls.durationMin || '', '', '', note]] });
+      }
+      cF++;
+    } else if (cls.kind === 'hiit4x4') {
+      const sid = `garmin-sess-hiit-${cls.dateISO}`, hid = `garmin-hiit-${cls.dateISO}`;
+      const spT = cls.speedTiroWatch || 10.5, spD = cls.speedDescWatch ?? '';
+      dashboardData.hiitSessions = mergeByKey(dashboardData.hiitSessions, [{
+        id: hid, sessionId: sid, dateISO: cls.dateISO, speedTiro: spT, speedDesc: typeof spD === 'number' ? spD : null,
+        fcMedia: cls.avgHr ?? null, fcPico: cls.maxHr ?? null, fcFinal: cls.fcFinal ?? null, hrr60: cls.hrr60 ?? null,
+        fonte: 'garmin', protocolo: cls.protocolo || 'ativo', intervalPeaks: cls.intervalPeaks || '',
+        timeAbove85s: cls.timeAbove85Sec ?? null, hrSource: 'garmin', dropBpm: cls.dropBpm ?? null, notes: note
+      }], 'dateISO');
+      qRow('hiit4x4', {
+        hiit4x4: [[hid, dBR, sid, spT, spD, cls.avgHr || '', cls.maxHr || '', cls.fcFinal || '', cls.hrr60 || '', 'garmin', cls.protocolo || 'ativo', cls.intervalPeaks || '', cls.timeAbove85Sec ?? '', 'garmin', note]],
+        sessoes: [[sid, dBR, 'hiit', cls.durationMin || '', '', '', note]]
+      });
+      cC++;
+    } else if (cls.kind === 'zona2' && (cls.distKm || 0) >= 1.5) {
+      const sid = `garmin-sess-z2-${cls.dateISO}`, zid = `garmin-z2-${cls.dateISO}`;
+      dashboardData.z2Sessions = mergeByKey(dashboardData.z2Sessions, [{
+        id: zid, sessionId: sid, dateISO: cls.dateISO, dist: cls.distKm || 0, timeMin: cls.durationMin || null,
+        speed: cls.speedKmh || 0, fc: cls.avgHr ?? null, fcFirstHalf: cls.fcFirstHalf ?? null,
+        fcSecondHalf: cls.fcSecondHalf ?? null, driftPct: cls.driftPct ?? null, fcMax: cls.maxHr ?? null,
+        timeInZoneSec: cls.timeInZoneSec ?? null, hrSource: 'garmin', notes: note
+      }], 'dateISO');
+      qRow('zona2', {
+        zona2: [[zid, dBR, sid, cls.distKm || 0, cls.durationMin || '', cls.speedKmh || 0, cls.avgHr || '', cls.fcFirstHalf ?? '', cls.fcSecondHalf ?? '', cls.driftPct ?? '', cls.maxHr || '', cls.timeInZoneSec ?? '', 'garmin', note]],
+        sessoes: [[sid, dBR, 'z2', Math.round(cls.durationMin || 0) || '', '', '', note]]
+      });
+      cC++;
+    } else if ((cls.kind === 'monitor' && cls.restingHrDaily) || (cls.kind === 'sleep' && cls.sleepWindowHours)) {
+      const pid = `garmin-pront-${cls.dateISO}`;
+      const rhr = cls.kind === 'monitor' ? (cls.restingHrDaily || null) : null;
+      const slp = cls.kind === 'sleep' ? (cls.sleepWindowHours || null) : null;
+      dashboardData.readinessHistory = mergeByKey(dashboardData.readinessHistory, [{
+        id: pid, dateISO: cls.dateISO, restingHr: rhr, rmssd: null, sleepHours: slp, sleepQuality: null, soreness: null, energy: null
+      }], 'dateISO');
+      qRow('prontidao', { prontidao: [[pid, dBR, rhr ?? '', '', slp ?? '', '', '', '']] });
+      cP++;
+    }
+  }
+  inputEl.value = '';
+  saveCloudHistoryCache();
+  updateMotorReadinessUI();
+  if (typeof renderDashboard === 'function') renderDashboard();
+  flushPendingSyncQueue();
+  showToast(`FIT: ${cF} força, ${cC} corrida(s), ${cP} prontidão.`);
+}
+
+function applyBalancedBase40Preset() {
+  DEFAULT_MACHINE_CATALOG.forEach(m => {
+    if (!MACHINE_CATALOG.some(x => x.toLowerCase() === m.toLowerCase())) {
+      MACHINE_CATALOG.push(m);
+    }
+  });
+  safeSetStorage('pulselift40_catalog_v1', JSON.stringify(MACHINE_CATALOG));
+  appState.customBaseSets = JSON.parse(JSON.stringify(DEFAULT_BASE_SETS));
+  if (typeof updatePresetHeaderCards === 'function') updatePresetHeaderCards();
+  if (typeof renderCatalogList === 'function') renderCatalogList();
+  if (appState.activePreset === 'base' && typeof applySessionPresetData === 'function') {
+    applySessionPresetData('base', false);
+  }
+  syncState(true);
+  syncPreferencesToCloud(true);
+  showToast('Circuito Base 40+ atualizado (Sugestão atual preservada)!');
+}
+
 function importPastedSheetRows() {
   const ta = getInputEl('pasteSheetRowsInput');
   const raw = (ta?.value || '').trim();

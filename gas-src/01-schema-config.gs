@@ -187,7 +187,9 @@ var SCHEMA_PL40 = {
 
 var FALLBACK_SPREADSHEET_ID = '1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg';
 var FALLBACK_BACKUP_FOLDER_ID = '1MHoPaV5hY2wtdUGPoc_MKgkXvGOfB44c';
+var FALLBACK_GARMIN_FOLDER_ID = '1D4UMHSS0GgH7uRB_gBZ4Ivt3HWXy2YVv';
 var USER_PREFS_PROP_KEY = 'PL40_USER_PREFS_V1';
+var GARMIN_SYNC_WATERMARK_PROP_KEY = 'PL40_GARMIN_LAST_SYNC_MS';
 var SCHEMA_VERSION_PROP_KEY = 'SCHEMA_VERSION';
 
 function readUserPrefs_() {
@@ -211,8 +213,8 @@ function sanitizeUserPrefs_(raw) {
     out.userProfile = {
       heightCm: Math.round(Number(raw.userProfile.heightCm) || 177),
       birthYear: Math.round(Number(raw.userProfile.birthYear) || 1986),
-      restingHr: Math.round(Number(raw.userProfile.restingHr) || 58),
-      maxHr: Math.round(Number(raw.userProfile.maxHr) || 185)
+      restingHr: Math.round(Number(raw.userProfile.restingHr) || 51),
+      maxHr: Math.round(Number(raw.userProfile.maxHr) || 192)
     };
   }
   if (raw.machineAxisOverrides && typeof raw.machineAxisOverrides === 'object' && !Array.isArray(raw.machineAxisOverrides)) {
@@ -261,6 +263,14 @@ function getSpreadsheetId_() {
     if (prop) return String(prop).trim();
   } catch (e) {}
   return FALLBACK_SPREADSHEET_ID;
+}
+
+function getGarminFolderId_() {
+  try {
+    var prop = PropertiesService.getScriptProperties().getProperty('GARMIN_FOLDER_ID');
+    if (prop) return String(prop).trim();
+  } catch (e) {}
+  return FALLBACK_GARMIN_FOLDER_ID;
 }
 
 function getConfiguredApiToken_() {

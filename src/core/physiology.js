@@ -7,9 +7,9 @@
 const DEFAULT_USER_PROFILE = {
   heightCm: 177,
   birthYear: 1986,
-  restingHr: 58,
-  maxHr: 185,
-  restingHrConfigured: false,
+  restingHr: 51,
+  maxHr: 192,
+  restingHrConfigured: true,
   sex: 'M',
   weeklyForcaTarget: 2,
   weeklyHiitTarget: 1,
@@ -320,6 +320,63 @@ function computeMuscleToFatRatio(musclePct, fatPct) {
   return (!Number.isFinite(m) || !Number.isFinite(f) || m <= 0 || f <= 0) ? null : Number((m / f).toFixed(2));
 }
 
+/**
+ * Biophysical Omron tetrapolar Female-slot -> Male-slot historical calibration.
+ * Eliminates unknown daily 50 kHz impedance H^2/Z_t algebraically, anchored on measured Male reference.
+ * @param {{ weight: number | string, bmi?: number | string | null, fat: number | string, muscle: number | string, rm?: number | string | null, age?: number | string | null, visceral?: number | string | null }} entry
+ * @param {BioConversionAnchor | null} [anchorInput]
+ */
+function convertBioEntryFemaleToMale(entry, anchorInput = null) {
+  const cfg = (anchorInput && typeof anchorInput === 'object') ? anchorInput : {};
+  const refW = Number(cfg.refWeightKg) > 0 ? Number(cfg.refWeightKg) : 76.7;
+  const fFatRef = Number(cfg.femaleFatPctRef) > 0 ? Number(cfg.femaleFatPctRef) : 33.36;
+  const fMusRef = Number(cfg.femaleMusclePctRef) > 0 ? Number(cfg.femaleMusclePctRef) : 29.17;
+  const mFatAnchor = Number(cfg.maleFatPctAnchor) > 0 ? Number(cfg.maleFatPctAnchor) : 23.4;
+  const mMusAnchor = Number(cfg.maleMusclePctAnchor) > 0 ? Number(cfg.maleMusclePctAnchor) : 36.2;
+  const mRmAnchor = Number(cfg.maleRmAnchor) > 0 ? Number(cfg.maleRmAnchor) : 1690;
+  const mAgeAnchor = Number(cfg.maleBodyAgeAnchor) > 0 ? Number(cfg.maleBodyAgeAnchor) : 45;
+  const mViscAnchor = Number(cfg.maleVisceralAnchor) > 0 ? Number(cfg.maleVisceralAnchor) : 8;
+
+  const w = parseFloat(String(entry && entry.weight));
+  const bfF = parseFloat(String(entry && entry.fat));
+  const musF = parseFloat(String(entry && entry.muscle));
+  if (!Number.isFinite(w) || w <= 0 || !Number.isFinite(bfF) || !Number.isFinite(musF)) return null;
+
+  const bmiRaw = entry && entry.bmi !== undefined && entry.bmi !== null ? parseFloat(String(entry.bmi)) : NaN;
+  const bmi = Number.isFinite(bmiRaw) && bmiRaw > 0 ? bmiRaw : Number((w / (1.77 * 1.77)).toFixed(1));
+  const baRaw = entry && entry.age !== undefined && entry.age !== null ? parseFloat(String(entry.age)) : NaN;
+
+  const ffmMAnchor = refW * (1 - mFatAnchor / 100);
+  const fmMAnchor = refW - ffmMAnchor;
+  const kFfm = ffmMAnchor / (refW * (1 - fFatRef / 100));
+  const kSmm = (refW * (mMusAnchor / 100)) / (refW * (fMusRef / 100));
+
+  const ffmF = w * (1 - bfF / 100);
+  const smmF = w * (musF / 100);
+  const ffmM = Math.min(w * 0.94, ffmF * kFfm);
+  const fmM = Math.max(w * 0.06, w - ffmM);
+  const smmM = Math.min(ffmM * 0.75, smmF * kSmm);
+
+  const fatM = Number(((fmM / w) * 100).toFixed(1));
+  const muscleM = Number(((smmM / w) * 100).toFixed(1));
+  const rmM = Math.round(mRmAnchor + 20.5 * (ffmM - ffmMAnchor) + 8.75 * (fmM - fmMAnchor));
+  const visceralM = Math.max(1, Math.round(mViscAnchor + 0.9 * (bmi - 24.5) + 0.35 * (fatM - mFatAnchor)));
+  const ageDeltaF = Number.isFinite(baRaw) ? (baRaw - 35.6) : 0;
+  const ageM = Math.max(18, Math.round(mAgeAnchor + ageDeltaF + 0.4 * (fatM - mFatAnchor)));
+
+  return {
+    weight: Number(w.toFixed(1)),
+    bmi: Number(bmi.toFixed(1)),
+    fat: fatM,
+    muscle: muscleM,
+    rm: rmM,
+    age: ageM,
+    visceral: visceralM,
+    ffmKg: Number(ffmM.toFixed(2)),
+    smmKg: Number(smmM.toFixed(2))
+  };
+}
+
 /** @param {Array<any>} bioHistory @param {any} currentBio @param {Partial<UserProfile> | null} [profileInput] */
 function computeBioTelemetry(bioHistory, currentBio, profileInput) {
   const profile = sanitizeUserProfile(profileInput || getUserProfile());
@@ -411,15 +468,16 @@ function computeBioTelemetry(bioHistory, currentBio, profileInput) {
 }
 
 /**
- * 6.11 Unambiguous HRR60 contract: fonte (manual|ble), protocolo (ativo|passivo).
+ * 6.11 Unambiguous HRR60 contract: fonte (manual|ble|garmin), protocolo (ativo|passivo).
  * Alert <= 12 bpm in active recovery (Cole 1999); hrr60 is strictly absolute HR at 60 s.
  * @param {any} record
- * @returns {{ dropBpm: number | null, fonte: 'manual' | 'ble', protocolo: 'ativo' | 'passivo', alertThreshold: number, isAlert: boolean }}
+ * @returns {{ dropBpm: number | null, fonte: 'manual' | 'ble' | 'garmin', protocolo: 'ativo' | 'passivo', alertThreshold: number, isAlert: boolean }}
  */
 function normalizeHrr60(record) {
   const src = (record && typeof record === 'object') ? record : {};
-  /** @type {'manual' | 'ble'} */
-  const fonte = (src.fonte === 'ble' || src.hrrSource === 'ble') ? 'ble' : 'manual';
+  const rawFonte = String(src.fonte || src.hrrSource || '').toLowerCase();
+  /** @type {'manual' | 'ble' | 'garmin'} */
+  const fonte = rawFonte === 'ble' ? 'ble' : (rawFonte === 'garmin' ? 'garmin' : 'manual');
   /** @type {'ativo' | 'passivo'} */
   const protocolo = (src.protocolo === 'passivo' || src.hrrProtocol === 'passivo') ? 'passivo' : 'ativo';
   const alertThreshold = protocolo === 'passivo' ? HRR60_PASSIVE_ALERT_BPM : HRR60_ACTIVE_ALERT_BPM;
@@ -558,10 +616,17 @@ function computeZone2Efficiency(speedKmh, fcMedia, driftOrOpts, profileInput) {
   let title = driftObj.available ? 'Base Aeróbica Boa (Drift < 5%)' : 'Zona 2 Mitocondrial Ideal';
   let recommendation = `v@${targetHr} bpm: ${vStr}${estSuffix}${driftSummary}. Ritmo limpo dentro de ${zones.z2Min}–${zones.z2Max} bpm.`;
   let suggestedNextSpeed = Number.isFinite(speed) && speed > 0 ? speed : null;
+  const isThresholdEffort = Number.isFinite(fc) && fc > (zones.z2Max + 5);
+  const countsForZ2Base = Number.isFinite(fc) && fc > 0 && !isThresholdEffort;
 
   if (!Number.isFinite(fc) || fc <= 0 || !Number.isFinite(speed) || speed <= 0) {
     status = 'incomplete'; tone = 'neutral'; title = 'Aguardando Dados de Zona 2';
     recommendation = `Informe velocidade e FC média (alvo ${zones.z2Min}–${zones.z2Max} bpm).`;
+  } else if (isThresholdEffort) {
+    status = 'above'; tone = 'amber';
+    suggestedNextSpeed = vTarget !== null ? Math.max(5.0, Number(vTarget.toFixed(1))) : Math.max(5.0, Number((speed - 0.8).toFixed(1)));
+    title = 'Esforço de Limiar / Zona 3–4 (Fora da Zona 2)';
+    recommendation = `FC média (${Math.round(fc)} bpm) excedeu o teto da Zona 2 (${zones.z2Max} bpm). Reduza para ~${suggestedNextSpeed.toFixed(1).replace('.', ',')} km/h (v@${targetHr}: ${vStr}${estSuffix}) para treinar base mitocondrial.`;
   } else if (fc > zones.z2Max) {
     status = 'above'; tone = 'amber'; suggestedNextSpeed = Math.max(5.0, Number((speed - 0.3).toFixed(1)));
     title = 'Acima da Zona 2 Karvonen';
@@ -579,6 +644,7 @@ function computeZone2Efficiency(speedKmh, fcMedia, driftOrOpts, profileInput) {
     vTarget, targetHr, estimated, ef: vTarget !== null ? vTarget : 0,
     drift: driftObj.driftPct, driftPct: driftObj.driftPct, driftAvailable: driftObj.available, driftGoodBase: driftObj.goodBase, driftLabel: driftObj.label,
     z2Min: zones.z2Min, z2Max: zones.z2Max, inZone: Number.isFinite(fc) && fc >= zones.z2Min && fc <= zones.z2Max,
+    isThresholdEffort, countsForZ2Base,
     status, tone, title, recommendation, suggestedNextSpeed
   };
 }

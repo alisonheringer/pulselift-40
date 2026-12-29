@@ -360,7 +360,7 @@ export function register(test) {
     assert.equal(dashFormulas.T6, '=IFERROR(COUNTIF(G11:G22, ">0"), 0)');
     assert.equal(dashFormulas.C11, '=COUNTIF(Treinos!$D$10:$D, B11)');
     assert.equal(dashFormulas.C23, '=IFERROR(SUM(C11:C22), 0)');
-    assert.equal(dashValues.P5, 'MASSA MAGRA (KG)');
+    assert.equal(dashValues.P5, 'MASSA MUSCULAR ESQ. (KG)');
     assert.equal(treinosFormulas.B6, '=IFERROR(SUM(G10:G), 0)');
     assert.equal(treinosFormulas.T6, '=IFERROR(SUM(FILTER(T10:T, ISNUMBER(R10:R), T10:T>0)), 0)');
     assert.equal(treinosFormulas.V6, '=IFERROR(AVERAGE(FILTER(V10:V, ISNUMBER(R10:R), V10:V>0)), "-")');

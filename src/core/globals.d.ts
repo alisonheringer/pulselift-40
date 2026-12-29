@@ -223,3 +223,57 @@ interface DashboardData {
   bioHistory: BioEntry[];
   readinessHistory: ReadinessEntry[];
 }
+
+interface GarminParsedFit {
+  ok: boolean;
+  chainCount: number;
+  messageCount: number;
+  messages: Array<Record<string, any>>;
+}
+
+interface GarminClassifiedActivity {
+  kind: 'hiit4x4' | 'zona2' | 'forca' | 'monitor' | 'sleep' | 'unknown';
+  dateISO: string;
+  startTimeHHMM: string | null;
+  lateNightAlert?: boolean;
+  durationMin?: number;
+  durationExactMin?: number;
+  distKm?: number;
+  speedKmh?: number;
+  hasGps?: boolean;
+  treadmillSpeedNeedsManual?: boolean;
+  speedTiroWatch?: number;
+  speedDescWatch?: number | null;
+  avgHr?: number | null;
+  maxHr?: number | null;
+  fcFinal?: number | null;
+  hrr60?: number | null;
+  dropBpm?: number | null;
+  protocolo?: 'ativo' | 'passivo';
+  intervalPeaks?: string;
+  timeAbove85Sec?: number;
+  fcFirstHalf?: number | null;
+  fcSecondHalf?: number | null;
+  driftPct?: number | null;
+  timeInZoneSec?: number;
+  avgCadenceSpm?: number | null;
+  calories?: number | null;
+  garminVo2Max?: number | null;
+  garminLoad?: number | null;
+  isThresholdRun?: boolean;
+  restingHrDaily?: number | null;
+  restingHr7d?: number | null;
+  sleepWindowHours?: number | null;
+  noteTag?: string;
+}
+
+interface BioConversionAnchor {
+  refWeightKg?: number;
+  femaleFatPctRef?: number;
+  femaleMusclePctRef?: number;
+  maleFatPctAnchor?: number;
+  maleMusclePctAnchor?: number;
+  maleRmAnchor?: number;
+  maleBodyAgeAnchor?: number;
+  maleVisceralAnchor?: number;
+}

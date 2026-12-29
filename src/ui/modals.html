@@ -44,11 +44,11 @@
           </div>
           <div>
             <label for="profileRestingHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Repouso</label>
-            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="58" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileRestingHrInput" min="35" max="110" value="51" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
           <div>
             <label for="profileMaxHrInput" class="text-[11px] font-bold uppercase text-zinc-300 block mb-0.5">FC Máx</label>
-            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="185" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
+            <input type="number" inputmode="numeric" id="profileMaxHrInput" min="110" max="220" value="192" data-inp="previewProfileZonesInModal" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
         </div>
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
@@ -72,7 +72,7 @@
             <input type="number" inputmode="numeric" id="profileZ2TargetInput" min="0" max="600" value="150" class="w-full min-h-[44px] bg-iosInput text-center text-xs font-mono font-bold text-white px-2 py-2 rounded-lg border border-white/10" />
           </div>
         </div>
-        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: <span class="whitespace-nowrap">134–147 bpm</span> • 4x4: <span class="whitespace-nowrap">157–176 bpm</span></div>
+        <div id="profileZonesPreview" class="text-[11px] font-mono text-zinc-400">Idade 40a • Z2 Karvonen: <span class="whitespace-nowrap">136–150 bpm</span> • 4x4: <span class="whitespace-nowrap">163–182 bpm</span></div>
       </div>
 
       <details class="pl40-details bg-black/50 rounded-xl p-3 space-y-2">
@@ -99,13 +99,23 @@
         <div class="space-y-3 pt-1">
           <div class="space-y-1.5">
             <div class="flex items-center gap-1.5 flex-wrap">
-              <button type="button" id="btnFixSheetFormulas" data-act="runRemoteSheetFormulaFix" class="px-3 py-2 rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
+              <button type="button" id="btnFixSheetFormulas" data-act="runRemoteSheetFormulaFix" class="px-3 py-2 min-h-[44px] rounded-lg bg-iosEmerald/20 hover:bg-iosEmerald/30 text-[11px] font-bold text-iosEmerald flex items-center gap-1">
                 <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Reparar Fórmulas
               </button>
-              <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
+              <button type="button" id="btnSyncGarminDrive" data-act="runRemoteGarminDriveSync" class="px-3 py-2 min-h-[44px] rounded-lg bg-ringStand/20 hover:bg-ringStand/30 text-[11px] font-bold text-ringStand flex items-center gap-1">
+                <i data-lucide="activity" class="w-3.5 h-3.5"></i> Sync Garmin Drive
+              </button>
+              <button type="button" data-act="triggerGarminFitImport" class="px-3 py-2 min-h-[44px] rounded-lg bg-ringExercise/20 hover:bg-ringExercise/30 text-[11px] font-bold text-ringExercise flex items-center gap-1">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i> Importar .FIT
+              </button>
+              <button type="button" data-act="applyBalancedBase40Preset" class="px-3 py-2 min-h-[44px] rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-zinc-200 flex items-center gap-1">
+                <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i> Base 40+
+              </button>
+              <a id="appsScriptRepoLink" href="https://github.com/alisonheringer/pulselift-40/blob/main/apps-script/Code.gs" target="_blank" rel="noopener noreferrer" class="px-3 py-2.5 min-h-[44px] rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white flex items-center gap-1">
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i> Ver Code.gs
               </a>
             </div>
+            <input type="file" id="garminFitFileInput" aria-label="Selecionar arquivos FIT do Garmin" accept=".fit,.FIT,application/octet-stream" multiple class="hidden" data-chg="importGarminFitFiles" />
             <p class="text-[11px] text-zinc-400 leading-relaxed">
               Sincroniza dados e preferências (perfil, catálogo e tags, sem API_TOKEN) ao abrir, finalizar treino ou pelo botão ↻.
             </p>

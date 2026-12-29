@@ -112,6 +112,15 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/core/fit-parser.js',
+      desc: (l) => [
+        anchor(l, '`parseGarminFitBuffer`', 'function parseGarminFitBuffer('),
+        anchor(l, '`formatGarminStrengthNoteTag`', 'function formatGarminStrengthNoteTag('),
+        anchor(l, '`parseGarminStrengthNoteTag`', 'function parseGarminStrengthNoteTag('),
+        anchor(l, '`classifyGarminActivity`', 'function classifyGarminActivity(')
+      ].join(', ')
+    },
+    {
       file: 'src/core/ble-hr.js',
       desc: (l) => [
         anchor(l, '`isWebBluetoothSupported`', 'function isWebBluetoothSupported('),

@@ -134,7 +134,7 @@ export function register(test) {
     assert.equal(batchMatrix[0][0], '=COUNTIF(Hipertrofia!$E$2:$E, B11)');
     assert.ok(batchMatrix[0][5].includes('D11*(1+E11/30)>=(D11+5)*(1+10/30)'), 'Progression target must use continuous e1RM equivalence');
     assert.ok(batchMatrix[0][5].includes('kg x 8 reps'), 'Jump target must reset to 8 reps');
-    assert.equal(dashValues.P5, 'MASSA MAGRA (KG)');
+    assert.equal(dashValues.P5, 'MASSA MUSCULAR ESQ. (KG)');
   });
 
   // 10.4 GAS incremental sync (since) + client incremental merge preserving historical sessions

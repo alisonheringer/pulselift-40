@@ -210,6 +210,8 @@ export function register(test) {
       'Chest press': 'push_h',
       'Hack squat / Agachamento': 'quad',
       'Romanian deadlift (RDL)': 'hip',
+      'Triceps pulley': 'arms',
+      'Calf raise': 'calves',
       'Abdominal crunch': 'core'
     };
 

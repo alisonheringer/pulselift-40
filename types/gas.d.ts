@@ -87,8 +87,12 @@ interface GasSpreadsheetApp {
 
 interface GasDriveFile {
   makeCopy(name: string, destination?: GasDriveFolder): GasDriveFile;
+  getId(): string;
   getName(): string;
   getDateCreated(): Date;
+  getLastUpdated(): Date;
+  getSize(): number;
+  getBlob(): GasBlob;
   setTrashed(trashed: boolean): GasDriveFile;
 }
 
@@ -97,8 +101,14 @@ interface GasDriveFileIterator {
   next(): GasDriveFile;
 }
 
+interface GasDriveFolderIterator {
+  hasNext(): boolean;
+  next(): GasDriveFolder;
+}
+
 interface GasDriveFolder {
   getFiles(): GasDriveFileIterator;
+  getFoldersByName(name: string): GasDriveFolderIterator;
 }
 
 interface GasDriveApp {
@@ -113,6 +123,7 @@ interface GasTrigger {
 interface GasClockTriggerBuilder {
   onWeekDay(day: string): GasClockTriggerBuilder;
   atHour(hour: number): GasClockTriggerBuilder;
+  everyHours(n: number): GasClockTriggerBuilder;
   create(): GasTrigger;
 }
 

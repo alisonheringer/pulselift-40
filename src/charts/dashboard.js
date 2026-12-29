@@ -580,10 +580,20 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     ? Math.max(...hipCurr.map(s => Number(s.peak1RM) || 0))
     : 0;
 
+  const garminPairing = typeof pairStrengthSessionsWithGarmin === 'function'
+    ? pairStrengthSessionsWithGarmin(hipCurr, dashboardData.sessions)
+    : null;
+  const densitySnippet = (garminPairing && garminPairing.avgDensityKgMin !== null)
+    ? ` • ${garminPairing.avgDensityKgMin.toFixed(0)} kg/min`
+    : '';
+  const effSnippet = (garminPairing && garminPairing.latestCardiacEfficiency !== null)
+    ? ` • ${garminPairing.latestCardiacEfficiency.toFixed(2).replace('.', ',')} kg/bat.`
+    : '';
+
   setTxt('dashHipMainVal', hipCurr.length > 0
     ? (currAvgTon > 0 ? `${currAvgTon.toLocaleString('pt-BR')} kg/treino` : `${hipCurr.length} sessão(ões)`)
     : 'Sem registros');
-  setTxt('dashHipSubVal', currPeakRM > 0 ? `1RM Pico: ${currPeakRM.toFixed(1).replace('.', ',')} kg • ${hipCurr.length} dia(s)` : 'Aguardando sessões');
+  setTxt('dashHipSubVal', currPeakRM > 0 ? `1RM Pico: ${currPeakRM.toFixed(1).replace('.', ',')} kg${densitySnippet}${effSnippet} • ${hipCurr.length} dia(s)` : 'Aguardando sessões');
 
   if (hipPrev.length > 0 && prevAvgTon > 0 && currAvgTon > 0) {
     const pct = ((currAvgTon - prevAvgTon) / prevAvgTon) * 100;
@@ -631,6 +641,21 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     bindDashboardChartInteractions(hipChartEl, 'hip', hipEntries, { readoutId: 'dashHipLiveReadout' });
   }
 
+  const allPairing = typeof pairStrengthSessionsWithGarmin === 'function'
+    ? pairStrengthSessionsWithGarmin(dashboardData.hypertrophySessions || [], dashboardData.sessions || [])
+    : null;
+  const garminNoteParts = [];
+  if (allPairing && allPairing.pairedCount > 0) {
+    garminNoteParts.push(`${allPairing.pairedCount} pareada(s) ao Garmin`);
+  }
+  if (allPairing && allPairing.unpairedCount > 0) {
+    garminNoteParts.push(`${allPairing.unpairedCount} treino(s) Garmin sem séries no app`);
+  }
+  if (allPairing && allPairing.lateNightCount > 0) {
+    garminNoteParts.push(`${allPairing.lateNightCount} após 20h30 (atenção ao sono)`);
+  }
+  const garminAlertSuffix = garminNoteParts.length > 0 ? ` • Garmin: ${garminNoteParts.join(' • ')}.` : '';
+
   const hipAlerts = [];
   if (hipPrev.length > 0) {
     if (hipCurr.length < hipPrev.length) {
@@ -638,22 +663,22 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
         tone: 'amber',
         icon: 'alert-triangle',
         title: 'Alerta de Frequência vs. Período Anterior',
-        text: `Frequência reduziu de ${hipPrev.length} para ${hipCurr.length} sessões (${labelComp}). Priorize manter 3 treinos semanais para preservar a sinalização hipertrófica.`
+        text: `Frequência reduziu de ${hipPrev.length} para ${hipCurr.length} sessões (${labelComp}). Priorize manter 3 treinos semanais para preservar a sinalização hipertrófica.${garminAlertSuffix}`
       });
     } else {
       hipAlerts.push({
-        tone: 'emerald',
+        tone: (allPairing && allPairing.unpairedCount > 0) ? 'amber' : 'emerald',
         icon: 'check-circle-2',
         title: 'Consistência de Frequência Mantida',
-        text: `Você realizou ${hipCurr.length} sessões contra ${hipPrev.length} no período anterior (${labelComp}), sustentando o volume semanal.`
+        text: `Você realizou ${hipCurr.length} sessões contra ${hipPrev.length} no período anterior (${labelComp}), sustentando o volume semanal.${garminAlertSuffix}`
       });
     }
   } else {
     hipAlerts.push({
-      tone: 'blue',
+      tone: (allPairing && allPairing.unpairedCount > 0) ? 'amber' : 'blue',
       icon: 'calendar-clock',
       title: 'Frequência no Período Atual',
-      text: `${hipCurr.length} dia(s) de treino registrado(s) no período (${hipCurr.map(x => x.dateISO.slice(8, 10) + '/' + x.dateISO.slice(5, 7)).join(', ')}). O comparativo (${labelComp}) será ativado conforme o histórico acumular.`
+      text: `${hipCurr.length} dia(s) de treino registrado(s) no período (${hipCurr.map(x => x.dateISO.slice(8, 10) + '/' + x.dateISO.slice(5, 7)).join(', ')}).${garminAlertSuffix || ` O comparativo (${labelComp}) será ativado conforme o histórico acumular.`}`
     });
   }
 

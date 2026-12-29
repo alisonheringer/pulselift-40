@@ -54,6 +54,17 @@ function doPost(e) {
       });
     }
 
+    if (data.action === 'syncGarmin') {
+      lock.waitLock(30000);
+      lockAcquired = true;
+      var gSyncRes = syncGarminFromDrive_({
+        maxFiles: Number(data.maxFiles) > 0 ? Math.min(80, Math.round(Number(data.maxFiles))) : 25,
+        sinceISO: typeof data.sinceISO === 'string' ? data.sinceISO.trim() : '',
+        resetWatermark: data.resetWatermark === true
+      });
+      return jsonOutput_(gSyncRes);
+    }
+
     if (data.action === 'savePrefs') {
       var cleanPrefs = sanitizeUserPrefs_(data.prefs);
       if (!cleanPrefs) {

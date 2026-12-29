@@ -21,6 +21,7 @@ const JS_MODULES = [
   'src/core/physiology.js',
   'src/core/physiology-load.js',
   'src/core/hr-analytics.js',
+  'src/core/fit-parser.js',
   'src/core/ble-hr.js',
   'src/core/utils.js',
   'src/core/persistence.js',
@@ -79,6 +80,7 @@ function compactCss(cssText) {
     .replace(/\s*\{\s*/g, '{')
     .replace(/\s*\}\s*/g, '}\n')
     .replace(/;\s*/g, ';')
+    .replace(/;\}/g, '}')
     .trim();
 }
 

@@ -43,6 +43,8 @@ export function compactJavaScript(source) {
   /** @type {Array<number>} */
   const templateBraceStack = [];
   /** @type {Array<boolean>} */
+  const templateIsHtmlStack = [];
+  /** @type {Array<boolean>} */
   const parenIsControlStack = [];
 
   let i = 0;
@@ -61,7 +63,16 @@ export function compactJavaScript(source) {
   const emitToken = (text, nextExpectRegex, nextWord, nextChar) => {
     if (out.length > 0) {
       if (pendingNewline) {
-        out.push('\n');
+        const keepLineStart = text === 'function' || text === 'async';
+        const isRestrictedKw = lastWord === 'return' || lastWord === 'throw' || lastWord === 'break' || lastWord === 'continue' || lastWord === 'yield';
+        const noAsiBefore = !isRestrictedKw && (
+          text === ')' || text === ']' || text === ',' || text === ';' ||
+          text === '?' || text === ':' || text === '?.' || text === '&&' ||
+          text === '||' || text === '??' || text === '.'
+        );
+        if (keepLineStart || (!';{,[(=:|&<>*%?'.includes(lastSignificantChar) && !noAsiBefore)) {
+          out.push('\n');
+        }
       } else if (pendingSpace) {
         const prevChunk = out[out.length - 1];
         const prevEnd = prevChunk ? prevChunk[prevChunk.length - 1] : '';
@@ -86,22 +97,27 @@ export function compactJavaScript(source) {
    * Compact pure indentation around HTML/SVG tags inside template literal chunks
    * without touching plain text, TSV/CSV strings, or attribute whitespace.
    * @param {string} chunk
+   * @param {boolean} forceHtmlContext
    * @returns {string}
    */
-  const compactHtmlTemplateChunk = (chunk) => {
-    if (!chunk.includes('\n') || !/<\/?[a-z]/i.test(chunk)) return chunk;
+  const compactHtmlTemplateChunk = (chunk, forceHtmlContext = false) => {
+    const isHtml = forceHtmlContext || /<\/?[a-z]/i.test(chunk);
+    if (!chunk.includes('\n') || !isHtml) return chunk;
     return chunk
       .replace(/>\n[ \t]+</g, '><')
       .replace(/\n[ \t]+(?=<\/?[a-z])/gi, '')
-      .replace(/>\n[ \t]+/g, '>');
+      .replace(/>\n[ \t]+/g, '>')
+      .replace(/\n[ \t]+/g, ' ')
+      .replace(/[ \t]{2,}/g, ' ');
   };
 
   /**
    * Consume from current index `i` (immediately after `` ` `` or closing `}` of `${...}`)
    * up to the matching `` ` `` or next `${`.
    * @param {string} prefix
+   * @param {boolean} inheritedHtml
    */
-  const consumeTemplateChunk = (prefix) => {
+  const consumeTemplateChunk = (prefix, inheritedHtml = false) => {
     let buf = prefix;
     while (i < len) {
       const ch = src[i];
@@ -113,17 +129,20 @@ export function compactJavaScript(source) {
       if (ch === '`') {
         buf += '`';
         i += 1;
-        return { text: compactHtmlTemplateChunk(buf), openedExpr: false };
+        const isHtml = inheritedHtml || /<\/?[a-z]/i.test(buf);
+        return { text: compactHtmlTemplateChunk(buf, isHtml), openedExpr: false, isHtml };
       }
       if (ch === '$' && i + 1 < len && src[i + 1] === '{') {
         buf += '${';
         i += 2;
-        return { text: compactHtmlTemplateChunk(buf), openedExpr: true };
+        const isHtml = inheritedHtml || /<\/?[a-z]/i.test(buf);
+        return { text: compactHtmlTemplateChunk(buf, isHtml), openedExpr: true, isHtml };
       }
       buf += ch;
       i += 1;
     }
-    return { text: compactHtmlTemplateChunk(buf), openedExpr: false };
+    const isHtml = inheritedHtml || /<\/?[a-z]/i.test(buf);
+    return { text: compactHtmlTemplateChunk(buf, isHtml), openedExpr: false, isHtml };
   };
 
   while (i < len) {
@@ -190,9 +209,10 @@ export function compactJavaScript(source) {
     // Template literal start
     if (ch === '`') {
       i += 1;
-      const chunk = consumeTemplateChunk('`');
+      const chunk = consumeTemplateChunk('`', false);
       if (chunk.openedExpr) {
         templateBraceStack.push(0);
+        templateIsHtmlStack.push(chunk.isHtml);
         emitToken(chunk.text, true, '', '{');
       } else {
         emitToken(chunk.text, false, '', '`');
@@ -267,10 +287,12 @@ export function compactJavaScript(source) {
         const depth = templateBraceStack[templateBraceStack.length - 1];
         if (depth === 0) {
           templateBraceStack.pop();
+          const wasHtml = Boolean(templateIsHtmlStack.pop());
           i += 1;
-          const chunk = consumeTemplateChunk('}');
+          const chunk = consumeTemplateChunk('}', wasHtml);
           if (chunk.openedExpr) {
             templateBraceStack.push(0);
+            templateIsHtmlStack.push(chunk.isHtml);
             emitToken(chunk.text, true, '', '{');
           } else {
             emitToken(chunk.text, false, '', '`');
@@ -344,5 +366,8 @@ export function compactHtmlMarkup(htmlText) {
       return line.trim().replace(/\s{2,}/g, ' ');
     })
     .filter(line => line.length > 0);
-  return lines.join('\n').replace(/(?<!<!DOCTYPE html|<\/script)>\n<(?!\/?script>|!--)/gi, '><');
+  return lines.join('\n')
+    .replace(/(?<!<!DOCTYPE html|<\/script)>\n<(?!\/?script>|!--)/gi, '><')
+    .replace(/([^>])\n(?=<\/[a-z])/gi, '$1')
+    .replace(/(<(?:span|strong|p|h[1-6]|label|button|div|summary|option)[^>]*>)\n(?![<\s]|\/\*)/gi, '$1');
 }

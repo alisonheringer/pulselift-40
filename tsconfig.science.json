@@ -16,6 +16,7 @@
     "src/core/physiology.js",
     "src/core/physiology-load.js",
     "src/core/hr-analytics.js",
+    "src/core/fit-parser.js",
     "src/core/ble-hr.js"
   ]
 }

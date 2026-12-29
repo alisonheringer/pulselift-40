@@ -173,10 +173,17 @@ function computeMotorReadinessScore(input) {
   let structuralWeight = 0;
   if (bio.sampleCount > 0 && bio.musclePct > 0) {
     let pts = 14;
-    if (bio.musclePct >= 29.5) pts += 5; else if (bio.musclePct >= 28.8) pts += 3; else if (bio.musclePct >= 28.0) pts += 1; else pts -= 3;
+    if (profile.sex === 'F') {
+      if (bio.musclePct >= 29.5) pts += 5; else if (bio.musclePct >= 28.8) pts += 3; else if (bio.musclePct >= 28.0) pts += 1; else pts -= 3;
+      if (bio.mfRatio !== null && bio.mfRatio >= 0.88) pts += 2; else if (bio.mfRatio !== null && bio.mfRatio >= 0.80) pts += 1;
+      if (bio.visceral !== null && bio.visceral >= 12) pts -= 4; else if (bio.visceral !== null && bio.visceral <= 9) pts += 1;
+    } else {
+      // Male 40-49 tetrapolar SMM% (Omron reference: normal 33.1-39.1%, high >= 39.2%; visceral normal <= 9, high >= 10)
+      if (bio.musclePct >= 38.0) pts += 5; else if (bio.musclePct >= 36.0) pts += 3; else if (bio.musclePct >= 33.5) pts += 1; else pts -= 3;
+      if (bio.mfRatio !== null && bio.mfRatio >= 1.80) pts += 2; else if (bio.mfRatio !== null && bio.mfRatio >= 1.45) pts += 1;
+      if (bio.visceral !== null && bio.visceral >= 10) pts -= 4; else if (bio.visceral !== null && bio.visceral <= 7) pts += 1;
+    }
     if (bio.muscleKgTrendDelta >= 0.2) pts += 4; else if (bio.muscleKgTrendDelta >= -0.15) pts += 2; else if (bio.muscleKgTrendDelta <= -0.4) pts -= 4;
-    if (bio.mfRatio !== null && bio.mfRatio >= 0.88) pts += 2; else if (bio.mfRatio !== null && bio.mfRatio >= 0.80) pts += 1;
-    if (bio.visceral !== null && bio.visceral >= 12) pts -= 4; else if (bio.visceral !== null && bio.visceral <= 9) pts += 1;
     structuralScore = Math.round(clampNumber(pts, 4, 25));
     structuralAgeDays = ageFromDate(bio.latestDate);
     structuralWeight = computeRecencyWeight(structuralAgeDays);
@@ -205,8 +212,18 @@ function computeMotorReadinessScore(input) {
       vagalDropBpm = hrr.dropBpm;
       vagalAlert = hrr.isAlert;
       vagalAlertThreshold = hrr.alertThreshold;
-      const vo2 = computeOperationalVO2(lastHiit.speedTiro || 0, Number(lastHiit.fcFinal) || Math.round(zones.maxHr * 0.9), profile);
-      vagalVo2Max = vo2.vo2MaxEst || null;
+      const garminVo2Tag = (typeof parseGarminVo2FromNotes === 'function')
+        ? parseGarminVo2FromNotes(lastHiit.notes || '')
+        : null;
+      const explicitGarminVo2 = Number(lastHiit.garminVo2Max);
+      if (Number.isFinite(explicitGarminVo2) && explicitGarminVo2 > 0) {
+        vagalVo2Max = Number(explicitGarminVo2.toFixed(1));
+      } else if (garminVo2Tag !== null) {
+        vagalVo2Max = Number(garminVo2Tag.toFixed(1));
+      } else {
+        const vo2 = computeOperationalVO2(lastHiit.speedTiro || 0, Number(lastHiit.fcFinal) || Math.round(zones.maxHr * 0.9), profile);
+        vagalVo2Max = vo2.vo2MaxEst || null;
+      }
       if (vagalDropBpm >= 30) vagalScore = 25;
       else if (vagalDropBpm >= 25) vagalScore = 22 + Math.min(2, Math.floor((vagalDropBpm - 25) / 2));
       else if (vagalDropBpm >= 21) vagalScore = 19;
@@ -236,6 +253,7 @@ function computeMotorReadinessScore(input) {
     if (z2Eval.status === 'optimal') mitoScore = z2Eval.driftAvailable && z2Eval.driftGoodBase ? 25 : 23;
     else if (z2Eval.status === 'below') mitoScore = 20;
     else if (z2Eval.status === 'drift') mitoScore = 16;
+    else if (z2Eval.isThresholdEffort) mitoScore = 11;
     else if (z2Eval.status === 'above') mitoScore = 13;
     else mitoScore = 18;
     mitoAgeDays = ageFromDate(lastZ2.dateISO || lastZ2.date);
@@ -688,5 +706,98 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
     strain,
     sessionsInWeek,
     sessionsIn28d
+  };
+}
+
+/**
+ * Pairs PulseLift 40 hypertrophy sessions with Garmin non-running ('Outros') session telemetry.
+ * Computes Mechanical Density (kg/min), Cardiac Work Efficiency (kg/net beat), Late-Night Circadian Alerts (>= 20:30),
+ * and detects Garmin strength workouts that have not yet had their exercise sets logged in the app.
+ * @param {Array<any>} hypertrophySessions
+ * @param {Array<any>} sessionLogs
+ * @param {Partial<UserProfile> | null} [profileInput]
+ */
+function pairStrengthSessionsWithGarmin(hypertrophySessions, sessionLogs, profileInput = null) {
+  const prof = sanitizeUserProfile(profileInput || getUserProfile());
+  const hipList = Array.isArray(hypertrophySessions) ? hypertrophySessions : [];
+  const sessList = Array.isArray(sessionLogs) ? sessionLogs : [];
+  const toIso = (/** @type {any} */ d) => (typeof normalizeToISODate === 'function')
+    ? normalizeToISODate(d || '')
+    : String(d || '').trim().slice(0, 10);
+  const emptyTag = { hasGarminTag: false, timeHHMM: null, lateNightAlert: false, avgHr: null, maxHr: null, garminLoad: null };
+  const readTag = (/** @type {any} */ log) => (log && typeof parseGarminStrengthNoteTag === 'function')
+    ? parseGarminStrengthNoteTag(log.notes || '')
+    : emptyTag;
+
+  /** @type {Record<string, Array<any>>} */
+  const byDate = {};
+  sessList.forEach(s => {
+    if (!s || String(s.type || '').toLowerCase() !== 'forca') return;
+    const iso = toIso(s.dateISO || s.date);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) (byDate[iso] || (byDate[iso] = [])).push(s);
+  });
+
+  const seen = new Set();
+  /** @type {Array<{ dateISO: string, sessionId: string, tonnage: number, setsCount: number, durationMin: number | null, avgHr: number | null, maxHr: number | null, garminLoad: number | null, timeHHMM: string | null, lateNightAlert: boolean, mechanicalDensityKgMin: number | null, cardiacEfficiencyKgPerNetBeat: number | null, pairedWithGarmin: boolean }>} */
+  const paired = [];
+
+  hipList.forEach(hip => {
+    if (!hip) return;
+    const iso = toIso(hip.dateISO || hip.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+    seen.add(iso);
+    const cands = byDate[iso] || [];
+    const log = cands.find(c => hip.sessionId && c.id === hip.sessionId) || cands[0] || null;
+    const dRaw = log && log.durationMin != null ? Number(log.durationMin) : NaN;
+    const dur = Number.isFinite(dRaw) && dRaw > 0 ? dRaw : null;
+    const gt = readTag(log);
+    const ton = Number(hip.tonnage) || 0;
+    const setsCount = Number(hip.setsCount) || (Array.isArray(hip.sets) ? hip.sets.length : 0);
+    const dens = (ton > 0 && dur !== null) ? Number((ton / dur).toFixed(1)) : null;
+    const netHr = (gt.avgHr !== null && gt.avgHr > 0) ? Math.max(10, gt.avgHr - prof.restingHr) : null;
+    const eff = (ton > 0 && dur !== null && netHr !== null) ? Number((ton / (dur * netHr)).toFixed(2)) : null;
+    paired.push({
+      dateISO: iso, sessionId: String(hip.sessionId || (log && log.id) || ''),
+      tonnage: ton, setsCount, durationMin: dur, avgHr: gt.avgHr, maxHr: gt.maxHr,
+      garminLoad: gt.garminLoad, timeHHMM: gt.timeHHMM, lateNightAlert: Boolean(gt.lateNightAlert),
+      mechanicalDensityKgMin: dens, cardiacEfficiencyKgPerNetBeat: eff,
+      pairedWithGarmin: Boolean(gt.hasGarminTag || dur !== null)
+    });
+  });
+  paired.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+
+  /** @type {Array<{ dateISO: string, sessionId: string, durationMin: number | null, avgHr: number | null, maxHr: number | null, garminLoad: number | null, timeHHMM: string | null, lateNightAlert: boolean }>} */
+  const unpairedGarminSessions = [];
+  Object.keys(byDate).sort().forEach(iso => {
+    if (seen.has(iso)) return;
+    byDate[iso].forEach(log => {
+      const gt = readTag(log);
+      const dur = Number(log.durationMin);
+      if (gt.hasGarminTag || (Number.isFinite(dur) && dur > 0)) {
+        unpairedGarminSessions.push({
+          dateISO: iso, sessionId: String(log.id || ''),
+          durationMin: Number.isFinite(dur) && dur > 0 ? dur : null,
+          avgHr: gt.avgHr, maxHr: gt.maxHr, garminLoad: gt.garminLoad,
+          timeHHMM: gt.timeHHMM, lateNightAlert: Boolean(gt.lateNightAlert)
+        });
+      }
+    });
+  });
+
+  const withDens = paired.filter(p => p.mechanicalDensityKgMin !== null);
+  const avgDensityKgMin = withDens.length > 0
+    ? Number((withDens.reduce((a, p) => a + (/** @type {number} */ (p.mechanicalDensityKgMin)), 0) / withDens.length).toFixed(1))
+    : null;
+  const last = paired.length > 0 ? paired[paired.length - 1] : null;
+  const lateNightCount = paired.filter(p => p.lateNightAlert).length + unpairedGarminSessions.filter(u => u.lateNightAlert).length;
+
+  return {
+    paired, unpairedGarminSessions,
+    pairedCount: paired.filter(p => p.pairedWithGarmin).length,
+    unpairedCount: unpairedGarminSessions.length,
+    avgDensityKgMin,
+    latestDensityKgMin: last ? last.mechanicalDensityKgMin : null,
+    latestCardiacEfficiency: last ? last.cardiacEfficiencyKgPerNetBeat : null,
+    lateNightCount
   };
 }

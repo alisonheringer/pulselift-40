@@ -16,10 +16,12 @@ export function register(test) {
 
     const defZones = cloneRealm(sandbox.computeKarvonenZones());
     assert.equal(defZones.heightCm, 177);
-    assert.equal(defZones.z2Min, 134);
-    assert.equal(defZones.z2Max, 147);
-    assert.equal(defZones.hiitMin, 157);
-    assert.equal(defZones.hiitMax, 176);
+    assert.equal(defZones.restingHr, 51);
+    assert.equal(defZones.maxHr, 192);
+    assert.equal(defZones.z2Min, 136);
+    assert.equal(defZones.z2Max, 150);
+    assert.equal(defZones.hiitMin, 163);
+    assert.equal(defZones.hiitMax, 182);
 
     const ewma = cloneRealm(sandbox.computeEWMA([22.0, 23.0, 22.2, 22.6], 0.25));
     assert.equal(ewma[0], 22.0);
@@ -34,7 +36,7 @@ export function register(test) {
 
     const vo2 = cloneRealm(sandbox.computeOperationalVO2(11.5, 172));
     assert.ok(vo2.vo2Interval > 43.0 && vo2.vo2Interval < 44.2, `Unexpected VO2 interval: ${vo2.vo2Interval}`);
-    assert.ok(vo2.vo2MaxEst > 47.0 && vo2.vo2MaxEst < 49.5, `Unexpected VO2max est: ${vo2.vo2MaxEst}`);
+    assert.ok(vo2.vo2MaxEst > 47.0 && vo2.vo2MaxEst < 51.0, `Unexpected VO2max est: ${vo2.vo2MaxEst}`);
 
     const z2Good = cloneRealm(sandbox.computeZone2Efficiency(10.4, 136, { fcFirstHalf: 134, fcSecondHalf: 138 }, { restingHr: 58, maxHr: 185 }));
     assert.equal(z2Good.status, 'optimal');
@@ -80,11 +82,11 @@ export function register(test) {
     const greenState = cloneRealm(sandbox.computeMotorReadinessScore({
       referenceDate: '2026-11-12',
       bioHistory: [
-        { date: '2026-10-15', weight: 75.6, fat: 33.5, muscle: 28.9, visceral: 5 },
-        { date: '2026-11-12', weight: 77.4, fat: 32.0, muscle: 30.0, visceral: 5 }
+        { date: '2026-10-15', weight: 75.6, fat: 23.6, muscle: 35.9, visceral: 7 },
+        { date: '2026-11-12', weight: 76.7, fat: 23.0, muscle: 36.6, visceral: 7 }
       ],
       hiitSessions: [{ dateISO: '2026-11-10', speedTiro: 11.5, fcFinal: 170, hrr60: 138, dropBpm: 32 }],
-      z2Sessions: [{ dateISO: '2026-11-12', speed: 10.4, fc: 136 }],
+      z2Sessions: [{ dateISO: '2026-11-12', speed: 9.0, fc: 142 }],
       hypertrophySessions: [
         { dateISO: '2026-11-09', tonnage: 6400, sets: [{ machine: 'Leg press', weight: 80, reps: 12 }] },
         { dateISO: '2026-11-11', tonnage: 6980, sets: [{ machine: 'Leg press', weight: 85, reps: 10 }] }

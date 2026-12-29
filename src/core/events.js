@@ -109,6 +109,15 @@ function dispatchDeclarativeClick(el) {
     case 'runRemoteSheetFormulaFix':
       if (typeof runRemoteSheetFormulaFix === 'function') runRemoteSheetFormulaFix();
       break;
+    case 'runRemoteGarminDriveSync':
+      if (typeof runRemoteGarminDriveSync === 'function') runRemoteGarminDriveSync();
+      break;
+    case 'triggerGarminFitImport':
+      if (typeof triggerGarminFitImport === 'function') triggerGarminFitImport();
+      break;
+    case 'applyBalancedBase40Preset':
+      if (typeof applyBalancedBase40Preset === 'function') applyBalancedBase40Preset();
+      break;
     case 'exportConfigBackupJSON':
       if (typeof exportConfigBackupJSON === 'function') exportConfigBackupJSON();
       break;
@@ -277,6 +286,9 @@ function dispatchDeclarativeChange(el) {
       break;
     case 'importConfigBackupFile':
       if (typeof importConfigBackupFile === 'function') importConfigBackupFile(/** @type {HTMLInputElement} */ (el));
+      break;
+    case 'importGarminFitFiles':
+      if (typeof importGarminFitFiles === 'function') importGarminFitFiles(/** @type {HTMLInputElement} */ (el));
       break;
     case 'updateSetMachine':
       if (typeof updateSetMachine === 'function') updateSetMachine(parseInt(arg, 10), val);

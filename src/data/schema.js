@@ -96,6 +96,8 @@ const DEFAULT_MACHINE_CATALOG = [
   'Chest press',
   'Hack squat / Agachamento',
   'Romanian deadlift (RDL)',
+  'Triceps pulley',
+  'Calf raise',
   'Abdominal crunch'
 ];
 
@@ -139,20 +141,20 @@ const EXPLICIT_MACHINE_AXIS_MAP = (() => {
 let MACHINE_CATALOG = [...DEFAULT_MACHINE_CATALOG];
 
 const DEFAULT_BASE_SETS = [
-  { serie: 1,  biset: 1, axis: 'Superior', machine: 'Arm curl',       weight: 30, reps: 10, badge: '' },
-  { serie: 2,  biset: 1, axis: 'Inferior', machine: 'Leg extension',  weight: 40, reps: 10, badge: '' },
-  { serie: 3,  biset: 2, axis: 'Superior', machine: 'Shoulder press', weight: 30, reps: 10, badge: '' },
-  { serie: 4,  biset: 2, axis: 'Inferior', machine: 'Leg press',      weight: 75, reps: 10, badge: '' },
-  { serie: 5,  biset: 3, axis: 'Superior', machine: 'Lat machine',    weight: 55, reps: 10, badge: '' },
-  { serie: 6,  biset: 3, axis: 'Inferior', machine: 'Leg curl',       weight: 35, reps: 10, badge: '' },
-  { serie: 7,  biset: 4, axis: 'Superior', machine: 'Pectoral',       weight: 20, reps: 10, badge: '' },
-  { serie: 8,  biset: 4, axis: 'Inferior', machine: 'Leg extension',  weight: 40, reps: 10, badge: '' },
-  { serie: 9,  biset: 5, axis: 'Superior', machine: 'Low row',        weight: 70, reps: 10, badge: '' },
-  { serie: 10, biset: 5, axis: 'Inferior', machine: 'Leg press',      weight: 75, reps: 10, badge: '' },
-  { serie: 11, biset: 6, axis: 'Superior', machine: 'Chest press',    weight: 55, reps: 10, badge: '' },
-  { serie: 12, biset: 6, axis: 'Inferior', machine: 'Leg curl',       weight: 35, reps: 10, badge: '' },
-  { serie: 13, biset: 7, axis: 'Superior', machine: 'Arm curl',       weight: 30, reps: 10, badge: '' },
-  { serie: 14, biset: 7, axis: 'Inferior', machine: 'Leg extension',  weight: 40, reps: 10, badge: '' }
+  { serie: 1,  biset: 1, axis: 'Superior', machine: 'Lat machine',             weight: 55, reps: 10, badge: '' },
+  { serie: 2,  biset: 1, axis: 'Inferior', machine: 'Leg press',               weight: 90, reps: 10, badge: '' },
+  { serie: 3,  biset: 2, axis: 'Superior', machine: 'Chest press',             weight: 55, reps: 10, badge: '' },
+  { serie: 4,  biset: 2, axis: 'Inferior', machine: 'Romanian deadlift (RDL)', weight: 40, reps: 10, badge: '' },
+  { serie: 5,  biset: 3, axis: 'Superior', machine: 'Low row',                 weight: 65, reps: 10, badge: '' },
+  { serie: 6,  biset: 3, axis: 'Inferior', machine: 'Leg extension',           weight: 45, reps: 10, badge: '' },
+  { serie: 7,  biset: 4, axis: 'Superior', machine: 'Shoulder press',          weight: 30, reps: 10, badge: '' },
+  { serie: 8,  biset: 4, axis: 'Inferior', machine: 'Leg curl',                weight: 40, reps: 10, badge: '' },
+  { serie: 9,  biset: 5, axis: 'Superior', machine: 'Low row',                 weight: 65, reps: 10, badge: '' },
+  { serie: 10, biset: 5, axis: 'Inferior', machine: 'Leg press',               weight: 90, reps: 10, badge: '' },
+  { serie: 11, biset: 6, axis: 'Superior', machine: 'Arm curl',                weight: 25, reps: 10, badge: '' },
+  { serie: 12, biset: 6, axis: 'Inferior', machine: 'Calf raise',              weight: 50, reps: 12, badge: '' },
+  { serie: 13, biset: 7, axis: 'Superior', machine: 'Triceps pulley',          weight: 25, reps: 10, badge: '' },
+  { serie: 14, biset: 7, axis: 'Inferior', machine: 'Calf raise',              weight: 50, reps: 12, badge: '' }
 ];
 
 let LAST_WORKOUT_DATE_SHORT = '';

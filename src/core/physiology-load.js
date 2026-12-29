@@ -508,7 +508,9 @@ function computeDeloadRecommendation(readiness) {
  * @param {string | Date | null} [anchorDateInput=null]
  * @param {Record<string, string> | null} [axisOverrides=null]
  */
-function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, axisOverrides = null) {
+function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, axisOverrides = null, windowDaysInput = 7) {
+  const windowDays = (Number.isFinite(Number(windowDaysInput)) && Number(windowDaysInput) >= 7) ? Math.round(Number(windowDaysInput)) : 7;
+  const weeks = windowDays / 7;
   const sessions = Array.isArray(hypertrophySessions) ? hypertrophySessions : [];
   const allDates = sessions
     .map(s => String((s && (s.dateISO || s.date)) || '').trim())
@@ -532,7 +534,7 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
 
   const anchorISO = resolveAnchorISO();
   const anchorMs = new Date(`${anchorISO}T12:00:00`).getTime();
-  const startMs = anchorMs - 6 * 86400000;
+  const startMs = anchorMs - (windowDays - 1) * 86400000;
   const startDate = new Date(startMs);
   const windowStartISO = `${startDate.getFullYear()}-${String(startDate.getMonth() + 1).padStart(2, '0')}-${String(startDate.getDate()).padStart(2, '0')}`;
 
@@ -588,18 +590,23 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
   });
 
   const groups = Object.values(bucketMap).map(g => {
+    const weeklyHardSets = weeks > 1 ? Number((g.hardSets / weeks).toFixed(1)) : g.hardSets;
     let status = 'empty';
-    if (g.hardSets > 20) status = 'high';
-    else if (g.hardSets >= 10) status = 'optimal';
-    else if (g.hardSets > 0) status = 'low';
-    return { ...g, status };
+    if (weeklyHardSets > 20) status = 'high';
+    else if (weeklyHardSets >= 10) status = 'optimal';
+    else if (weeklyHardSets > 0) status = 'low';
+    return { ...g, hardSets: weeklyHardSets, rawHardSets: g.hardSets, status };
   });
 
+  const avgTotalHardSets = weeks > 1 ? Number((totalHardSets / weeks).toFixed(1)) : totalHardSets;
+
   return {
+    windowDays,
     windowStartISO,
     windowEndISO: anchorISO,
     sessionsCount,
-    totalHardSets,
+    totalHardSets: avgTotalHardSets,
+    rawTotalHardSets: totalHardSets,
     totalSets,
     targetMin: 10,
     targetMax: 20,
@@ -676,7 +683,8 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
 
   const currentWeekDaily = dailyLoads.slice(21, 28);
   const weekLoad = weeklyTotals[3];
-  const fourWeekAvg = Math.round((weeklyTotals[0] + weeklyTotals[1] + weeklyTotals[2] + weeklyTotals[3]) / 4);
+  const total28d = weeklyTotals[0] + weeklyTotals[1] + weeklyTotals[2] + weeklyTotals[3];
+  const fourWeekAvg = Math.round(total28d / 4);
   const deltaPctVs4w = fourWeekAvg > 0
     ? Number((((weekLoad - fourWeekAvg) / fourWeekAvg) * 100).toFixed(1))
     : null;
@@ -696,6 +704,7 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
     windowStartISO,
     windowEndISO: anchorISO,
     weekLoad,
+    total28d,
     fourWeekAvg,
     deltaPctVs4w,
     weeklyTotals,

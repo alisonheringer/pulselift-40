@@ -20,7 +20,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/ui/shell.html` | 952 | Hipertrofia (`L108`) · Cardio (`L258`) · Bio (`L490`) · Dashboard (`L647`) · Catalogo (`L870`) |
 | `src/ui/modals.html` | 364 | SheetsModal (`L2`) · ProtectModal (`L171`) · FinishModal (`L188`) · ReadinessSheet (`L245`) · MorningModal (`L294`) · HistoryModal (`L312`) |
 | `src/core/physiology.js` | 667 | `estimate1RM` (`L160`), `computeProgressionStep` (`L173`), `computeTimeAwareEWMA` (`L225`), `normalizeHrr60` (`L476`), `evaluateHiitSession` (`L517`), `computeZone2Efficiency` (`L594`) |
-| `src/core/physiology-load.js` | 804 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L140`), `computeWeeklyMuscleVolume` (`L511`), `computeSessionRpeLoad` (`L616`) |
+| `src/core/physiology-load.js` | 813 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L140`), `computeWeeklyMuscleVolume` (`L511`), `computeSessionRpeLoad` (`L623`) |
 | `src/core/hr-analytics.js` | 613 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L208`), `computeRmssdFromRR` (`L251`), `lookupFriend2022Vo2Percentile` (`L304`), `computeWeeklyRingsSummary` (`L372`), `computeMorningReadinessStatus` (`L485`) |
 | `src/core/fit-parser.js` | 550 | `parseGarminFitBuffer` (`L99`), `formatGarminStrengthNoteTag` (`L201`), `parseGarminStrengthNoteTag` (`L222`), `classifyGarminActivity` (`L285`) |
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
@@ -40,7 +40,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
 | `src/charts/bento.js` | 414 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L101`), `computeBiomechanicalRadarData` (`L269`), `buildBiomechanicalRadarSVG` (`L318`) |
 | `src/charts/svg-engine.js` | 1109 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
-| `src/charts/dashboard.js` | 760 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L414`), `renderDashboard` (`L724`) |
+| `src/charts/dashboard.js` | 755 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L409`), `renderDashboard` (`L719`) |
 | `src/charts/dashboard-cards.js` | 560 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L318`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 

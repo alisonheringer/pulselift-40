@@ -23,41 +23,48 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/physiology-load.js` | 693 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L140`), `computeWeeklyMuscleVolume` (`L493`), `computeSessionRpeLoad` (`L598`) |
 | `src/core/hr-analytics.js` | 613 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L208`), `computeRmssdFromRR` (`L251`), `lookupFriend2022Vo2Percentile` (`L304`), `computeWeeklyRingsSummary` (`L372`), `computeMorningReadinessStatus` (`L485`) |
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
-| `src/core/utils.js` | 388 | `escapeHtml` (`L9`), `generateUUIDv4` (`L101`), `normalizeToISODate` (`L148`), `mergeByKey` (`L197`), `safeCreateIcons` (`L233`) |
-| `src/core/persistence.js` | 1001 | `saveCloudHistoryCache` (`L78`), `syncState` (`L140`), `enqueuePendingSync` (`L427`), `flushPendingSyncQueue` (`L482`), `buildConfigBackupPayload` (`L588`) |
-| `src/core/sync-config.js` | 368 | `syncPreferencesToCloud` (`L80`), `runRemoteSheetFormulaFix` (`L108`), `saveSheetsWebhookUrl` (`L246`), `renderDeadLetterQueueBox` (`L305`) |
-| `src/core/sync-payload.js` | 552 | `sanitizeSessionMeta` (`L7`), `openSessionFinishModal` (`L69`), `buildPayloadForTarget` (`L175`) |
-| `src/core/sync.js` | 771 | `applyNewLastWorkoutData` (`L43`), `applyHiitAutoSuggestion` (`L196`), `computeIncrementalSinceISO` (`L310`), `syncFromGoogleSheets` (`L418`), `submitToSheets` (`L510`) |
-| `src/core/history-crud.js` | 931 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L309`), `applyLocalHistoryUpdate` (`L613`), `applyLocalHistoryDelete` (`L567`), `sendCloudRowUpdate` (`L811`), `sendCloudRowDelete` (`L844`) |
+| `src/core/utils.js` | 413 | `escapeHtml` (`L9`), `generateUUIDv4` (`L105`), `normalizeToISODate` (`L153`), `mergeByKey` (`L209`), `safeCreateIcons` (`L247`) |
+| `src/core/persistence.js` | 1035 | `saveCloudHistoryCache` (`L78`), `syncState` (`L140`), `enqueuePendingSync` (`L439`), `flushPendingSyncQueue` (`L496`), `buildConfigBackupPayload` (`L606`) |
+| `src/core/sync-config.js` | 374 | `syncPreferencesToCloud` (`L83`), `runRemoteSheetFormulaFix` (`L112`), `saveSheetsWebhookUrl` (`L252`), `renderDeadLetterQueueBox` (`L311`) |
+| `src/core/sync-payload.js` | 561 | `sanitizeSessionMeta` (`L9`), `openSessionFinishModal` (`L74`), `buildPayloadForTarget` (`L184`) |
+| `src/core/sync.js` | 788 | `applyNewLastWorkoutData` (`L45`), `applyHiitAutoSuggestion` (`L203`), `computeIncrementalSinceISO` (`L321`), `syncFromGoogleSheets` (`L432`), `submitToSheets` (`L525`) |
+| `src/core/history-crud.js` | 943 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L308`), `applyLocalHistoryUpdate` (`L619`), `applyLocalHistoryDelete` (`L571`), `sendCloudRowUpdate` (`L820`), `sendCloudRowDelete` (`L854`) |
 | `src/core/events.js` | 375 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L243`), `initEventDelegation` (`L326`) |
-| `src/core/bootstrap.js` | 458 | `switchTab` (`L4`), `registerServiceWorker`, `showToast` (`L159`), `initApp` |
-| `src/ui/hypertrophy.js` | 931 | `getMachineHistoricalPeak1RM` (`L2`), `loadSessionPreset` (`L108`), `renderBisets` (`L660`), `updateSummaryMetrics` (`L842`) |
-| `src/ui/cardio.js` | 275 | `switchCardioMode` (`L2`), `stepHiitField` (`L39`), `updateHiitAnalysis` (`L60`), `updateZ2Analysis` (`L180`) |
-| `src/ui/live-hr.js` | 566 | `connectBleHeartRate` (`L88`), `startAutoHrr60Capture` (`L119`), `finishLiveBleSessionAndAutoFill` (`L171`), `renderLiveHrPanel` (`L273`), `openMorningReadinessModal` (`L369`) |
-| `src/ui/bio.js` | 344 | `collectCurrentPhysioInputs` (`L47`), `renderReadinessBottomSheetContent` (`L85`), `updateMotorReadinessUI` (`L154`), `updateBioAnalysis` (`L287`) |
-| `src/ui/catalog.js` | 219 | `getMachineBestPR` (`L15`), `setMachineAxisTag` (`L47`), `renderCatalogList` (`L85`) |
-| `src/ui/history.js` | 490 | `openCloudHistoryModal` (`L103`), `renderCloudHistoryModalList` (`L292`), `saveEditHistoryRecord` (`L369`), `requestDeleteHistoryRecord` (`L425`) |
-| `src/charts/bento.js` | 387 | `buildReadinessRingWidgetHTML` (`L10`), `computeConsistencyHeatmapData` (`L86`), `computeBiomechanicalRadarData` (`L247`), `buildBiomechanicalRadarSVG` (`L294`) |
-| `src/charts/svg-engine.js` | 1048 | `buildMonotonicSplinePath` (`L59`), `buildDualComboChartSVG` (`L414`), `buildZone2LensChartSVG` (`L553`), `buildBioKgEwmaChartSVG` (`L848`), `buildMachineDrilldownSeries` (`L994`) |
-| `src/charts/dashboard.js` | 664 | `renderDashboardBentoCockpit` (`L206`), `renderDashboardHypertrophyCard` (`L376`), `renderDashboard` (`L637`) |
-| `src/charts/dashboard-cards.js` | 528 | `renderDashboardCardioCard` (`L4`), `renderDashboardBioCard` (`L286`) |
+| `src/core/bootstrap.js` | 471 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L169`), `initApp` |
+| `src/ui/hypertrophy.js` | 967 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L114`), `renderBisets` (`L684`), `updateSummaryMetrics` (`L877`) |
+| `src/ui/cardio.js` | 281 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L185`) |
+| `src/ui/live-hr.js` | 568 | `connectBleHeartRate` (`L89`), `startAutoHrr60Capture` (`L120`), `finishLiveBleSessionAndAutoFill` (`L172`), `renderLiveHrPanel` (`L274`), `openMorningReadinessModal` (`L370`) |
+| `src/ui/bio.js` | 355 | `collectCurrentPhysioInputs` (`L52`), `renderReadinessBottomSheetContent` (`L91`), `updateMotorReadinessUI` (`L164`), `updateBioAnalysis` (`L298`) |
+| `src/ui/catalog.js` | 224 | `getMachineBestPR` (`L15`), `setMachineAxisTag` (`L49`), `renderCatalogList` (`L89`) |
+| `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
+| `src/charts/bento.js` | 405 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L93`), `computeBiomechanicalRadarData` (`L261`), `buildBiomechanicalRadarSVG` (`L310`) |
+| `src/charts/svg-engine.js` | 1103 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L900`), `buildMachineDrilldownSeries` (`L1048`) |
+| `src/charts/dashboard.js` | 703 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L414`), `renderDashboard` (`L676`) |
+| `src/charts/dashboard-cards.js` | 545 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L303`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 2145 | `SCHEMA_PL40`, `isAuthorized_` (`L316`), `coerceRowForTable_` (`L417`), `doGet` (`L1414`), `handleSyncRead_` (`L1147`), `doPost` (`L1431`) |
-| `scripts/build.mjs` | 204 | `JS_MODULES` (`L17`), `CSP_POLICY` (`L117`), `build` (`L119`) |
-| `scripts/css-compiler.mjs` | 744 | `compileUtilityDeclaration` (`L195`), `compileUtilitiesCSS` (`L637`) |
+| `apps-script/Code.gs` | 2158 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L319`), `coerceRowForTable_` (`L421`), `doGet` (`L1421`), `handleSyncRead_` (`L1153`), `doPost` (`L1438`) |
+| `gas-src/01-schema-config.gs` | 383 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
+| `gas-src/02-storage-v3.gs` | 396 | Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico) |
+| `gas-src/03-sync-and-migration.gs` | 635 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
+| `gas-src/04-handlers.gs` | 529 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
+| `gas-src/05-dashboard-and-backup.gs` | 208 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal |
+| `scripts/build.mjs` | 194 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L107`), `build` (`L109`) |
+| `scripts/build-gas.mjs` | 80 | `GAS_MODULES` (`L14`), `buildGas` (`L47`) |
+| `scripts/minify-js.mjs` | 349 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L335`) |
+| `scripts/css-compiler.mjs` | 745 | `compileUtilityDeclaration` (`L195`), `compileUtilitiesCSS` (`L638`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
-| `scripts/generate-mapa.mjs` | 410 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
-| `tests/e2e-browser.mjs` | 1139 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
+| `scripts/generate-mapa.mjs` | 438 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
+| `tests/e2e-browser.mjs` | 1141 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 370 | Suite unitaria ASCII puro (2 teste(s)) |
-| `tests/unit/03-pwa-and-ui.mjs` | 320 | Suite unitaria ASCII puro (5 teste(s)) |
+| `tests/unit/03-pwa-and-ui.mjs` | 321 | Suite unitaria ASCII puro (5 teste(s)) |
 | `tests/unit/04-ci-and-sync.mjs` | 257 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/05-physiology-and-v2.mjs` | 429 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/06-science-v3.mjs` | 303 | Suite unitaria ASCII puro (7 teste(s)) |
@@ -72,6 +79,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/15-wave14-full-strict-smoke-inp.mjs` | 91 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/16-wave15-domain-types-strict-tests.mjs` | 143 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/17-wave16-gas-and-strict-science.mjs` | 107 | Suite unitaria ASCII puro (3 teste(s)) |
+| `tests/unit/18-wave17-ts7-strict-gas-minify.mjs` | 71 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

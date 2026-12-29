@@ -22,8 +22,9 @@ let liveHrState = {
   morningTimer: null
 };
 
+/** @param {number | null} bpm @param {{ z2Min: number, z2Max: number, hiitMin: number, maxHr?: number }} zones */
 function classifyCurrentHrZone(bpm, zones) {
-  if (!Number.isFinite(bpm) || bpm <= 0) {
+  if (bpm === null || !Number.isFinite(bpm) || bpm <= 0) {
     return { label: 'Aguardando sinal', cls: 'bg-white/10 text-zinc-300 border-white/15' };
   }
   if (bpm >= zones.hiitMin) {
@@ -460,6 +461,7 @@ function updateMorningReadinessLiveDisplay() {
 
 function collectMorningReadinessDraft() {
   const dateISO = getInputVal('morningDateInput') || getLocalISODate();
+  /** @param {string} id */
   const numOrNull = (id) => {
     const raw = getInputVal(id);
     if (raw === '') return null;

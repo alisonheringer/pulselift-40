@@ -78,8 +78,10 @@ function buildRowArrayForTableV3(tableKey, rec) {
     return [id, dateBR, String(r.type || 'hipertrofia'), dur, srpe, load, String(r.notes || '')];
   }
 
+  /** @param {any} v */
+  const numOrBlank = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : '';
+
   if (tableKey === 'hiit4x4') {
-    const numOrBlank = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : '';
     return [
       id,
       dateBR,
@@ -100,7 +102,6 @@ function buildRowArrayForTableV3(tableKey, rec) {
   }
 
   if (tableKey === 'zona2') {
-    const numOrBlank = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : '';
     const dist = numOrBlank(r.dist);
     const timeMin = numOrBlank(r.timeMin);
     const speed = (dist !== '' && timeMin !== '' && Number(timeMin) > 0)
@@ -131,7 +132,6 @@ function buildRowArrayForTableV3(tableKey, rec) {
   }
 
   if (tableKey === 'impedancia') {
-    const numOrBlank = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : '';
     return [
       id,
       dateBR,
@@ -146,7 +146,6 @@ function buildRowArrayForTableV3(tableKey, rec) {
   }
 
   if (tableKey === 'prontidao') {
-    const numOrBlank = (v) => (v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))) ? Number(v) : '';
     return [
       id,
       dateBR,
@@ -175,10 +174,10 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
 
   if (tableKey === 'hipertrofia') {
     const sessions = Array.isArray(src.hypertrophySessions) ? src.hypertrophySessions : [];
-    sessions.forEach((sess, sIdx) => {
+    sessions.forEach((/** @type {any} */ sess, /** @type {number} */ sIdx) => {
       const dateISO = normalizeToISODate(sess && (sess.dateISO || sess.date));
       const sets = sess && Array.isArray(sess.sets) ? sess.sets : [];
-      sets.forEach((st, idx) => {
+      sets.forEach((/** @type {any} */ st, /** @type {number} */ idx) => {
         if (!st || !st.machine) return;
         const id = String(st.id || `hip_${dateISO}_${sIdx}_${idx}`);
         const raw = {
@@ -205,7 +204,7 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
     });
   } else if (tableKey === 'sessoes') {
     const sessions = Array.isArray(src.sessions) ? src.sessions : [];
-    sessions.forEach((item, idx) => {
+    sessions.forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item) return;
       const dateISO = normalizeToISODate(item.dateISO || item.date);
       const id = String(item.id || `sess_${dateISO}_${idx}`);
@@ -226,7 +225,7 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
     });
   } else if (tableKey === 'hiit4x4') {
     const items = Array.isArray(src.hiitSessions) ? src.hiitSessions : [];
-    items.forEach((item, idx) => {
+    items.forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item) return;
       const dateISO = normalizeToISODate(item.dateISO || item.date);
       const id = String(item.id || `hiit_${dateISO}_${idx}`);
@@ -244,7 +243,7 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
     });
   } else if (tableKey === 'zona2') {
     const items = Array.isArray(src.z2Sessions) ? src.z2Sessions : [];
-    items.forEach((item, idx) => {
+    items.forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item) return;
       const dateISO = normalizeToISODate(item.dateISO || item.date);
       const id = String(item.id || `z2_${dateISO}_${idx}`);
@@ -261,7 +260,7 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
     });
   } else if (tableKey === 'impedancia') {
     const items = Array.isArray(src.bioHistory) ? src.bioHistory : [];
-    items.forEach((item, idx) => {
+    items.forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item) return;
       const dateISO = normalizeToISODate(item.date || item.dateISO);
       const id = String(item.id || `bio_${dateISO}_${idx}`);
@@ -278,7 +277,7 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
     });
   } else if (tableKey === 'prontidao') {
     const items = Array.isArray(src.readinessHistory) ? src.readinessHistory : [];
-    items.forEach((item, idx) => {
+    items.forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item) return;
       const dateISO = normalizeToISODate(item.dateISO || item.date);
       const id = String(item.id || `pron_${dateISO}_${idx}`);
@@ -307,7 +306,8 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
  * @returns {string}
  */
 function buildCsvForTableV3(tableKey, sourceData, options) {
-  const spec = SCHEMA_PL40 && SCHEMA_PL40.tables ? SCHEMA_PL40.tables[tableKey] : null;
+  const tablesMap = /** @type {Record<string, { columns: Array<string> }>} */ (SCHEMA_PL40 && SCHEMA_PL40.tables ? SCHEMA_PL40.tables : {});
+  const spec = tablesMap[tableKey] || null;
   if (!spec) return '';
   const opts = options && typeof options === 'object' ? options : {};
   const records = getHistoryRecordsForTable(tableKey, sourceData);
@@ -326,12 +326,14 @@ function buildCsvForTableV3(tableKey, sourceData, options) {
 function buildUnifiedHistoryCsvV3(sourceData, options) {
   const opts = options && typeof options === 'object' ? options : {};
   const headers = ['tabela', 'id', 'data', 'titulo', 'resumo'];
+  /** @type {Array<string>} */
   const rows = [];
-  Object.keys(HISTORY_TABLE_META).forEach(tableKey => {
+  const metaMap = /** @type {Record<string, { key: string, label: string, sheet: string }>} */ (HISTORY_TABLE_META);
+  Object.keys(metaMap).forEach(tableKey => {
     const records = getHistoryRecordsForTable(tableKey, sourceData);
     records.forEach(item => {
       rows.push([
-        HISTORY_TABLE_META[tableKey].sheet,
+        metaMap[tableKey].sheet,
         item.id,
         formatIsoDateToBR(item.dateISO),
         item.title,
@@ -488,12 +490,14 @@ function applyLocalHypertrophySessionDelete(groupKey) {
   const seriesIds = [];
   let removedTonnage = 0;
   let matchedDateISO = targetDate;
+  /** @type {Array<HypertrophySession>} */
   const nextSessions = [];
 
   (dashboardData.hypertrophySessions || []).forEach(sess => {
     const sessDate = normalizeToISODate(sess && (sess.dateISO || sess.date));
     const sessSid = String((sess && sess.sessionId) || '').trim();
     const sets = Array.isArray(sess && sess.sets) ? sess.sets : [];
+    /** @type {Array<WorkoutSet>} */
     const kept = [];
 
     sets.forEach(st => {
@@ -571,6 +575,7 @@ function applyLocalHistoryDelete(tableKey, id) {
   let removed = false;
 
   if (tableKey === 'hipertrofia') {
+    /** @type {Array<HypertrophySession>} */
     const nextSessions = [];
     (dashboardData.hypertrophySessions || []).forEach(sess => {
       const sets = Array.isArray(sess.sets) ? sess.sets : [];
@@ -583,7 +588,7 @@ function applyLocalHistoryDelete(tableKey, id) {
     });
     if (removed) dashboardData.hypertrophySessions = nextSessions;
   } else {
-    /** @type {Record<string, string>} */
+    /** @type {Record<string, 'sessions' | 'hiitSessions' | 'z2Sessions' | 'bioHistory' | 'readinessHistory'>} */
     const propMap = {
       sessoes: 'sessions',
       hiit4x4: 'hiitSessions',
@@ -592,10 +597,11 @@ function applyLocalHistoryDelete(tableKey, id) {
       prontidao: 'readinessHistory'
     };
     const prop = propMap[tableKey];
-    if (prop && Array.isArray(dashboardData[prop])) {
-      const prevLen = dashboardData[prop].length;
-      dashboardData[prop] = dashboardData[prop].filter(item => String(item && item.id || '') !== targetId);
-      removed = dashboardData[prop].length !== prevLen;
+    const dashRecord = /** @type {Record<string, Array<any>>} */ (/** @type {unknown} */ (dashboardData));
+    if (prop && Array.isArray(dashRecord[prop])) {
+      const prevLen = dashRecord[prop].length;
+      dashRecord[prop] = dashRecord[prop].filter(item => String(item && item.id || '') !== targetId);
+      removed = dashRecord[prop].length !== prevLen;
     }
   }
 
@@ -619,6 +625,7 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
   /** @type {any} */
   let updatedRec = null;
 
+  /** @param {any} v */
   const numOrNull = (v) => {
     if (v === '' || v === null || v === undefined) return null;
     const n = Number(String(v).replace(',', '.'));
@@ -628,9 +635,11 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
   if (tableKey === 'hipertrofia') {
     /** @type {any} */
     let found = null;
+    /** @type {Array<HypertrophySession>} */
     const nextSessions = [];
     (dashboardData.hypertrophySessions || []).forEach(sess => {
       const sets = Array.isArray(sess.sets) ? sess.sets : [];
+      /** @type {Array<WorkoutSet>} */
       const kept = [];
       sets.forEach(st => {
         if (String(st && st.id || '') === targetId) {
@@ -827,12 +836,13 @@ async function sendCloudRowUpdate(tableKey, id, row) {
     const res = await postToSheetsWebhook(payload);
     return { ok: true, cloud: true, response: res };
   } catch (err) {
-    const cat = typeof classifySyncError === 'function' ? classifySyncError(err) : 'TRANSIENT';
+    const e = /** @type {SyncHttpError} */ (err);
+    const cat = typeof classifySyncError === 'function' ? classifySyncError(e) : 'TRANSIENT';
     if (cat === 'TRANSIENT') {
       enqueuePendingSync(payload);
-      return { ok: true, queued: true, error: err && err.message ? err.message : '' };
+      return { ok: true, queued: true, error: e && e.message ? e.message : '' };
     }
-    return { ok: false, code: err && err.code ? err.code : 'SYNC_ERROR', error: err && err.message ? err.message : 'Erro ao atualizar na nuvem.' };
+    return { ok: false, code: e && e.code ? e.code : 'SYNC_ERROR', error: e && e.message ? e.message : 'Erro ao atualizar na nuvem.' };
   }
 }
 
@@ -861,12 +871,13 @@ async function sendCloudRowDelete(tableKey, ids) {
     const res = await postToSheetsWebhook(payload);
     return { ok: true, cloud: true, response: res };
   } catch (err) {
-    const cat = typeof classifySyncError === 'function' ? classifySyncError(err) : 'TRANSIENT';
+    const e = /** @type {SyncHttpError} */ (err);
+    const cat = typeof classifySyncError === 'function' ? classifySyncError(e) : 'TRANSIENT';
     if (cat === 'TRANSIENT') {
       enqueuePendingSync(payload);
-      return { ok: true, queued: true, error: err && err.message ? err.message : '' };
+      return { ok: true, queued: true, error: e && e.message ? e.message : '' };
     }
-    return { ok: false, code: err && err.code ? err.code : 'SYNC_ERROR', error: err && err.message ? err.message : 'Erro ao excluir na nuvem.' };
+    return { ok: false, code: e && e.code ? e.code : 'SYNC_ERROR', error: e && e.message ? e.message : 'Erro ao excluir na nuvem.' };
   }
 }
 
@@ -900,12 +911,13 @@ async function sendCloudBatchRowDelete(operations) {
     const res = await postToSheetsWebhook(payload);
     return { ok: true, cloud: true, response: res };
   } catch (err) {
-    const cat = typeof classifySyncError === 'function' ? classifySyncError(err) : 'TRANSIENT';
+    const e = /** @type {SyncHttpError} */ (err);
+    const cat = typeof classifySyncError === 'function' ? classifySyncError(e) : 'TRANSIENT';
     if (cat === 'TRANSIENT') {
       enqueuePendingSync(payload);
-      return { ok: true, queued: true, error: err && err.message ? err.message : '' };
+      return { ok: true, queued: true, error: e && e.message ? e.message : '' };
     }
-    return { ok: false, code: err && err.code ? err.code : 'SYNC_ERROR', error: err && err.message ? err.message : 'Erro ao excluir lote na nuvem.' };
+    return { ok: false, code: e && e.code ? e.code : 'SYNC_ERROR', error: e && e.message ? e.message : 'Erro ao excluir lote na nuvem.' };
   }
 }
 

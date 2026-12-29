@@ -54,7 +54,8 @@ export function validateIndexHtml(html, expectedVersion) {
       errors.push('CSP script-src must not contain unsafe-inline');
     }
   }
-  const inlineOnMatches = text.match(/\bon(?:click|change|input|submit|keydown|keyup)=/gi) || [];
+  const markupOnly = text.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+  const inlineOnMatches = markupOnly.match(/\bon(?:click|change|input|submit|keydown|keyup)=/gi) || [];
   if (inlineOnMatches.length > 0) {
     errors.push(`Found ${inlineOnMatches.length} forbidden inline on*= attribute(s)`);
   }
@@ -97,6 +98,7 @@ export function validateServiceWorker(swText, expectedVersion) {
  */
 export function validateManifest(manifestText) {
   const errors = [];
+  /** @type {Record<string, any> | null} */
   let parsed = null;
   try {
     parsed = JSON.parse(String(manifestText || ''));
@@ -207,8 +209,11 @@ export async function checkAppsScriptEndpoint(webhookUrl, timeoutMs = 15000, fet
 async function runCli() {
   const opts = parseArgs(process.argv.slice(2));
   let lastErrors = [];
+  /** @type {ReturnType<typeof validateIndexHtml> | null} */
   let htmlCheck = null;
+  /** @type {ReturnType<typeof validateServiceWorker> | null} */
   let swCheck = null;
+  /** @type {ReturnType<typeof validateManifest> | null} */
   let manifestCheck = null;
 
   for (let attempt = 1; attempt <= opts.retries; attempt++) {

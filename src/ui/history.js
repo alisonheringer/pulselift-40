@@ -11,6 +11,7 @@ const HISTORY_MODAL_STATE = {
 
 const HISTORY_TAB_ORDER = ['hipertrofia', 'hiit4x4', 'zona2', 'impedancia', 'prontidao', 'sessoes'];
 
+/** @param {string} message @param {string} [tone] */
 function setCloudHistoryStatus(message, tone = 'info') {
   const banner = document.getElementById('cloudHistoryStatusBanner');
   if (!banner) return;
@@ -33,6 +34,7 @@ function hideCloudHistoryUndoBar() {
   if (bar) bar.classList.add('hidden');
 }
 
+/** @param {string} label */
 function showCloudHistoryUndoBar(label) {
   const bar = document.getElementById('cloudHistoryUndoBar');
   const txt = document.getElementById('cloudHistoryUndoText');
@@ -50,6 +52,7 @@ function flushPendingHistoryDeleteNow() {
   commitCloudHistoryDelete(pending);
 }
 
+/** @param {Record<string, any> | null | undefined} pending */
 async function commitCloudHistoryDelete(pending) {
   if (!pending) return;
   const isSessionDelete = pending.kind === 'hypertrophy_session';
@@ -100,8 +103,10 @@ function undoPendingHistoryDelete() {
   setCloudHistoryStatus('Exclusão desfeita. Registro preservado.', 'info');
 }
 
+/** @param {string} [initialTableKey] */
 function openCloudHistoryModal(initialTableKey) {
-  if (initialTableKey && HISTORY_TABLE_META[initialTableKey]) {
+  const metaMap = /** @type {Record<string, { key: string, label: string, sheet: string }>} */ (HISTORY_TABLE_META);
+  if (initialTableKey && metaMap[initialTableKey]) {
     HISTORY_MODAL_STATE.tableKey = initialTableKey;
   }
   HISTORY_MODAL_STATE.editingId = null;
@@ -185,8 +190,10 @@ function updateHistoryTableTabsUI() {
   });
 }
 
+/** @param {string} tableKey */
 function setHistoryModalTable(tableKey) {
-  if (!HISTORY_TABLE_META[tableKey]) return;
+  const metaMap = /** @type {Record<string, { key: string, label: string, sheet: string }>} */ (HISTORY_TABLE_META);
+  if (!metaMap[tableKey]) return;
   HISTORY_MODAL_STATE.tableKey = tableKey;
   HISTORY_MODAL_STATE.editingId = null;
   setCloudHistoryStatus('');
@@ -194,14 +201,18 @@ function setHistoryModalTable(tableKey) {
   renderCloudHistoryModalList();
 }
 
+/** @param {string} val */
 function setHistoryModalQuery(val) {
   HISTORY_MODAL_STATE.query = String(val || '');
   renderCloudHistoryModalList();
 }
 
+/** @param {string} tableKey @param {Record<string, any>} rec */
 function buildInlineEditFormHTML(tableKey, rec) {
   const raw = rec.raw || {};
+  /** @param {any} v */
   const esc = (v) => escapeHtml(v === null || v === undefined ? '' : String(v));
+  /** @param {string} name @param {string} label @param {any} value @param {string} [type] @param {string} [extra] */
   const field = (name, label, value, type = 'number', extra = '') => `
     <div>
       <label class="text-[11px] font-bold uppercase text-zinc-400 block mb-0.5">${escapeHtml(label)}</label>
@@ -261,6 +272,7 @@ function buildInlineEditFormHTML(tableKey, rec) {
     </div>`;
 }
 
+/** @param {string} tableKey @param {Record<string, any>} rec */
 function renderSingleHistoryRecordCardHTML(tableKey, rec) {
   const isEditing = HISTORY_MODAL_STATE.editingId === rec.id;
   const safeId = escapeHtml(rec.id);
@@ -304,7 +316,7 @@ function renderCloudHistoryModalList() {
     : allRecords;
 
   if (countEl) {
-    const meta = HISTORY_TABLE_META[tableKey];
+    const meta = (/** @type {Record<string, { key: string, label: string, sheet: string }>} */ (HISTORY_TABLE_META))[tableKey];
     countEl.textContent = `${meta ? meta.label : tableKey}: ${filtered.length} registro(s)${filtered.length > 60 ? ' (mostrando 60 mais recentes)' : ''}`;
   }
 
@@ -354,8 +366,10 @@ function renderCloudHistoryModalList() {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(listEl);
 }
 
+/** @param {string} tableKey @param {string} id */
 function startEditHistoryRecord(tableKey, id) {
-  HISTORY_MODAL_STATE.tableKey = HISTORY_TABLE_META[tableKey] ? tableKey : HISTORY_MODAL_STATE.tableKey;
+  const metaMap = /** @type {Record<string, { key: string, label: string, sheet: string }>} */ (HISTORY_TABLE_META);
+  HISTORY_MODAL_STATE.tableKey = metaMap[tableKey] ? tableKey : HISTORY_MODAL_STATE.tableKey;
   HISTORY_MODAL_STATE.editingId = HISTORY_MODAL_STATE.editingId === id ? null : id;
   setCloudHistoryStatus('');
   renderCloudHistoryModalList();
@@ -366,6 +380,7 @@ function cancelEditHistoryRecord() {
   renderCloudHistoryModalList();
 }
 
+/** @param {string} tableKey @param {string} id */
 async function saveEditHistoryRecord(tableKey, id) {
   const form = document.getElementById('histEditForm');
   if (!form) return;
@@ -402,7 +417,9 @@ async function saveEditHistoryRecord(tableKey, id) {
   }
 }
 
+/** @param {Record<string, any>} pending @param {string} bannerLabel */
 function schedulePendingHistoryDelete(pending, bannerLabel) {
+  /** @param {number} delay */
   const scheduleExpire = (delay) => {
     pending.timerId = setTimeout(() => {
       const undoBtn = document.getElementById('cloudHistoryUndoBtn');
@@ -422,6 +439,7 @@ function schedulePendingHistoryDelete(pending, bannerLabel) {
   scheduleExpire(6000);
 }
 
+/** @param {string} tableKey @param {string} id */
 function requestDeleteHistoryRecord(tableKey, id) {
   if (HISTORY_MODAL_STATE.pendingDelete) {
     flushPendingHistoryDeleteNow();
@@ -451,6 +469,7 @@ function requestDeleteHistoryRecord(tableKey, id) {
   }, `Removido: ${label}`);
 }
 
+/** @param {string} groupKey */
 function requestDeleteHistorySession(groupKey) {
   if (HISTORY_MODAL_STATE.pendingDelete) {
     flushPendingHistoryDeleteNow();

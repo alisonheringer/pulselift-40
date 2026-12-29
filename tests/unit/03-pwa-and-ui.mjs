@@ -58,6 +58,7 @@ export function register(test) {
 
     const listeners = {};
     const cachePutCalls = [];
+    /** @type {{ ok: boolean, status: number, clone: () => any } | null} */
     let fetchMockResponse = null;
     const swSandbox = {
       URL,

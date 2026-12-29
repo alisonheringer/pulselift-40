@@ -1,11 +1,13 @@
 // @ts-check
 // PulseLift 40 - Motor SVG 2.0 (Splines Fritsch-Carlson, Touch Scrubbing 1:1, Lentes Duplas)
 
+/** @type {Record<string, any>} */
 const DASHBOARD_CHART_STATE = {};
 
 // =========================================================================
 // SPLINES CÚBICAS MONOTÔNICAS (FRITSCH-CARLSON) — ZERO OVERSHOOT
 // =========================================================================
+/** @param {Array<{ x: number, y: number }>} coords */
 function computeMonotonicTangents(coords) {
   const n = Array.isArray(coords) ? coords.length : 0;
   if (n === 0) return [];
@@ -56,6 +58,7 @@ function computeMonotonicTangents(coords) {
   return m;
 }
 
+/** @param {Array<{ x: number, y: number }>} coords */
 function buildMonotonicSplinePath(coords) {
   if (!Array.isArray(coords) || coords.length === 0) return '';
   if (coords.length === 1) {
@@ -79,6 +82,7 @@ function buildMonotonicSplinePath(coords) {
   return path;
 }
 
+/** @param {Array<{ x: number, y: number }>} coords @param {number} baselineY */
 function buildMonotonicAreaPath(coords, baselineY) {
   if (!Array.isArray(coords) || coords.length < 2) return '';
   const spline = buildMonotonicSplinePath(coords);
@@ -90,6 +94,7 @@ function buildMonotonicAreaPath(coords, baselineY) {
 // =========================================================================
 // LAYOUT ADAPTATIVO + 1:1 POINTER CAPTURE SCRUBBING + LIVE READOUT HEADER
 // =========================================================================
+/** @param {number} pointCount @param {number} [viewportWidth] @param {boolean} [keepAllXLabels] */
 function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabels = false) {
   const count = Math.max(0, Number(pointCount) || 0);
   const isNarrow = Number(viewportWidth || 1024) <= 390;
@@ -109,6 +114,7 @@ function computeChartLayoutConfig(pointCount, viewportWidth = 1024, keepAllXLabe
   return { isNarrow, w, padL, padR, padT, padB, rotateXLabels, xStride, xFontSize };
 }
 
+/** @param {number | string} val @param {string} [unit] @param {number} [decimals] */
 function formatYAxisTick(val, unit = '', decimals = 0) {
   const n = Number(val);
   if (!Number.isFinite(n)) return '0';
@@ -119,6 +125,7 @@ function formatYAxisTick(val, unit = '', decimals = 0) {
   return `${numStr}${unit}`;
 }
 
+/** @param {{ padL: number, padR: number, w: number, padT: number, baselineY: number, leftMaxLabel: string, leftMinLabel: string, rightMaxLabel: string, rightMinLabel: string, rightColor?: string, isNarrow?: boolean }} cfg */
 function buildYAxisScaleSVG({ padL, padR, w, padT, baselineY, leftMaxLabel, leftMinLabel, rightMaxLabel, rightMinLabel, rightColor = '#A1A1AA', isNarrow = false }) {
   const fs = isNarrow ? '7.2' : '8.0';
   const lx = (padL - 4).toFixed(1);
@@ -133,6 +140,7 @@ function buildYAxisScaleSVG({ padL, padR, w, padT, baselineY, leftMaxLabel, left
   </g>`;
 }
 
+/** @param {number} contW @param {number} contH @param {number} tipW @param {number} tipH @param {number} ratioX @param {number} ratioY */
 function computeSafeTooltipPlacement(contW, contH, tipW, tipH, ratioX, ratioY) {
   const safeW = Math.max(120, Number(contW) || 320);
   const safeH = Math.max(96, Number(contH) || 176);
@@ -149,6 +157,7 @@ function computeSafeTooltipPlacement(contW, contH, tipW, tipH, ratioX, ratioY) {
   return { left, top, placement };
 }
 
+/** @param {string} chartId @param {number | null | undefined} idx */
 function updateChartLiveReadout(chartId, idx) {
   const state = DASHBOARD_CHART_STATE[chartId];
   if (!state || !state.readoutId) return;
@@ -163,12 +172,13 @@ function updateChartLiveReadout(chartId, idx) {
   }
 
   const entry = state.entries[idx];
-  const metrics = (entry.rows || []).map(r => `${r.label}: ${r.value}`).join(' • ');
+  const metrics = (entry.rows || []).map((/** @type {any} */ r) => `${r.label}: ${r.value}`).join(' • ');
   readoutEl.textContent = `${entry.title} — ${metrics}`;
   readoutEl.classList.remove('text-zinc-400');
   readoutEl.classList.add('text-white');
 }
 
+/** @param {string} chartId @param {number} idx @param {boolean} [pin] */
 function showChartTooltip(chartId, idx, pin = false) {
   const state = DASHBOARD_CHART_STATE[chartId];
   if (!state || !state.container || !state.entries[idx]) return;
@@ -185,14 +195,14 @@ function showChartTooltip(chartId, idx, pin = false) {
   const tooltipEl = container.querySelector('[data-chart-tooltip]');
   if (!tooltipEl) return;
 
-  container.querySelectorAll('.chart-scrubber-line').forEach(line => {
+  container.querySelectorAll('.chart-scrubber-line').forEach((/** @type {Element} */ line) => {
     line.setAttribute('opacity', line.getAttribute('data-idx') === String(idx) ? '0.9' : '0');
   });
-  container.querySelectorAll('.chart-active-dot').forEach(dot => {
+  container.querySelectorAll('.chart-active-dot').forEach((/** @type {Element} */ dot) => {
     dot.setAttribute('opacity', dot.getAttribute('data-idx') === String(idx) ? '1' : '0');
   });
 
-  const rowsHTML = (entry.rows || []).map(r => `
+  const rowsHTML = (entry.rows || []).map((/** @type {any} */ r) => `
     <div class="flex items-center justify-between gap-2 text-[11px] font-mono leading-tight">
       <span class="flex items-center gap-1 text-zinc-300 truncate">
         <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background:${escapeHtml(r.color)}"></span>
@@ -230,6 +240,7 @@ function showChartTooltip(chartId, idx, pin = false) {
   updateChartLiveReadout(chartId, idx);
 }
 
+/** @param {string} chartId @param {boolean} [force] */
 function hideChartTooltip(chartId, force = false) {
   const state = DASHBOARD_CHART_STATE[chartId];
   if (!state || !state.container) return;
@@ -242,15 +253,16 @@ function hideChartTooltip(chartId, force = false) {
     tooltipEl.classList.add('hidden');
     tooltipEl.style.opacity = '0';
   }
-  state.container.querySelectorAll('.chart-scrubber-line').forEach(line => {
+  state.container.querySelectorAll('.chart-scrubber-line').forEach((/** @type {Element} */ line) => {
     line.setAttribute('opacity', '0');
   });
-  state.container.querySelectorAll('.chart-active-dot').forEach(dot => {
+  state.container.querySelectorAll('.chart-active-dot').forEach((/** @type {Element} */ dot) => {
     dot.setAttribute('opacity', '0');
   });
   updateChartLiveReadout(chartId, null);
 }
 
+/** @param {HTMLElement | null} containerEl @param {Array<any>} entries @param {number} clientX */
 function resolveScrubIndexFromClientX(containerEl, entries, clientX) {
   if (!containerEl || !entries || entries.length === 0) return 0;
   const rect = containerEl.getBoundingClientRect();
@@ -259,6 +271,12 @@ function resolveScrubIndexFromClientX(containerEl, entries, clientX) {
   return Math.max(0, Math.min(entries.length - 1, Math.floor(ratio * entries.length)));
 }
 
+/**
+ * @param {HTMLElement | null} containerEl
+ * @param {string} chartId
+ * @param {Array<{ title: string, ratioX: number, rows: Array<{ label: string, value: string, color: string }> }>} entries
+ * @param {{ defaultReadout?: string, readoutId?: string }} [opts]
+ */
 function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}) {
   if (!containerEl) return;
   const defaultReadout = opts.defaultReadout || (entries && entries.length > 0
@@ -332,7 +350,9 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
     showChartTooltip(chartId, idx, false);
   });
 
+  /** @param {PointerEvent} e */
   const endScrub = (e) => {
+    void e;
     const st = DASHBOARD_CHART_STATE[chartId];
     if (!st) return;
     if (st.movedDuringPointer) st.justScrubbedAt = Date.now();
@@ -354,9 +374,10 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
   containerEl.addEventListener('pointerover', (e) => {
     const st = DASHBOARD_CHART_STATE[chartId];
     if (e.pointerType === 'touch' || (st && st.isScrubbing)) return;
-    const hit = e.target.closest('.chart-hit-target');
+    const target = /** @type {Element | null} */ (e.target);
+    const hit = target && target.closest ? target.closest('.chart-hit-target') : null;
     if (!hit) return;
-    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    const idx = parseInt(hit.getAttribute('data-idx') || '', 10);
     if (!isNaN(idx)) showChartTooltip(chartId, idx, false);
   });
 
@@ -371,20 +392,22 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
     if (st && Date.now() - st.justScrubbedAt < 250) {
       return;
     }
-    const hit = e.target.closest('.chart-hit-target');
+    const target = /** @type {Element | null} */ (e.target);
+    const hit = target && target.closest ? target.closest('.chart-hit-target') : null;
     if (!hit) {
       hideChartTooltip(chartId, true);
       return;
     }
     e.stopPropagation();
-    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    const idx = parseInt(hit.getAttribute('data-idx') || '', 10);
     if (!isNaN(idx)) showChartTooltip(chartId, idx, true);
   });
 
   containerEl.addEventListener('focusin', (e) => {
-    const hit = e.target.closest('.chart-hit-target');
+    const target = /** @type {Element | null} */ (e.target);
+    const hit = target && target.closest ? target.closest('.chart-hit-target') : null;
     if (!hit) return;
-    const idx = parseInt(hit.getAttribute('data-idx'), 10);
+    const idx = parseInt(hit.getAttribute('data-idx') || '', 10);
     if (!isNaN(idx)) showChartTooltip(chartId, idx, false);
   });
 
@@ -402,7 +425,7 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
   });
 
   containerEl.addEventListener('focusout', (e) => {
-    if (!containerEl.contains(e.relatedTarget)) {
+    if (!containerEl.contains(/** @type {Node | null} */ (e.relatedTarget))) {
       hideChartTooltip(chartId, false);
     }
   });
@@ -411,6 +434,16 @@ function bindDashboardChartInteractions(containerEl, chartId, entries, opts = {}
 // =========================================================================
 // MOTOR SVG 2.0: COMBO (BARRAS + SPLINE MONOTÔNICA + GRADIENTE OLED)
 // =========================================================================
+/**
+ * @param {Array<Record<string, any>>} points
+ * @param {string} barKey
+ * @param {string} lineKey
+ * @param {string} barColor
+ * @param {string} lineColor
+ * @param {string} emptyMsg
+ * @param {string} [barUnit]
+ * @param {{ viewportWidth?: number, chartId?: string, lineDecimals?: number, lineUnit?: string, ariaLabel?: string }} [opts]
+ */
 function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, emptyMsg, barUnit = '', opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
@@ -447,6 +480,7 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
   let labelsSVG = '';
   let scrubberSVG = '';
   let hitTargetsSVG = '';
+  /** @type {Array<{ x: number, y: number, val: number, bVal: number, isPR: boolean }>} */
   const lineCoords = [];
 
   points.forEach((pt, idx) => {
@@ -550,6 +584,12 @@ function buildDualComboChartSVG(points, barKey, lineKey, barColor, lineColor, em
 // =========================================================================
 // LENTE ZONA 2 (EF m/bpm + FC MÉDIA + FAIXA KARVONEN)
 // =========================================================================
+/**
+ * @param {Array<Record<string, any>>} points
+ * @param {Partial<KarvonenZones> | null | undefined} zones
+ * @param {string} emptyMsg
+ * @param {{ viewportWidth?: number, chartId?: string, ariaLabel?: string }} [opts]
+ */
 function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
@@ -596,6 +636,7 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
   let labelsSVG = '';
   let scrubberSVG = '';
   let hitTargetsSVG = '';
+  /** @type {Array<{ x: number, y: number, val: number, inZone: boolean }>} */
   const efCoords = [];
 
   points.forEach((pt, idx) => {
@@ -699,6 +740,11 @@ function buildZone2LensChartSVG(points, zones, emptyMsg, opts = {}) {
 // =========================================================================
 // BIOIMPEDÂNCIA LENTE 1 (% MÚSCULO / % GORDURA + SPLINE PESO KG)
 // =========================================================================
+/**
+ * @param {Array<Record<string, any>>} points
+ * @param {string} emptyMsg
+ * @param {{ viewportWidth?: number, chartId?: string, ariaLabel?: string }} [opts]
+ */
 function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
@@ -741,6 +787,7 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
   let labelsSVG = '';
   let scrubberSVG = '';
   let hitTargetsSVG = '';
+  /** @type {Array<{ x: number, y: number, val: number }>} */
   const weightCoords = [];
 
   points.forEach((pt, idx) => {
@@ -845,6 +892,11 @@ function buildBioColumnsAndWeightLineSVG(points, emptyMsg, opts = {}) {
 // =========================================================================
 // BIOIMPEDÂNCIA LENTE 2 (MASSA MUSCULAR KG / GORDA KG + EWMA + VISCERAL/RM)
 // =========================================================================
+/**
+ * @param {Array<Record<string, any>>} points
+ * @param {string} emptyMsg
+ * @param {{ viewportWidth?: number, chartId?: string, ariaLabel?: string }} [opts]
+ */
 function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
   if (!points || points.length === 0) {
     return `<div class="text-xs font-mono text-zinc-400 text-center">${escapeHtml(emptyMsg)}</div>`;
@@ -884,6 +936,7 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
   let labelsSVG = '';
   let scrubberSVG = '';
   let hitTargetsSVG = '';
+  /** @type {Array<{ x: number, y: number, val: number }>} */
   const ewmaCoords = [];
 
   points.forEach((pt, idx) => {
@@ -991,10 +1044,12 @@ function buildBioKgEwmaChartSVG(points, emptyMsg, opts = {}) {
 // =========================================================================
 // HIPERTROFIA: INSPECTOR DRILL-DOWN POR MÁQUINA
 // =========================================================================
+/** @param {Array<HypertrophySession> | null | undefined} sessions @param {string} machineName */
 function buildMachineDrilldownSeries(sessions, machineName) {
   const targetKey = String(machineName || '').trim().toLowerCase();
   if (!targetKey || !Array.isArray(sessions)) return [];
 
+  /** @type {Array<{ dateISO: string, label: string, weight: number, reps: number, peak1RM: number, tonnage: number, setsCount: number, isPR: boolean }>} */
   const rows = [];
   let best1RM = 0;
 

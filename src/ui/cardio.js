@@ -1,4 +1,5 @@
 // @ts-check
+/** @param {string} mode @param {boolean} [shouldSync] */
 function switchCardioMode(mode, shouldSync = true) {
   appState.cardioMode = mode;
   const mod4x4 = document.getElementById('cardioModule-4x4');
@@ -27,8 +28,9 @@ function switchCardioMode(mode, shouldSync = true) {
   if (shouldSync) syncState();
 }
 
+/** @param {number | string} speedKmh */
 function speedToPace(speedKmh) {
-  const s = parseFloat(speedKmh);
+  const s = parseFloat(String(speedKmh));
   if (!Number.isFinite(s) || s <= 0) return '—';
   const totalSecPerKm = Math.round(3600 / s);
   const mins = Math.floor(totalSecPerKm / 60);
@@ -36,6 +38,7 @@ function speedToPace(speedKmh) {
   return `${mins}:${secs < 10 ? '0' : ''}${secs} min/km`;
 }
 
+/** @param {string} fieldId @param {number} delta */
 function stepHiitField(fieldId, delta) {
   const el = getInputEl(fieldId);
   if (!el) return;
@@ -115,6 +118,7 @@ function updateHiitAnalysis() {
   const text = document.getElementById('hiitDecisionText');
 
   if (card && title && text && evalHiit) {
+    /** @type {Record<string, { card: string, title: string }>} */
     const toneStyles = {
       emerald: {
         card: 'p-3 rounded-xl bg-iosEmerald/15 border border-iosEmerald/40 flex items-start gap-2.5',
@@ -146,6 +150,7 @@ function updateHiitAnalysis() {
   if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
 }
 
+/** @param {string} surface @param {boolean} [shouldSync] */
 function setZone2Surface(surface, shouldSync = true) {
   const clean = surface === 'rua' ? 'rua' : 'esteira';
   appState.z2Surface = clean;
@@ -239,6 +244,7 @@ function updateZ2Analysis() {
       }
     }
 
+    /** @type {Record<string, { card: string, title: string }>} */
     const toneStyles = {
       emerald: {
         card: 'p-3 rounded-xl bg-iosEmerald/15 border border-iosEmerald/40 space-y-1',

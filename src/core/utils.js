@@ -49,6 +49,7 @@ function getButtonEl(id) {
   return /** @type {any} */ (document.getElementById(id));
 }
 
+/** @param {string} key */
 function safeGetStorage(key) {
   try {
     if (window.localStorage) {
@@ -59,6 +60,7 @@ function safeGetStorage(key) {
   return memoryStorageFallback[key] !== undefined ? memoryStorageFallback[key] : null;
 }
 
+/** @param {string} key @param {any} val */
 function safeSetStorage(key, val) {
   memoryStorageFallback[key] = String(val);
   try {
@@ -68,6 +70,7 @@ function safeSetStorage(key, val) {
   } catch (e) {}
 }
 
+/** @param {Date | string | number} [dateInput] */
 function getLocalISODate(dateInput = new Date()) {
   const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
   if (isNaN(d.getTime())) return '';
@@ -77,9 +80,10 @@ function getLocalISODate(dateInput = new Date()) {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+/** @param {number | string} distKm @param {number | string} speedKmh */
 function computeZone2Metrics(distKm, speedKmh) {
-  const dist = parseFloat(distKm) || 0;
-  const speed = parseFloat(speedKmh) || 0;
+  const dist = parseFloat(String(distKm)) || 0;
+  const speed = parseFloat(String(speedKmh)) || 0;
   if (dist <= 0 || speed <= 0) {
     return { timeMin: 0, paceStr: '0:00 min/km', timeLabel: '0m 00s' };
   }
@@ -145,6 +149,7 @@ function computeSuggestedSetsFromLast(lastSets) {
 
 let SUGGESTED_WORKOUT_SETS = computeSuggestedSetsFromLast(LAST_WORKOUT_SETS);
 
+/** @param {any} raw @param {string} [defaultYear] */
 function normalizeToISODate(raw, defaultYear = String(new Date().getFullYear())) {
   if (raw === undefined || raw === null) return '';
   const str = String(raw).trim();
@@ -194,9 +199,18 @@ function normalizeToISODate(raw, defaultYear = String(new Date().getFullYear()))
   return '';
 }
 
+/**
+ * @template {Record<string, any>} T
+ * @param {Array<T> | null | undefined} baseList
+ * @param {Array<T> | null | undefined} incomingList
+ * @param {string} keyName
+ * @returns {Array<T>}
+ */
 function mergeByKey(baseList, incomingList, keyName) {
+  /** @type {Record<string, T>} */
   const map = {};
   const isDateKey = (keyName === 'date' || keyName === 'dateISO');
+  /** @param {T} item */
   const makeEntryKey = (item) => {
     const primary = isDateKey ? normalizeToISODate(item[keyName]) : String(item[keyName]);
     if (!primary) return null;
@@ -235,6 +249,7 @@ function safeCreateIcons(root) {
     if (typeof document === 'undefined') return;
     const scope = (root && typeof root.querySelectorAll === 'function') ? root : document;
     const nodes = scope.querySelectorAll('i[data-lucide]');
+    /** @type {Record<string, string>} */
     const iconMap = typeof LUCIDE_ICONS !== 'undefined' ? LUCIDE_ICONS : {};
     nodes.forEach(node => {
       const name = node.getAttribute('data-lucide');
@@ -277,7 +292,7 @@ function computeTotalTonnage(setsList) {
 function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
   const target = String(machineName || '').trim().toLowerCase();
   const matches = (LAST_WORKOUT_SETS || []).filter(
-    s => String(s.machine || '').trim().toLowerCase() === target
+    (/** @type {any} */ s) => String(s.machine || '').trim().toLowerCase() === target
   );
   if (matches.length > 0) {
     const chosen = matches[Math.min(occurrenceIndex, matches.length - 1)];
@@ -291,7 +306,7 @@ function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
     };
   }
   const baseMatch = (DEFAULT_BASE_SETS || []).find(
-    s => String(s.machine || '').trim().toLowerCase() === target
+    (/** @type {any} */ s) => String(s.machine || '').trim().toLowerCase() === target
   );
   const defW = baseMatch ? baseMatch.weight : 30;
   const defR = baseMatch ? baseMatch.reps : 10;
@@ -305,7 +320,9 @@ function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
 }
 
 function normalizeSetsOrder() {
+  /** @type {Array<number>} */
   const orderedGroups = [];
+  /** @type {Record<number, Array<WorkoutSet>>} */
   const groupMap = {};
 
   appState.sets.forEach(s => {
@@ -319,6 +336,7 @@ function normalizeSetsOrder() {
 
   /** @type {Record<string, boolean>} */
   const newCollapsed = {};
+  /** @type {Array<WorkoutSet>} */
   const rebuiltSets = [];
   let serieCounter = 1;
 
@@ -339,7 +357,9 @@ function normalizeSetsOrder() {
   appState.sets = rebuiltSets;
 }
 
+/** @param {Array<WorkoutSet>} [setsArray] */
 function getUniqueSetNumbers(setsArray = appState.sets) {
+  /** @type {Array<number>} */
   const nums = [];
   (setsArray || []).forEach(s => {
     const b = s.biset || 1;
@@ -348,6 +368,7 @@ function getUniqueSetNumbers(setsArray = appState.sets) {
   return nums;
 }
 
+/** @param {Array<WorkoutSet>} [setsArray] */
 function getCompletedSetsCount(setsArray = appState.sets) {
   const setNums = getUniqueSetNumbers(setsArray);
   let doneCount = 0;
@@ -360,6 +381,7 @@ function getCompletedSetsCount(setsArray = appState.sets) {
   return { doneSetsCount: doneCount, totalSetsCount: setNums.length };
 }
 
+/** @param {string | null | undefined} orderStr */
 function parseSetNumberFromOrderText(orderStr) {
   if (!orderStr) return null;
   const m = String(orderStr).match(/\((?:Bi-)?set\s*(\d+)\)/i);
@@ -367,10 +389,12 @@ function parseSetNumberFromOrderText(orderStr) {
   return null;
 }
 
+/** @param {any} brStr */
 function brDateToISO(brStr) {
   return normalizeToISODate(brStr);
 }
 
+/** @param {number | string | Date} ts */
 function formatTimeHHMMSS(ts) {
   const d = new Date(ts);
   const hh = String(d.getHours()).padStart(2, '0');
@@ -379,6 +403,7 @@ function formatTimeHHMMSS(ts) {
   return `${hh}:${mm}:${ss}`;
 }
 
+/** @param {string} isoDate */
 function formatDateBR(isoDate) {
   if (!isoDate) return '';
   const parts = isoDate.split('-');

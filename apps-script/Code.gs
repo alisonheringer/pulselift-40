@@ -1,3 +1,6 @@
+// GENERATED FILE: apps-script/Code.gs - edit modules in gas-src/*.gs and run npm run build
+
+// === GAS MODULE: gas-src/01-schema-config.gs ===
 // <SCHEMA_PL40:BEGIN>
 var SCHEMA_PL40 = {
   "version": "3.0.0",
@@ -381,6 +384,7 @@ function escapeFormulaCell_(val) {
   return val;
 }
 
+// === GAS MODULE: gas-src/02-storage-v3.gs ===
 function normalizeTableKey_(rawKey) {
   var aliasMap = {
     hipertrofia: 'hipertrofia',
@@ -777,12 +781,14 @@ function getUtf8ByteLength_(str) {
   }
 }
 
+// === GAS MODULE: gas-src/03-sync-and-migration.gs ===
 function handleSyncReadV3_(ss, sinceRaw) {
   var sinceISO = (typeof sinceRaw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(sinceRaw.trim()))
     ? sinceRaw.trim()
     : '';
   var allHypMap = {};
   var latestIsoAll = '';
+  /** @type {{ dateISO: string, dateBR: string, sessionId: string, sets: Array<any> } | null} */
   var latestHypEntryAll = null;
   var hipRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.hipertrofia.sheet), 2, SCHEMA_PL40.tables.hipertrofia.columns.length);
   for (var i = 0; i < hipRows.length; i++) {
@@ -1411,6 +1417,7 @@ function migrateToV3_(dryRunInput) {
   };
 }
 
+// === GAS MODULE: gas-src/04-handlers.gs ===
 function doGet(e) {
   try {
     return jsonOutput_({
@@ -1537,6 +1544,7 @@ function doPost(e) {
       lock.waitLock(15000);
       lockAcquired = true;
 
+      /** @type {GasCache | null} */
       var batchDelCache = null;
       var batchDelCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
       if (batchDelCacheKey) {
@@ -1597,6 +1605,7 @@ function doPost(e) {
       lock.waitLock(15000);
       lockAcquired = true;
 
+      /** @type {GasCache | null} */
       var delCache = null;
       var delCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
       if (delCacheKey) {
@@ -1661,6 +1670,7 @@ function doPost(e) {
       lock.waitLock(15000);
       lockAcquired = true;
 
+      /** @type {GasCache | null} */
       var updCache = null;
       var updCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
       if (updCacheKey) {
@@ -1743,6 +1753,7 @@ function doPost(e) {
       lock.waitLock(15000);
       lockAcquired = true;
 
+      /** @type {GasCache | null} */
       var batchCache = null;
       var batchCacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
       if (batchCacheKey) {
@@ -1851,6 +1862,7 @@ function doPost(e) {
     lockAcquired = true;
 
     // Idempotencia por requestId (TTL 6 horas = 21600 s)
+    /** @type {GasCache | null} */
     var cache = null;
     var cacheKey = data.requestId ? ('pl40_req_' + String(data.requestId).slice(0, 120)) : '';
     if (cacheKey) {
@@ -1935,6 +1947,7 @@ function doPost(e) {
   }
 }
 
+// === GAS MODULE: gas-src/05-dashboard-and-backup.gs ===
 function buildDashboardV3Formulas_() {
   var kpis = {
     B6: '=IFERROR(INDEX(Impedancia!C2:C, COUNTA(Impedancia!C2:C)), 0)',

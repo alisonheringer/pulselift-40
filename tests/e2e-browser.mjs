@@ -196,6 +196,7 @@ async function run() {
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   if (chrome.stderr) chrome.stderr.on('data', (chunk) => { chromeStderr += String(chunk); });
 
+  /** @type {CDPClient | null} */
   let cdp = null;
   try {
     let targets;
@@ -288,12 +289,13 @@ async function run() {
       return { plusBtn: center(plusBtn), cardioTab: center(cardioTab), bioTab: center(bioTab), hipTab: center(hipTab) };
     })()`);
     assert.ok(inpTargets.plusBtn && inpTargets.cardioTab && inpTargets.bioTab && inpTargets.hipTab, 'Missing interactive elements for INP probe');
+    const activeCdp = cdp;
     const measureInpClick = async (target, readyExpr) => {
-      await cdp.evalJS(`window.__pl40Cwv.currentProbeMax = 0`);
-      await dispatchCdpClick(cdp, target.x, target.y);
-      await waitForCondition(cdp, readyExpr);
-      await cdp.evalJS(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-      return await cdp.evalJS(`Number(window.__pl40Cwv.currentProbeMax || 0)`);
+      await activeCdp.evalJS(`window.__pl40Cwv.currentProbeMax = 0`);
+      await dispatchCdpClick(activeCdp, target.x, target.y);
+      await waitForCondition(activeCdp, readyExpr);
+      await activeCdp.evalJS(`new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+      return await activeCdp.evalJS(`Number(window.__pl40Cwv.currentProbeMax || 0)`);
     };
     const inpSamples = [
       await measureInpClick(inpTargets.cardioTab, `!document.getElementById('view-cardio')?.classList.contains('hidden')`),

@@ -428,6 +428,7 @@ function compileUtilityDeclaration(rawBase) {
   }
   if (u.startsWith('scale-')) {
     const raw = u.slice('scale-'.length);
+    /** @type {string | null} */
     let val = null;
     if (raw.startsWith('[') && raw.endsWith(']')) val = raw.slice(1, -1);
     else if (/^\d+$/.test(raw)) val = String(Number(raw) / 100);

@@ -1,6 +1,15 @@
 // @ts-check
 // PulseLift 40 - Dashboard Cardio & Bioimpedance Lens Cards
 
+/**
+ * @param {string} periodKey
+ * @param {Array<HiitSession>} hiitCurr
+ * @param {Array<HiitSession>} hiitPrev
+ * @param {Array<Z2Session>} z2Curr
+ * @param {Array<Z2Session>} z2Prev
+ * @param {string} labelComp
+ * @param {(id: string, txt: string) => void} setTxt
+ */
 function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt) {
   const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : '4x4';
   const zones = computeKarvonenZones(getUserProfile());
@@ -26,7 +35,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   if (lens === 'z2') {
     setTxt('dashCardioCardTitle', `Zona 2 • Eficiência Mitocondrial (${zones.z2Min}–${zones.z2Max} bpm)`);
     const z2Raw = z2Curr.length > 0 ? z2Curr : (dashboardData.z2Sessions || []);
-    const hasOutdoor = z2Raw.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
+    const hasOutdoor = z2Raw.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes || '') === 'rua');
     const surfFilter = appState.dashboardZ2SurfaceFilter === 'esteira' ? 'esteira' : 'all';
 
     if (surfacePillsEl) {
@@ -50,13 +59,13 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
     }
 
     const z2Source = (surfFilter === 'esteira' && hasOutdoor)
-      ? z2Raw.filter(r => typeof detectZone2Surface !== 'function' || detectZone2Surface(r.notes) !== 'rua')
+      ? z2Raw.filter(r => typeof detectZone2Surface !== 'function' || detectZone2Surface(r.notes || '') !== 'rua')
       : z2Raw;
 
     const z2Buckets = bucketizeRecords(z2Source, 'dateISO', periodKey).map(b => {
       const avgSpd = b.records.reduce((a, r) => a + (Number(r.speed) || 0), 0) / b.records.length;
       const avgFc = b.records.reduce((a, r) => a + (Number(r.fc) || 0), 0) / b.records.length;
-      const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes) === 'rua');
+      const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes || '') === 'rua');
       const lastRec = b.records[b.records.length - 1] || {};
       const evalZ2 = computeZone2Efficiency(avgSpd, avgFc, {
         fcFirstHalf: lastRec.fcFirstHalf,
@@ -125,6 +134,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         fcFirstHalf: latestZ2.fcFirstHalf,
         fcSecondHalf: latestZ2.fcSecondHalf
       }, getUserProfile());
+      /** @type {Record<string, string>} */
       const toneMap = { emerald: 'emerald', cyan: 'emerald', amber: 'amber', blue: 'blue' };
       z2Alerts.push({
         tone: toneMap[decision.tone] || 'blue',
@@ -283,6 +293,13 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(cardioAlerts);
 }
 
+/**
+ * @param {string} periodKey
+ * @param {Array<BioEntry>} bioCurr
+ * @param {Array<BioEntry>} bioPrev
+ * @param {string} labelComp
+ * @param {(id: string, txt: string) => void} setTxt
+ */
 function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) {
   const lens = appState.dashboardBioLens === 'kg' ? 'kg' : 'pct';
   const profile = getUserProfile();
@@ -444,12 +461,12 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
 
   const bioAlerts = [];
   if (bioCurr.length > 0 && bioPrev.length > 0) {
-    const currW = bioCurr.reduce((a, r) => a + r.weight, 0) / bioCurr.length;
-    const prevW = bioPrev.reduce((a, r) => a + r.weight, 0) / bioPrev.length;
-    const currFat = bioCurr.reduce((a, r) => a + r.fat, 0) / bioCurr.length;
-    const prevFat = bioPrev.reduce((a, r) => a + r.fat, 0) / bioPrev.length;
-    const currMus = bioCurr.reduce((a, r) => a + r.muscle, 0) / bioCurr.length;
-    const prevMus = bioPrev.reduce((a, r) => a + r.muscle, 0) / bioPrev.length;
+    const currW = bioCurr.reduce((a, r) => a + (Number(r.weight) || 0), 0) / bioCurr.length;
+    const prevW = bioPrev.reduce((a, r) => a + (Number(r.weight) || 0), 0) / bioPrev.length;
+    const currFat = bioCurr.reduce((a, r) => a + (Number(r.fat) || 0), 0) / bioCurr.length;
+    const prevFat = bioPrev.reduce((a, r) => a + (Number(r.fat) || 0), 0) / bioPrev.length;
+    const currMus = bioCurr.reduce((a, r) => a + (Number(r.muscle) || 0), 0) / bioCurr.length;
+    const prevMus = bioPrev.reduce((a, r) => a + (Number(r.muscle) || 0), 0) / bioPrev.length;
 
     const diffW = currW - prevW;
     const diffFat = currFat - prevFat;
@@ -493,7 +510,7 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
         tone: 'emerald',
         icon: 'award',
         title: 'Evolução de Músculo Esquelético',
-        text: `Média muscular avançou +${diffMus.toFixed(1).replace('.', ',')} p.p. (${labelComp}), atingindo pico de ${latestBio ? latestBio.muscle.toFixed(1).replace('.', ',') : '30,0'}%.`
+        text: `Média muscular avançou +${diffMus.toFixed(1).replace('.', ',')} p.p. (${labelComp}), atingindo pico de ${latestBio && latestBio.muscle != null ? latestBio.muscle.toFixed(1).replace('.', ',') : '30,0'}%.`
       });
     }
   } else {

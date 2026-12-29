@@ -39,10 +39,10 @@ export function register(test) {
     }
   });
 
-  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.6.0 across repo
-  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.6.0 across package, schema, SW, UI, CHANGELOG', () => {
+  // 3. Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.7.0 across repo
+  test('Governance: SCHEMA_PL40 v3.0.0 auto-synced and unified App version 3.7.0 across package, schema, SW, UI, CHANGELOG', () => {
     const pkg = JSON.parse(readSrc('package.json'));
-    assert.equal(pkg.version, '3.6.0');
+    assert.equal(pkg.version, '3.7.0');
     assert.ok(String(pkg.engines && pkg.engines.node || '').includes('24'), 'engines.node must require Node 24');
     assert.ok(String(pkg.scripts.typecheck || '').includes('tsc --noEmit'), 'package.json typecheck must run base strict tsc');
     assert.ok(!String(pkg.scripts.typecheck || '').includes('tsconfig.strict.json'), 'package.json typecheck must not reference obsolete tsconfig.strict.json');
@@ -60,7 +60,7 @@ export function register(test) {
     assert.equal(schemaSyncCheck.inSync, true, 'SCHEMA_PL40 in Code.gs diverged from src/data/schema.js. Run: npm run schema:sync');
 
     const schemaSrc = readSrc('src/data/schema.js');
-    assert.ok(schemaSrc.includes("const APP_VERSION = '3.6.0';"), 'APP_VERSION in schema.js must match package.json 3.6.0');
+    assert.ok(schemaSrc.includes("const APP_VERSION = '3.7.0';"), 'APP_VERSION in schema.js must match package.json 3.7.0');
 
     const frontSchema = loadSchemaFromFile('src/data/schema.js');
     const gasSchema = loadSchemaFromFile('apps-script/Code.gs');

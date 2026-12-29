@@ -1,9 +1,11 @@
 // @ts-check
+/** @param {string} machineName */
 function getMachineHistoricalPeak1RM(machineName) {
   const targetKey = String(machineName || '').trim().toLowerCase();
   if (!targetKey) return 0;
 
   let peak = 0;
+  /** @param {Record<string, any> | null | undefined} st */
   const check = (st) => {
     if (!st) return;
     if (String(st.machine || '').trim().toLowerCase() !== targetKey) return;
@@ -27,6 +29,7 @@ function getMachineHistoricalPeak1RM(machineName) {
   return Number(peak.toFixed(2));
 }
 
+/** @param {Record<string, any> | null | undefined} setItem */
 function isSetHistoricalPR(setItem) {
   if (!setItem) return false;
   const w = Number(setItem.weight) || 0;
@@ -54,6 +57,7 @@ function triggerSetCompleteHaptic() {
   } catch (e) {}
 }
 
+/** @param {number} idx @param {boolean} [shouldCelebrate] */
 function refreshSetPRUI(idx, shouldCelebrate) {
   const s = appState.sets[idx];
   if (!s) return;
@@ -88,6 +92,7 @@ function updatePresetHeaderCards() {
   const pctDiff = lastTon > 0 ? ((suggTon - lastTon) / lastTon) * 100 : 0;
   const sign = pctDiff >= 0 ? '+' : '';
 
+  /** @param {string} id @param {string} txt */
   const setTxt = (id, txt) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
@@ -105,6 +110,7 @@ function hasOngoingWorkoutProgress() {
   return appState.sets.some(s => s.completed);
 }
 
+/** @param {string} presetKey @param {boolean} [notify] */
 function loadSessionPreset(presetKey, notify = true) {
   if (hasOngoingWorkoutProgress() && presetKey !== appState.activePreset) {
     const { doneSetsCount } = getCompletedSetsCount();
@@ -129,6 +135,12 @@ function openResetConfirmModal() {
   );
 }
 
+/**
+ * @param {string} title
+ * @param {string} desc
+ * @param {() => void} onConfirm
+ * @param {{ cancelLabel?: string, confirmLabel?: string, confirmClass?: string }} [options]
+ */
 function openSessionProtectModal(title, desc, onConfirm, options = {}) {
   const modal = getDialogEl('sessionProtectModal');
   const titleEl = document.getElementById('protectModalTitle');
@@ -170,6 +182,7 @@ function closeSessionProtectModal() {
   }
 }
 
+/** @param {string} presetKey @param {boolean} [notify] */
 function applySessionPresetData(presetKey, notify = true) {
   appState.activePreset = presetKey;
   appState.collapsedBisets = {};
@@ -180,6 +193,7 @@ function applySessionPresetData(presetKey, notify = true) {
     sourceList = LAST_WORKOUT_SETS;
   }
 
+  /** @type {Record<string, number>} */
   const machineOccurrenceCounter = {};
   appState.sets = sourceList.map((item, idx) => {
     const mKey = String(item.machine || '').toLowerCase();
@@ -192,8 +206,8 @@ function applySessionPresetData(presetKey, notify = true) {
       biset: item.biset || Math.ceil((idx + 1) / 2),
       axis: item.axis || (idx % 2 === 0 ? 'Superior' : 'Inferior'),
       machine: item.machine,
-      weight: parseInt(item.weight, 10) || 0,
-      reps: parseInt(item.reps, 10) || 0,
+      weight: parseInt(String(item.weight), 10) || 0,
+      reps: parseInt(String(item.reps), 10) || 0,
       lastW: histRef.lastW,
       lastR: histRef.lastR,
       rir: null,
@@ -212,15 +226,17 @@ function applySessionPresetData(presetKey, notify = true) {
   if (notify) {
     const lastTon = computeTotalTonnage(LAST_WORKOUT_SETS).toLocaleString('pt-BR');
     const suggTon = computeTotalTonnage(SUGGESTED_WORKOUT_SETS).toLocaleString('pt-BR');
+    /** @type {Record<string, string>} */
     const msgMap = {
       base: 'Sessão Base carregada.',
       last: `Último Treino (${LAST_WORKOUT_DATE_SHORT} • ${lastTon} kg) carregado.`,
       suggested: `Sugestão de Evolução (+5 kg / +reps • ${suggTon} kg) carregada.`
     };
-    showToast(msgMap[presetKey]);
+    showToast(msgMap[presetKey] || '');
   }
 }
 
+/** @param {string} presetKey */
 function updatePresetButtonsUI(presetKey) {
   ['base', 'last', 'suggested'].forEach(k => {
     const btn = document.getElementById(`presetBtn-${k}`);
@@ -235,6 +251,7 @@ function updatePresetButtonsUI(presetKey) {
   });
 }
 
+/** @param {Record<string, any> | null | undefined} readiness */
 function updateDeloadBannerUI(readiness) {
   const banner = document.getElementById('hypertrophyDeloadBanner');
   const reasonEl = document.getElementById('hypertrophyDeloadReason');
@@ -352,8 +369,10 @@ function addCustomBiset() {
   showToast(`Set ${nextSetNum} adicionado (iniciado com 2 exercícios).`);
 }
 
+/** @param {number | string} setNum */
 function addExerciseToSet(setNum) {
   const targetSetNum = Number(setNum);
+  /** @type {Array<number>} */
   const groupIndices = [];
   appState.sets.forEach((s, idx) => {
     if (s.biset === targetSetNum) groupIndices.push(idx);
@@ -398,6 +417,7 @@ function addExerciseToSet(setNum) {
   showToast(`Exercício adicionado ao Set ${targetSetNum} (${groupIndices.length + 1}/3).`);
 }
 
+/** @param {number} setIdx */
 function removeExerciseFromSet(setIdx) {
   if (appState.sets.length <= 1) {
     showToast('Mantenha pelo menos 1 exercício na sessão.');
@@ -430,6 +450,7 @@ function removeExerciseFromSet(setIdx) {
   });
 }
 
+/** @param {number | string} bisetNum */
 function removeBiset(bisetNum) {
   const remaining = appState.sets.filter(s => s.biset !== Number(bisetNum));
   if (remaining.length === 0) {
@@ -459,6 +480,7 @@ function removeBiset(bisetNum) {
   });
 }
 
+/** @param {number} bisetNum @param {Array<WorkoutSet & { index: number }>} group */
 function buildBisetCardElement(bisetNum, group) {
   const isBisetCompleted = group.every(s => s.completed);
   const isCollapsed = Boolean(appState.collapsedBisets[bisetNum]);
@@ -535,7 +557,7 @@ function buildBisetCardElement(bisetNum, group) {
         </button>`
       : '';
 
-    const activeRir = (s.rir !== null && s.rir !== undefined && s.rir !== '' && Number.isFinite(Number(s.rir)))
+    const activeRir = (s.rir !== null && s.rir !== undefined && String(s.rir) !== '' && Number.isFinite(Number(s.rir)))
       ? Number(s.rir)
       : null;
     const rirChipsHTML = [0, 1, 2, 3, 4].map(val => {
@@ -629,6 +651,7 @@ function buildBisetCardElement(bisetNum, group) {
   return card;
 }
 
+/** @param {number | string} bisetNum */
 function refreshSingleBisetCard(bisetNum) {
   const container = document.getElementById('bisetsContainer');
   if (!container || typeof container.querySelector !== 'function') {
@@ -641,6 +664,7 @@ function refreshSingleBisetCard(bisetNum) {
     renderBisets();
     return false;
   }
+  /** @type {Array<WorkoutSet & { index: number }>} */
   const group = [];
   appState.sets.forEach((s, idx) => {
     if (Number(s.biset || 1) === targetKey) {
@@ -662,7 +686,9 @@ function renderBisets() {
   if (!container) return;
   container.innerHTML = '';
 
+  /** @type {Record<number, Array<WorkoutSet & { index: number }>>} */
   const bisetGroups = {};
+  /** @type {Array<number>} */
   const orderedGroupKeys = [];
   appState.sets.forEach((s, idx) => {
     const groupKey = s.biset || 1;
@@ -680,12 +706,14 @@ function renderBisets() {
   safeCreateIcons(container);
 }
 
+/** @param {number} bisetNum */
 function toggleBisetCollapse(bisetNum) {
   appState.collapsedBisets[bisetNum] = !appState.collapsedBisets[bisetNum];
   refreshSingleBisetCard(bisetNum);
   syncState();
 }
 
+/** @param {number} idx @param {string} newMachine */
 function updateSetMachine(idx, newMachine) {
   if (!appState.sets[idx]) return;
   appState.sets[idx].machine = newMachine;
@@ -715,6 +743,7 @@ function updateSetMachine(idx, newMachine) {
   syncState();
 }
 
+/** @param {number} idx @param {number} delta */
 function adjustWeight(idx, delta) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
@@ -731,10 +760,11 @@ function adjustWeight(idx, delta) {
   syncState();
 }
 
+/** @param {number} idx @param {string | number} val */
 function setExactWeight(idx, val) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
-  const parsed = Math.max(0, parseInt(val, 10) || 0);
+  const parsed = Math.max(0, parseInt(String(val), 10) || 0);
   appState.sets[idx].weight = parsed;
   const inputEl = getInputEl(`weightInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
@@ -745,6 +775,7 @@ function setExactWeight(idx, val) {
   syncState();
 }
 
+/** @param {number} idx @param {number} delta */
 function adjustReps(idx, delta) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
@@ -761,10 +792,11 @@ function adjustReps(idx, delta) {
   syncState();
 }
 
+/** @param {number} idx @param {string | number} val */
 function setExactReps(idx, val) {
   if (!appState.sets[idx]) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
-  const parsed = Math.max(1, parseInt(val, 10) || 1);
+  const parsed = Math.max(1, parseInt(String(val), 10) || 1);
   appState.sets[idx].reps = parsed;
   const inputEl = getInputEl(`repsInput-${idx}`);
   if (inputEl && String(inputEl.value) !== String(parsed)) {
@@ -775,9 +807,10 @@ function setExactReps(idx, val) {
   syncState();
 }
 
+/** @param {number} idx @param {string | number} rirVal */
 function toggleSetRir(idx, rirVal) {
   if (!appState.sets[idx]) return;
-  const clean = Math.max(0, Math.min(4, parseInt(rirVal, 10)));
+  const clean = Math.max(0, Math.min(4, parseInt(String(rirVal), 10)));
   if (isNaN(clean)) return;
   const wasPR = isSetHistoricalPR(appState.sets[idx]);
   const current = (appState.sets[idx].rir !== null && appState.sets[idx].rir !== undefined)
@@ -798,10 +831,12 @@ function toggleSetRir(idx, rirVal) {
   syncState();
 }
 
+/** @param {number} bisetNum */
 function toggleBisetCompleted(bisetNum) {
   const targetSets = appState.sets.filter(s => s.biset === Number(bisetNum));
   const currentlyAllDone = targetSets.every(s => s.completed);
   const newStatus = !currentlyAllDone;
+  /** @type {Array<string>} */
   const prMachines = [];
 
   appState.sets.forEach(s => {
@@ -885,6 +920,7 @@ function updateSummaryMetrics() {
     ring1RMEl.style.strokeDashoffset = String(c3 - (c3 * relStrength.ratio));
   }
 
+  /** @param {string} id @param {string} txt */
   const setTxt = (id, txt) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;

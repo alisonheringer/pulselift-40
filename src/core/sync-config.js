@@ -1,5 +1,6 @@
 // @ts-check
 const PREFS_UPDATED_AT_STORAGE_KEY = 'pulselift40_prefs_updated_at_v1';
+/** @type {ReturnType<typeof setTimeout> | null} */
 let cloudPrefsSyncTimer = null;
 
 function getLocalPrefsUpdatedAt() {
@@ -14,6 +15,7 @@ function markLocalPrefsUpdated(ts = Date.now()) {
   return cleanTs;
 }
 
+/** @param {number} [updatedAtTs] */
 function buildCloudPrefsPayload(updatedAtTs) {
   const ts = Number.isFinite(Number(updatedAtTs)) && Number(updatedAtTs) > 0
     ? Math.round(Number(updatedAtTs))
@@ -28,6 +30,7 @@ function buildCloudPrefsPayload(updatedAtTs) {
   };
 }
 
+/** @param {Record<string, any> | null | undefined} cloudPrefs */
 function applyCloudPreferencesIfNewer(cloudPrefs) {
   if (!cloudPrefs || typeof cloudPrefs !== 'object' || Array.isArray(cloudPrefs)) return false;
   const cloudTs = Number(cloudPrefs.updatedAt) || 0;
@@ -43,7 +46,7 @@ function applyCloudPreferencesIfNewer(cloudPrefs) {
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(appState.machineAxisOverrides));
   }
   if (Array.isArray(cloudPrefs.catalog) && cloudPrefs.catalog.length > 0) {
-    const cleanCat = [...new Set(cloudPrefs.catalog.map(x => String(x || '').trim().slice(0, 80)).filter(Boolean))];
+    const cleanCat = [...new Set(cloudPrefs.catalog.map((/** @type {any} */ x) => String(x || '').trim().slice(0, 80)).filter(Boolean))];
     if (cleanCat.length > 0) {
       MACHINE_CATALOG = cleanCat;
       safeSetStorage('pulselift40_catalog_v1', JSON.stringify(MACHINE_CATALOG));
@@ -51,9 +54,9 @@ function applyCloudPreferencesIfNewer(cloudPrefs) {
   }
   if (Array.isArray(cloudPrefs.customBaseSets) && cloudPrefs.customBaseSets.length > 0) {
     const cleanBase = cloudPrefs.customBaseSets
-      .filter(s => s && typeof s === 'object' && String(s.machine || '').trim())
+      .filter((/** @type {any} */ s) => s && typeof s === 'object' && String(s.machine || '').trim())
       .slice(0, 40)
-      .map((s, idx) => ({
+      .map((/** @type {any} */ s, /** @type {number} */ idx) => ({
         serie: Number(s.serie) || (idx + 1),
         biset: Math.max(1, Number(s.biset) || Math.ceil((idx + 1) / 2)),
         axis: String(s.axis || 'Superior').slice(0, 30),
@@ -87,6 +90,7 @@ function syncPreferencesToCloud(silent = true) {
   cloudPrefsSyncTimer = setTimeout(async () => {
     cloudPrefsSyncTimer = null;
     try {
+      /** @type {Record<string, any>} */
       const payload = {
         action: 'savePrefs',
         prefs: buildCloudPrefsPayload(ts)
@@ -122,6 +126,7 @@ async function runRemoteSheetFormulaFix() {
     btn.textContent = 'Reparando...';
   }
   try {
+    /** @type {Record<string, any>} */
     const payload = { action: 'fixFormulas' };
     if (appState.sheetsApiToken) payload.token = appState.sheetsApiToken;
     const res = await fetch(url, {
@@ -159,6 +164,7 @@ function importPastedSheetRows() {
   }
 
   const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  /** @type {Record<string, Array<Record<string, any>>>} */
   const groupedByDate = {};
   let lastDetectedDate = '';
 

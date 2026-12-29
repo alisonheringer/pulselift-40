@@ -1,12 +1,15 @@
 // @ts-check
+/** @type {Record<string, number>} */
 const tabScrollPositions = {};
 
+/** @param {string} tabKey @param {boolean} [shouldSync] */
 function switchTab(tabKey, shouldSync = true) {
   const prevTab = appState.activeTab;
   if (prevTab && prevTab !== tabKey && typeof window !== 'undefined') {
     tabScrollPositions[prevTab] = window.scrollY || 0;
   }
   appState.activeTab = tabKey;
+  /** @type {Record<string, HTMLElement | null>} */
   const views = {
     hipertrofia: document.getElementById('view-hipertrofia'),
     cardio: document.getElementById('view-cardio'),
@@ -14,6 +17,7 @@ function switchTab(tabKey, shouldSync = true) {
     dashboard: document.getElementById('view-dashboard'),
     exercicios: document.getElementById('view-exercicios')
   };
+  /** @type {Record<string, HTMLElement | null>} */
   const btns = {
     hipertrofia: document.getElementById('tabBtn-hipertrofia'),
     cardio: document.getElementById('tabBtn-cardio'),
@@ -53,6 +57,7 @@ function switchTab(tabKey, shouldSync = true) {
 }
 
 
+/** @param {string} text */
 function fallbackLegacyCopy(text) {
   try {
     const tempTa = document.createElement('textarea');
@@ -69,6 +74,7 @@ function fallbackLegacyCopy(text) {
   } catch (err) {}
 }
 
+/** @param {string} text */
 function copyTextToClipboard(text) {
   try {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -81,9 +87,11 @@ function copyTextToClipboard(text) {
   }
 }
 
+/** @type {ServiceWorkerRegistration | null} */
 let pendingSwRegistration = null;
 let swReloadingOnUpdate = false;
 
+/** @param {ServiceWorkerRegistration | null} [registration] */
 function showSwUpdateBanner(registration) {
   pendingSwRegistration = registration || pendingSwRegistration;
   const banner = document.getElementById('swUpdateBanner');
@@ -136,7 +144,9 @@ function registerPwaServiceWorker() {
   } catch (e) {}
 }
 
+/** @type {ReturnType<typeof setTimeout> | null} */
 let toastTimeout = null;
+/** @type {(() => void) | null} */
 let pendingToastExpire = null;
 
 function hideToastNotification() {
@@ -213,6 +223,7 @@ function showToast(msg, options = null) {
     pendingToastExpire = opts.onExpire;
   }
 
+  /** @param {number} delay */
   const scheduleToastDismiss = (delay) => {
     if (toastTimeout) clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => {
@@ -315,7 +326,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       if (!savedAxes && bestSnapshot.machineAxisOverrides) {
         appState.machineAxisOverrides = sanitizeMachineAxisOverrides(bestSnapshot.machineAxisOverrides);
       }
-      appState.sets = bestSnapshot.sets.map((s, idx) => ({
+      appState.sets = bestSnapshot.sets.map((/** @type {any} */ s, /** @type {number} */ idx) => ({
         ...s,
         serie: Number(s && s.serie) || (idx + 1),
         biset: Math.max(1, Number(s && s.biset) || Math.ceil((idx + 1) / 2)),
@@ -362,6 +373,7 @@ window.addEventListener('DOMContentLoaded', async () => {
 
     // Progressive-enhancement light-dismiss fallback for <dialog closedby="any"> (Safari)
     if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+      /** @param {PointerEvent} evt @param {HTMLDialogElement} dlg */
       const isOutsideDialog = (evt, dlg) => {
         const r = dlg.getBoundingClientRect();
         return evt.clientX < r.left || evt.clientX > r.right || evt.clientY < r.top || evt.clientY > r.bottom;
@@ -439,6 +451,7 @@ document.addEventListener('click', (e) => {
     });
   }
 }, { passive: true });
+/** @type {ReturnType<typeof setTimeout> | null} */
 let dashboardResizeTimer = null;
 window.addEventListener('resize', () => {
   if (appState.activeTab !== 'dashboard') return;

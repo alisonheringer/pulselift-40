@@ -1,6 +1,6 @@
 {
   "name": "pulselift-40",
-  "version": "3.6.0",
+  "version": "3.7.0",
   "private": true,
   "description": "PulseLift 40 - Motor Evolutivo (PWA Apple Fitness+ OLED + Google Sheets/Apps Script)",
   "type": "module",

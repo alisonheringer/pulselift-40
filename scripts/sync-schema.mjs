@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { buildGas } from './build-gas.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
 
 const SCHEMA_SRC_PATH = path.join(ROOT, 'src', 'data', 'schema.js');
-const CODE_GS_PATH = path.join(ROOT, 'apps-script', 'Code.gs');
+const GAS_SCHEMA_SRC_PATH = path.join(ROOT, 'gas-src', '01-schema-config.gs');
 const BEGIN_MARKER = '// <SCHEMA_PL40:BEGIN>';
 const END_MARKER = '// <SCHEMA_PL40:END>';
 
@@ -27,32 +28,45 @@ export function formatGasSchemaBlock(schemaObj) {
 export function syncSchema({ checkOnly = false } = {}) {
   const schemaObj = readFrontSchema();
   const expectedBlock = formatGasSchemaBlock(schemaObj);
-  const rawGas = fs.readFileSync(CODE_GS_PATH, 'utf8');
-  const hasCRLF = rawGas.includes('\r\n');
-  const normalizedGas = rawGas.replace(/\r\n/g, '\n');
+  const rawGasMod = fs.readFileSync(GAS_SCHEMA_SRC_PATH, 'utf8');
+  const hasCRLF = rawGasMod.includes('\r\n');
+  const normalizedGasMod = rawGasMod.replace(/\r\n/g, '\n');
 
-  const startIdx = normalizedGas.indexOf(BEGIN_MARKER);
-  const endIdx = normalizedGas.indexOf(END_MARKER);
+  const startIdx = normalizedGasMod.indexOf(BEGIN_MARKER);
+  const endIdx = normalizedGasMod.indexOf(END_MARKER);
   if (startIdx < 0 || endIdx < 0 || endIdx < startIdx) {
-    throw new Error(`Missing ${BEGIN_MARKER} ... ${END_MARKER} markers in apps-script/Code.gs`);
+    throw new Error(`Missing ${BEGIN_MARKER} ... ${END_MARKER} markers in apps-script/src/01-schema-config.gs`);
   }
 
-  const currentBlock = normalizedGas.slice(startIdx, endIdx + END_MARKER.length);
-  const inSync = currentBlock === expectedBlock;
+  const currentBlock = normalizedGasMod.slice(startIdx, endIdx + END_MARKER.length);
+  const schemaModInSync = currentBlock === expectedBlock;
 
   if (checkOnly) {
-    return { inSync, version: schemaObj.version, currentBlock, expectedBlock };
+    const gasBuild = buildGas({ checkOnly: true });
+    return {
+      inSync: schemaModInSync && gasBuild.inSync,
+      schemaModInSync,
+      gasBuildInSync: gasBuild.inSync,
+      version: schemaObj.version,
+      currentBlock,
+      expectedBlock
+    };
   }
 
-  if (!inSync) {
+  if (!schemaModInSync) {
     const updated =
-      normalizedGas.slice(0, startIdx) +
+      normalizedGasMod.slice(0, startIdx) +
       expectedBlock +
-      normalizedGas.slice(endIdx + END_MARKER.length);
-    fs.writeFileSync(CODE_GS_PATH, hasCRLF ? updated.replace(/\n/g, '\r\n') : updated, 'utf8');
+      normalizedGasMod.slice(endIdx + END_MARKER.length);
+    fs.writeFileSync(GAS_SCHEMA_SRC_PATH, hasCRLF ? updated.replace(/\n/g, '\r\n') : updated, 'utf8');
   }
 
-  return { inSync, updated: !inSync, version: schemaObj.version };
+  const gasBuild = buildGas({ checkOnly: false });
+  return {
+    inSync: schemaModInSync && gasBuild.inSync,
+    updated: !schemaModInSync || gasBuild.updated,
+    version: schemaObj.version
+  };
 }
 
 const isDirectRun = process.argv[1] && path.resolve(process.argv[1]) === __filename;
@@ -61,13 +75,13 @@ if (isDirectRun) {
   const res = syncSchema({ checkOnly });
   if (checkOnly) {
     if (!res.inSync) {
-      console.error('SCHEMA_PL40 in apps-script/Code.gs is out of sync with src/data/schema.js. Run: npm run schema:sync');
+      console.error('SCHEMA_PL40 or apps-script/Code.gs is out of sync. Run: npm run schema:sync');
       process.exit(1);
     }
-    console.log(`SCHEMA_PL40 v${res.version} is in sync.`);
+    console.log(`SCHEMA_PL40 v${res.version} and apps-script/Code.gs are in sync.`);
   } else {
     console.log(res.updated
-      ? `Synced SCHEMA_PL40 v${res.version} into apps-script/Code.gs.`
-      : `SCHEMA_PL40 v${res.version} already up to date in apps-script/Code.gs.`);
+      ? `Synced SCHEMA_PL40 v${res.version} and assembled apps-script/Code.gs.`
+      : `SCHEMA_PL40 v${res.version} and apps-script/Code.gs already up to date.`);
   }
 }

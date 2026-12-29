@@ -7,6 +7,11 @@ function getLatestMotorReadiness() {
   return updateMotorReadinessUI();
 }
 
+/**
+ * @param {string} fieldId
+ * @param {number} delta
+ * @param {number} [decimals]
+ */
 function stepBioField(fieldId, delta, decimals = 1) {
   const el = getInputEl(fieldId);
   if (!el) return;
@@ -82,6 +87,7 @@ function collectCurrentPhysioInputs() {
   };
 }
 
+/** @param {Record<string, any> | null | undefined} readiness */
 function renderReadinessBottomSheetContent(readiness) {
   if (!readiness) return;
   const scoreEl = document.getElementById('readinessSheetScore');
@@ -93,19 +99,23 @@ function renderReadinessBottomSheetContent(readiness) {
   const hasScore = readiness.score !== null && readiness.score !== undefined && Number.isFinite(Number(readiness.score));
   const confPct = Number.isFinite(Number(readiness.confidence)) ? Math.round(Number(readiness.confidence)) : 0;
 
-  const toneBadge = {
+  /** @type {Record<string, string>} */
+  const toneBadgeMap = {
     emerald: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40',
     amber: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-iosAmber/20 text-iosAmber border border-iosAmber/40',
     red: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-ringMove/20 text-ringMoveText border border-ringMove/40',
     neutral: 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15'
-  }[readiness.tone] || 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15';
+  };
+  const toneBadge = toneBadgeMap[readiness.tone] || 'px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/10 text-zinc-300 border border-white/15';
 
-  const scoreTone = {
+  /** @type {Record<string, string>} */
+  const scoreToneMap = {
     emerald: 'text-iosEmerald',
     amber: 'text-iosAmber',
     red: 'text-ringMoveText',
     neutral: 'text-zinc-400'
-  }[readiness.tone] || 'text-white';
+  };
+  const scoreTone = scoreToneMap[readiness.tone] || 'text-white';
 
   if (scoreEl) {
     scoreEl.textContent = hasScore ? String(readiness.score) : '—';
@@ -124,7 +134,7 @@ function renderReadinessBottomSheetContent(readiness) {
   }
 
   if (systemsEl) {
-    systemsEl.innerHTML = (readiness.systems || []).map(sys => {
+    systemsEl.innerHTML = (readiness.systems || []).map((/** @type {any} */ sys) => {
       const sysHasData = sys.score !== null && sys.score !== undefined && Number.isFinite(Number(sys.score));
       const pct = sysHasData ? Math.max(0, Math.min(100, Math.round((Number(sys.score) / sys.max) * 100))) : 0;
       const scoreRight = sysHasData
@@ -247,6 +257,7 @@ function populateProfileModalInputs() {
   const p = typeof getUserProfile === 'function'
     ? getUserProfile()
     : { heightCm: 177, birthYear: 1986, restingHr: 58, maxHr: 185, sex: 'M', weeklyForcaTarget: 2, weeklyHiitTarget: 1, weeklyZ2MinTarget: 150 };
+  /** @param {string} id @param {string | number} v */
   const setVal = (id, v) => {
     const el = getInputEl(id);
     if (el) el.value = String(v);

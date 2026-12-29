@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { compileUtilitiesCSS } from './css-compiler.mjs';
+import { compactHtmlMarkup, compactJavaScript } from './minify-js.mjs';
 import { syncSchema } from './sync-schema.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -82,22 +83,11 @@ function compactCss(cssText) {
 }
 
 function compactHtmlShell(shellText) {
-  return shellText
-    .split('\n')
-    .map(line => {
-      if (line === '  </script>' || line.includes('/* __INJECT_CSS__ */') || line.includes('/* __INJECT_JS__ */')) {
-        return line;
-      }
-      return line.trim();
-    })
-    .filter(line => line.length > 0)
-    .join('\n');
+  return compactHtmlMarkup(shellText);
 }
 
 function compactJsModule(jsText) {
-  return jsText
-    .replace(/\n{3,}/g, '\n\n')
-    .trimEnd();
+  return compactJavaScript(jsText);
 }
 
 function buildStrictCspPolicy(scriptSha256Base64) {
@@ -153,7 +143,7 @@ function build() {
           () => `const DEFAULT_WEBHOOK_URL = ${JSON.stringify(buildWebhookUrl)};`
         );
       }
-      return `// === MODULE: ${part.relPath} ===\n${compactJsModule(resolvedContent)}`;
+      return compactJsModule(resolvedContent);
     })
     .join('\n');
 

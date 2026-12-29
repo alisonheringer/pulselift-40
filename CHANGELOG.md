@@ -1,5 +1,20 @@
 # Changelog — PulseLift 40
 
+## [3.7.0] — 2026-12-28 (Onda 17 — TypeScript 7.1.2 Nativo, `"strict": true` em 100% de `src/`, GAS Modular via `gas-src/` e Compactação Léxica do Bundle)
+
+> Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).
+
+### TypeScript 7.1.2 (PR #1) + `"strict": true` Completo em 100% de `src/`
+- **Upgrade de `typescript` `5.8.3` → `7.1.2` (compilador nativo):** aplicado PR #1 do Dependabot e corrigidas todas as anotações de nulidade estritas (`let/var = null`) em `scripts/`, `tests/` e `Code.gs`, reduzindo o tempo do gate completo (`verify:quiet -- --e2e`) de ~`12,0s` para ~`5,6s` (**>2× mais rápido**).
+- **`"strict": true` (`noImplicitAny: true`) em todos os 24 módulos de `src/`:** eliminados todos os `641` diagnósticos de `any` implícito em `src/core/`, `src/ui/` e `src/charts/`, mantendo **6/6 projetos** verdes em `npm run typecheck` com **0 erros** e **zero `@ts-ignore`**.
+
+### Modularização do Apps Script (`gas-src/*.gs` → `apps-script/Code.gs`)
+- **Fonte modular sem relaxar `.claspignore`:** `apps-script/Code.gs` (`2.144` linhas) foi dividido em 5 módulos coesos em `gas-src/*.gs` (`207`–`634` linhas cada, teto de `800` linhas/módulo) montados deterministicamente por `scripts/build-gas.mjs` e sincronizados com `SCHEMA_PL40` via `scripts/sync-schema.mjs`. `apps-script/` e `.claspignore` continuam estritamente limitados a `Code.gs` e `appsscript.json`.
+
+### Compactação Léxica Zero-Dependências do Bundle (`scripts/minify-js.mjs`)
+- **Redução real de `dist/index.html` (`655,2 KB` → `550,0 KB`, `-105,2 KB` / `-16,1%`):** compactador léxico próprio sem dependências remove comentários/JSDoc, indentação redundante, espaços em blocos HTML/SVG de template literals e comentários HTML não-placeholder preservando strings, regexes, templates aninhados e quebras ASI.
+- **Correção no `smoke-check.mjs`:** checagem de atributos inline `on*=` agora analisa apenas o markup fora de `<script>`, evitando falso positivo em atribuições JS compactadas (`btn.onclick=...`).
+
 ## [3.6.0] — 2026-12-28 (Onda 16 — Typecheck Estrito no Apps Script `Code.gs` e `"strict": true` no Núcleo Científico)
 
 > Contrato do Google Sheets permanece em `SCHEMA_PL40` **v3.0.0** (compatibilidade total, sem migração necessária).

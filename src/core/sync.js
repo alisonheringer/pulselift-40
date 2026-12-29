@@ -1,4 +1,5 @@
 // @ts-check
+/** @param {string} dateFullStr @param {Array<Record<string, any>>} setsArray */
 function upsertHypertrophySessionInHistory(dateFullStr, setsArray) {
   const dateISO = brDateToISO(dateFullStr);
   if (!dateISO || !Array.isArray(setsArray) || setsArray.length === 0) return;
@@ -40,6 +41,7 @@ function upsertHypertrophySessionInHistory(dateFullStr, setsArray) {
   dashboardData.hypertrophySessions.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
 }
 
+/** @param {string} dateFullStr @param {Array<Record<string, any>>} setsArray @param {string} [sourceLabel] @param {boolean} [notify] */
 function applyNewLastWorkoutData(dateFullStr, setsArray, sourceLabel = 'Planilha', notify = false) {
   if (!Array.isArray(setsArray) || setsArray.length === 0) return;
 
@@ -80,6 +82,7 @@ function applyNewLastWorkoutData(dateFullStr, setsArray, sourceLabel = 'Planilha
   if (!hasOngoingWorkoutProgress() && (appState.activePreset === 'last' || appState.activePreset === 'suggested')) {
     applySessionPresetData(appState.activePreset, false);
   } else {
+    /** @type {Record<string, number>} */
     const machineCounter = {};
     appState.sets.forEach(s => {
       const mKey = String(s.machine || '').toLowerCase();
@@ -103,6 +106,7 @@ function applyNewLastWorkoutData(dateFullStr, setsArray, sourceLabel = 'Planilha
 
 let lastSyncErrorCode = '';
 
+/** @param {string} defaultUrl @param {string} savedUrl @param {string} lastCiUrl */
 function resolveInitialWebhookUrl(defaultUrl, savedUrl, lastCiUrl) {
   const cleanDefault = String(defaultUrl || '').trim();
   const cleanSaved = String(savedUrl || '').trim();
@@ -121,6 +125,7 @@ function resolveInitialWebhookUrl(defaultUrl, savedUrl, lastCiUrl) {
   return { url: cleanSaved, source: cleanSaved ? 'custom' : 'none', shouldPersistCiMarker: false };
 }
 
+/** @param {string} sourceName @param {string} [errorMsg] */
 function updateRecurringSyncStatusUI(sourceName, errorMsg = '') {
   const txtEl = document.getElementById('dashSyncStatusText');
   const dotEl = document.getElementById('dashSyncPulseDot');
@@ -144,10 +149,12 @@ function applyBioAutoFill(force = false) {
   if (list.length === 0) return;
   const lastBio = list[list.length - 1];
 
+  /** @param {string} id @param {string} txt */
   const setTxt = (id, txt) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
   };
+  /** @param {string} id @param {any} val */
   const setHint = (id, val) => {
     const el = getInputEl(id);
     if (el && val !== null && val !== undefined && !Number.isNaN(Number(val))) {
@@ -199,6 +206,7 @@ function applyHiitAutoSuggestion(force = false) {
 
   if (z2List.length > 0) {
     const lastZ2 = z2List[z2List.length - 1];
+    /** @param {string} id @param {any} val */
     const setZ2Hint = (id, val) => {
       const el = getInputEl(id);
       if (el && val !== null && val !== undefined && val !== '' && !Number.isNaN(Number(val))) {
@@ -225,6 +233,7 @@ function applyHiitAutoSuggestion(force = false) {
     const canProgress = Boolean(evalLast && evalLast.canProgress);
     const targetSpeed = (evalLast && evalLast.suggestedNextSpeed) ? evalLast.suggestedNextSpeed : baseSpeed;
 
+    /** @param {string} id @param {any} val */
     const setHint = (id, val) => {
       const el = getInputEl(id);
       if (el && val !== null && val !== undefined && !Number.isNaN(Number(val)) && Number(val) > 0) {
@@ -251,6 +260,7 @@ function applyHiitAutoSuggestion(force = false) {
   }
 }
 
+/** @param {Record<string, any>} payload */
 async function postToSheetsWebhook(payload) {
   const url = (appState.sheetsWebhookUrl || '').trim();
   if (!url.startsWith('https://')) {
@@ -281,6 +291,7 @@ async function postToSheetsWebhook(payload) {
   }
 
   const text = await res.text();
+  /** @type {Record<string, any> | null} */
   let parsed = null;
   try {
     parsed = JSON.parse(text);
@@ -316,10 +327,12 @@ function computeIncrementalSinceISO(lookbackDays = 7) {
     || (dashboardData.z2Sessions && dashboardData.z2Sessions.length > 0);
   if (!hasCachedHistory) return '';
 
+  /** @type {Array<string>} */
   const candidates = [];
   if (appState.lastCloudSyncISO && /^\d{4}-\d{2}-\d{2}$/.test(appState.lastCloudSyncISO)) {
     candidates.push(appState.lastCloudSyncISO);
   }
+  /** @param {Array<Record<string, any>> | null | undefined} arr @param {string} field */
   const collectMax = (arr, field) => {
     if (!Array.isArray(arr) || arr.length === 0) return;
     const last = arr[arr.length - 1];
@@ -345,6 +358,7 @@ function computeIncrementalSinceISO(lookbackDays = 7) {
   return `${y}-${m}-${d}`;
 }
 
+/** @param {Record<string, any> | null | undefined} data */
 function applyCloudSyncPayload(data) {
   if (!data || typeof data !== 'object') {
     return { schemaVersion: appState.remoteSchemaVersion || SCHEMA_PL40.version, isV3: true, incremental: false };
@@ -358,7 +372,7 @@ function applyCloudSyncPayload(data) {
     if (!isIncremental) {
       dashboardData.hypertrophySessions = [];
     }
-    data.allHypertrophy.forEach(sess => {
+    data.allHypertrophy.forEach((/** @type {any} */ sess) => {
       const dateStr = sess && (sess.date || (sess.dateISO ? formatDateBR(sess.dateISO) : ''));
       if (dateStr && Array.isArray(sess.sets)) {
         upsertHypertrophySessionInHistory(dateStr, sess.sets);
@@ -366,7 +380,7 @@ function applyCloudSyncPayload(data) {
     });
   }
   if (Array.isArray(data.allSessions)) {
-    const normalizedSessions = data.allSessions.map((item, idx) => ({
+    const normalizedSessions = data.allSessions.map((/** @type {any} */ item, /** @type {number} */ idx) => ({
       ...item,
       id: item.id || `sess_${idx}`,
       dateISO: normalizeToISODate(item.dateISO || item.date)
@@ -377,7 +391,7 @@ function applyCloudSyncPayload(data) {
     dashboardData.sessions = [];
   }
   if (Array.isArray(data.allHiit)) {
-    const normalizedHiit = data.allHiit.map((item, idx) => ({
+    const normalizedHiit = data.allHiit.map((/** @type {any} */ item, /** @type {number} */ idx) => ({
       ...item,
       createdAt: item.createdAt || (item.id ? String(item.id) : (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`))
     }));
@@ -385,7 +399,7 @@ function applyCloudSyncPayload(data) {
     dashboardData.hiitSessions = mergeByKey(baseHiit, normalizedHiit, 'dateISO');
   }
   if (Array.isArray(data.allZ2)) {
-    const normalizedZ2 = data.allZ2.map((item, idx) => ({
+    const normalizedZ2 = data.allZ2.map((/** @type {any} */ item, /** @type {number} */ idx) => ({
       ...item,
       createdAt: item.createdAt || (item.id ? String(item.id) : (item.rowIndex ? `row_${item.rowIndex}` : `idx_${idx}`))
     }));
@@ -397,7 +411,7 @@ function applyCloudSyncPayload(data) {
     dashboardData.bioHistory = mergeByKey(baseBio, data.allBio, 'date');
   }
   if (Array.isArray(data.allReadiness)) {
-    const normalizedReadiness = data.allReadiness.map((item, idx) => ({
+    const normalizedReadiness = data.allReadiness.map((/** @type {any} */ item, /** @type {number} */ idx) => ({
       ...item,
       id: item.id || `pron_${idx}`,
       dateISO: normalizeToISODate(item.dateISO || item.date)
@@ -431,6 +445,7 @@ async function syncFromGoogleSheets(manualNotify = false) {
   const activeWebhookUrl = (appState.sheetsWebhookUrl || '').trim();
   if (activeWebhookUrl && activeWebhookUrl.startsWith('https://')) {
     try {
+      /** @type {Record<string, any>} */
       const reqBody = { action: 'sync' };
       if (appState.sheetsApiToken) {
         reqBody.token = appState.sheetsApiToken;
@@ -550,8 +565,9 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
   lastSubmittedAt = nowMs;
 
   syncState(true);
-  copyTextToClipboard(payload.tsv);
+  copyTextToClipboard(payload.tsv || '');
 
+  /** @type {Record<string, string>} */
   const btnIdMap = {
     hipertrofia: 'btnFinishHipertrofia',
     '4x4': 'btnFinish4x4',
@@ -559,7 +575,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
     impedancia: 'btnFinishBio',
     prontidao: 'btnFinishProntidao'
   };
-  const btn = getButtonEl(btnIdMap[target]);
+  const btn = getButtonEl(btnIdMap[target] || '');
   const originalHTML = btn ? btn.innerHTML : '';
   let deliveredOrQueued = false;
 
@@ -581,14 +597,15 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
           showToast(`Gravado na linha ${result.row} da aba ${result.sheet || payload.sheet} (${rowCount} registro${rowCount > 1 ? 's' : ''})!`);
         }
       } catch (err) {
-        if (err.isNetworkError || err.isServerError) {
+        const syncErr = /** @type {SyncHttpError} */ (err);
+        if (syncErr.isNetworkError || syncErr.isServerError) {
           enqueuePendingSync(payload);
           deliveredOrQueued = true;
           showToast('Sem conexão confiável: salvo na Fila Offline (e copiado no clipboard)!');
         } else {
           // Erro de validação ou autenticação: não limpa progresso local nem finge gravação
           lastSubmittedHash = '';
-          showToast(`Falha ao gravar: ${err.message}`);
+          showToast(`Falha ao gravar: ${syncErr.message}`);
           throw err;
         }
       }
@@ -733,7 +750,7 @@ async function submitToSheets(target, bypassPartialCheck = false, sessionMetaInp
       } else if (target === 'prontidao' && payload.readinessRecord) {
         dashboardData.readinessHistory = mergeByKey(
           dashboardData.readinessHistory || [],
-          [payload.readinessRecord],
+          [/** @type {ReadinessEntry} */ (payload.readinessRecord)],
           'dateISO'
         );
         saveCloudHistoryCache();

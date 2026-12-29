@@ -18,6 +18,7 @@ function getMachineBestPR(machineName) {
 
   /** @type {{ weight: number, reps: number, e1rm: number, dateISO: string, fromHistory: boolean } | null} */
   let best = null;
+  /** @param {Record<string, any> | null | undefined} setItem @param {string} dateISO @param {boolean} fromHistory */
   const inspectSet = (setItem, dateISO, fromHistory) => {
     if (!setItem) return;
     if (String(setItem.machine || '').trim().toLowerCase() !== targetKey) return;
@@ -44,6 +45,7 @@ function getMachineBestPR(machineName) {
   return best;
 }
 
+/** @param {string} machineName @param {string} axisKey */
 function setMachineAxisTag(machineName, axisKey) {
   const key = String(machineName || '').trim().toLowerCase();
   if (!key) return;
@@ -64,16 +66,18 @@ function setMachineAxisTag(machineName, axisKey) {
   saveCatalog();
   renderCatalogList();
   if (typeof renderDashboard === 'function') renderDashboard();
-  const label = typeof getMachineAxisLabel === 'function' ? getMachineAxisLabel(normalized || classifyMachineAxis(machineName)) : normalized;
+  const label = typeof getMachineAxisLabel === 'function' ? getMachineAxisLabel(normalized || classifyMachineAxis(machineName) || 'core') : normalized;
   showToast(`Tag de "${machineName}" atualizada para ${label}.`);
 }
 
+/** @param {number} index @param {string} axisKey */
 function changeCatalogMachineAxis(index, axisKey) {
   const machineName = MACHINE_CATALOG[index];
   if (!machineName) return;
   setMachineAxisTag(machineName, axisKey);
 }
 
+/** @param {number} index */
 function openCatalogMachineChart(index) {
   const machineName = MACHINE_CATALOG[index];
   if (!machineName) return;
@@ -175,6 +179,7 @@ function addCatalogExercise() {
   showToast(`"${name}" adicionado ao catálogo!`);
 }
 
+/** @param {number} index */
 function removeCatalogExercise(index) {
   if (MACHINE_CATALOG.length <= 1) {
     showToast('Mantenha pelo menos 1 exercício cadastrado no catálogo.');

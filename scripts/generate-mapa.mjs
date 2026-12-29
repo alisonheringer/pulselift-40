@@ -288,7 +288,7 @@ export function generateMapaMarkdown() {
     {
       file: 'apps-script/Code.gs',
       desc: (l) => [
-        anchor(l, '`SCHEMA_PL40`', 'const SCHEMA_PL40'),
+        anchor(l, '`SCHEMA_PL40`', 'var SCHEMA_PL40'),
         anchor(l, '`isAuthorized_`', 'function isAuthorized_('),
         anchor(l, '`coerceRowForTable_`', 'function coerceRowForTable_('),
         anchor(l, '`doGet`', 'function doGet('),
@@ -297,8 +297,36 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'gas-src/01-schema-config.gs',
+      desc: () => 'Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula'
+    },
+    {
+      file: 'gas-src/02-storage-v3.gs',
+      desc: () => 'Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico)'
+    },
+    {
+      file: 'gas-src/03-sync-and-migration.gs',
+      desc: () => 'Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_`'
+    },
+    {
+      file: 'gas-src/04-handlers.gs',
+      desc: () => 'Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h'
+    },
+    {
+      file: 'gas-src/05-dashboard-and-backup.gs',
+      desc: () => 'Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal'
+    },
+    {
       file: 'scripts/build.mjs',
       desc: (l) => `${anchor(l, '`JS_MODULES`', 'const JS_MODULES')}, ${anchor(l, '`CSP_POLICY`', 'const CSP_POLICY')}, ${anchor(l, '`build`', 'function build(')}`
+    },
+    {
+      file: 'scripts/build-gas.mjs',
+      desc: (l) => `${anchor(l, '`GAS_MODULES`', 'export const GAS_MODULES')}, ${anchor(l, '`buildGas`', 'export function buildGas(')}`
+    },
+    {
+      file: 'scripts/minify-js.mjs',
+      desc: (l) => `${anchor(l, '`compactJavaScript`', 'export function compactJavaScript(')}, ${anchor(l, '`compactHtmlMarkup`', 'export function compactHtmlMarkup(')}`
     },
     {
       file: 'scripts/css-compiler.mjs',

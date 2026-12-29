@@ -32,7 +32,7 @@ export function assertPureAsciiFile(filePath) {
 
 export function extractMainScript(htmlText) {
   const lines = htmlText.replace(/\r\n/g, '\n').split('\n');
-  const startIdx = lines.findIndex((l, i) => i > 100 && /<script>/.test(l));
+  const startIdx = lines.findIndex(l => /<script>/.test(l));
   const endIdx = lines.lastIndexOf('  </script>');
   assert.ok(startIdx > 0 && endIdx > startIdx, 'Main <script> block not found');
   return {

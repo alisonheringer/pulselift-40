@@ -263,7 +263,7 @@ function dispatchDeclarativeChange(el) {
       if (typeof previewProfileZonesInModal === 'function') previewProfileZonesInModal();
       break;
     case 'importConfigBackupFile':
-      if (typeof importConfigBackupFile === 'function') importConfigBackupFile(el);
+      if (typeof importConfigBackupFile === 'function') importConfigBackupFile(/** @type {HTMLInputElement} */ (el));
       break;
     case 'updateSetMachine':
       if (typeof updateSetMachine === 'function') updateSetMachine(parseInt(arg, 10), val);

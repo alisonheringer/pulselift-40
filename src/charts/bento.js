@@ -2,11 +2,13 @@
 // PulseLift 40 - Bento Cockpit OLED Widgets (Score Radial, Heatmap 12s, Radar Grupo Muscular)
 // BIOMECHANICAL_AXES, CATALOG_AXIS_OPTIONS e classifyMachineAxis vivem em src/core/physiology.js (6.8)
 
+/** @param {string} axisKey */
 function getMachineAxisLabel(axisKey) {
   const found = CATALOG_AXIS_OPTIONS.find(a => a.key === axisKey);
   return found ? found.label : 'Auto';
 }
 
+/** @param {Record<string, any> | null | undefined} readiness */
 function buildReadinessRingWidgetHTML(readiness) {
   const r = readiness || {
     score: null,
@@ -15,6 +17,7 @@ function buildReadinessRingWidgetHTML(readiness) {
     label: 'Sem dados',
     systems: []
   };
+  /** @type {Record<string, string>} */
   const strokeMap = {
     verde: '#30D158',
     amarelo: '#FF9F0A',
@@ -29,7 +32,7 @@ function buildReadinessRingWidgetHTML(readiness) {
   const dashOffset = circ * (1 - pct / 100);
   const confPct = Number.isFinite(Number(r.confidence)) ? Math.max(0, Math.min(100, Math.round(Number(r.confidence)))) : 0;
 
-  const miniSystems = (r.systems || []).slice(0, 4).map(sys => {
+  const miniSystems = (r.systems || []).slice(0, 4).map((/** @type {any} */ sys) => {
     const sysHasData = sys.score !== null && sys.score !== undefined && Number.isFinite(Number(sys.score));
     const wPct = sysHasData ? Math.round((Math.max(0, Number(sys.score)) / Math.max(1, sys.max || 25)) * 100) : 0;
     const valTxt = sysHasData ? `${sys.score}/${sys.max || 25}` : 'Sem dados';
@@ -83,6 +86,10 @@ function buildReadinessRingWidgetHTML(readiness) {
   `;
 }
 
+/**
+ * @param {Partial<DashboardData> | null | undefined} data
+ * @param {Date} [anchorDate]
+ */
 function computeConsistencyHeatmapData(data, anchorDate) {
   const src = data || {};
   const anchor = anchorDate instanceof Date && !isNaN(anchorDate.getTime())
@@ -95,7 +102,9 @@ function computeConsistencyHeatmapData(data, anchorDate) {
   const endDate = new Date(anchor.getTime() + daysToSunday * msPerDay);
   const startDate = new Date(endDate.getTime() - 83 * msPerDay);
 
+  /** @type {Record<string, { hip: number, hiit: number, z2: number, bio: number }>} */
   const dayMap = {};
+  /** @param {any} isoRaw @param {'hip' | 'hiit' | 'z2' | 'bio'} type */
   const register = (isoRaw, type) => {
     const iso = normalizeToISODate(isoRaw);
     if (!iso) return;
@@ -168,8 +177,10 @@ function computeConsistencyHeatmapData(data, anchorDate) {
   };
 }
 
+/** @param {ReturnType<typeof computeConsistencyHeatmapData> | null | undefined} heatmapData */
 function buildConsistencyHeatmapHTML(heatmapData) {
   const hm = heatmapData || { days: [], activeDays: 0, weeklyStreak: 0 };
+  /** @type {Record<number, string>} */
   const colorByLevel = {
     0: '#141416',
     1: 'rgba(0, 245, 234, 0.38)',
@@ -178,6 +189,7 @@ function buildConsistencyHeatmapHTML(heatmapData) {
   };
 
   let colsHTML = '';
+  /** @type {Record<number, string>} */
   const glyphByLevel = {
     0: '',
     1: '<span aria-hidden="true" class="text-white/85">·</span>',
@@ -237,6 +249,7 @@ function buildConsistencyHeatmapHTML(heatmapData) {
   `;
 }
 
+/** @param {Element | null} el */
 function inspectHeatmapCell(el) {
   if (!el) return;
   const summary = el.getAttribute('data-summary') || '';
@@ -244,7 +257,9 @@ function inspectHeatmapCell(el) {
   if (readout && summary) readout.textContent = summary;
 }
 
+/** @param {Array<HypertrophySession> | null | undefined} sessions */
 function computeBiomechanicalRadarData(sessions) {
+  /** @type {Record<string, number>} */
   const counts = {};
   BIOMECHANICAL_AXES.forEach(ax => { counts[ax.key] = 0; });
   let totalSets = 0;
@@ -291,12 +306,14 @@ function computeBiomechanicalRadarData(sessions) {
   };
 }
 
+/** @param {ReturnType<typeof computeBiomechanicalRadarData> | null | undefined} radarData */
 function buildBiomechanicalRadarSVG(radarData) {
   const rd = radarData || computeBiomechanicalRadarData([]);
   const cx = 130;
   const cy = 96;
   const maxR = 64;
 
+  /** @param {number} angleDeg @param {number} ratio */
   const pointFor = (angleDeg, ratio) => {
     const rad = (angleDeg * Math.PI) / 180;
     return {
@@ -318,6 +335,7 @@ function buildBiomechanicalRadarSVG(radarData) {
 
   let spokesSVG = '';
   let labelsSVG = '';
+  /** @type {Array<string>} */
   const dataPts = [];
   let dotsSVG = '';
 

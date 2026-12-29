@@ -189,6 +189,7 @@ function syncState(immediateDeep = false) {
   }
 }
 
+/** @param {IDBDatabase} db */
 function upgradePulseLiftIDB_(db) {
   if (!db.objectStoreNames.contains(IDB_STORE)) {
     db.createObjectStore(IDB_STORE);
@@ -201,6 +202,7 @@ function upgradePulseLiftIDB_(db) {
   }
 }
 
+/** @returns {Promise<IDBDatabase | null>} */
 function openPulseLiftIDB() {
   return new Promise((resolve, reject) => {
     try {
@@ -221,6 +223,7 @@ function openPulseLiftIDB() {
   });
 }
 
+/** @param {Record<string, any> | null | undefined} record @param {number} [nowMs] @param {number} [retentionDays] */
 function isHrSessionExpired(record, nowMs = Date.now(), retentionDays = HR_SESSIONS_RETENTION_DAYS) {
   const startedAt = Number(record && record.startedAt);
   if (!Number.isFinite(startedAt) || startedAt <= 0) return true;
@@ -228,6 +231,7 @@ function isHrSessionExpired(record, nowMs = Date.now(), retentionDays = HR_SESSI
   return (nowMs - startedAt) > maxAgeMs;
 }
 
+/** @param {Record<string, any> | null | undefined} sessionRecord */
 async function saveHrSessionToIDB(sessionRecord) {
   if (!sessionRecord || typeof sessionRecord !== 'object') return false;
   const record = {
@@ -279,12 +283,12 @@ async function pruneOldHrSessionsIDB(retentionDays = HR_SESSIONS_RETENTION_DAYS,
     const db = await openPulseLiftIDB();
     if (!db) return 0;
     const all = await loadHrSessionsFromIDB();
-    const expiredIds = all.filter(rec => isHrSessionExpired(rec, nowMs, retentionDays)).map(rec => rec.id);
+    const expiredIds = all.filter((/** @type {any} */ rec) => isHrSessionExpired(rec, nowMs, retentionDays)).map((/** @type {any} */ rec) => rec.id);
     if (expiredIds.length === 0) return 0;
     await new Promise((resolve, reject) => {
       const tx = db.transaction(IDB_HR_SESSIONS_STORE, 'readwrite');
       const store = tx.objectStore(IDB_HR_SESSIONS_STORE);
-      expiredIds.forEach(id => store.delete(id));
+      expiredIds.forEach((/** @type {any} */ id) => store.delete(id));
       tx.oncomplete = () => resolve(true);
       tx.onerror = (e) => reject(e);
     });
@@ -294,6 +298,7 @@ async function pruneOldHrSessionsIDB(retentionDays = HR_SESSIONS_RETENTION_DAYS,
   }
 }
 
+/** @param {Record<string, any>} snapshot */
 function saveToIndexedDB(snapshot) {
   try {
     openPulseLiftIDB().then((db) => {
@@ -321,6 +326,7 @@ function loadFromIndexedDB() {
 }
 
 function collectFormValues() {
+  /** @type {Record<string, string>} */
   const forms = {};
   FORM_FIELD_IDS.forEach(id => {
     const el = /** @type {HTMLInputElement | null} */ (document.getElementById(id));
@@ -329,6 +335,7 @@ function collectFormValues() {
   return forms;
 }
 
+/** @param {Record<string, string> | null | undefined} forms */
 function applyFormValues(forms) {
   if (!forms || typeof forms !== 'object') return;
   FORM_FIELD_IDS.forEach(id => {
@@ -340,6 +347,7 @@ function applyFormValues(forms) {
 }
 
 
+/** @param {number | null | undefined} [ts] */
 function updateAutoSaveBadge(ts) {
   const badge = document.getElementById('autoSaveBadge');
   if (!badge) return;
@@ -348,6 +356,7 @@ function updateAutoSaveBadge(ts) {
 }
 
 async function findBestSavedSnapshot() {
+  /** @type {Array<Record<string, any>>} */
   const candidates = [];
 
   try {
@@ -368,8 +377,8 @@ async function findBestSavedSnapshot() {
   if (candidates.length === 0) return null;
 
   candidates.sort((a, b) => {
-    const doneA = (a.sets || []).filter(s => s.completed).length;
-    const doneB = (b.sets || []).filter(s => s.completed).length;
+    const doneA = (a.sets || []).filter((/** @type {any} */ s) => s.completed).length;
+    const doneB = (b.sets || []).filter((/** @type {any} */ s) => s.completed).length;
     const timeDiff = (b.updatedAt || 0) - (a.updatedAt || 0);
     if (Math.abs(timeDiff) > 5000) return timeDiff;
     return doneB - doneA;
@@ -404,6 +413,7 @@ function getPendingSyncQueue() {
   }
 }
 
+/** @param {Array<Record<string, any>>} queue */
 function savePendingSyncQueue(queue) {
   safeSetStorage(PENDING_QUEUE_KEY, JSON.stringify(Array.isArray(queue) ? queue : []));
   if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
@@ -419,11 +429,13 @@ function getDeadLetterQueue() {
   }
 }
 
+/** @param {Array<Record<string, any>>} list */
 function saveDeadLetterQueue(list) {
   safeSetStorage(DEAD_LETTER_QUEUE_KEY, JSON.stringify(Array.isArray(list) ? list : []));
   if (typeof updateSheetsConnectorIndicator === 'function') updateSheetsConnectorIndicator();
 }
 
+/** @param {Record<string, any>} payload */
 function enqueuePendingSync(payload) {
   const queue = getPendingSyncQueue();
   const item = {
@@ -438,6 +450,7 @@ function enqueuePendingSync(payload) {
   return item;
 }
 
+/** @param {SyncHttpError | Record<string, any> | null | undefined} err */
 function classifySyncError(err) {
   const code = String((err && err.code) || '').toUpperCase();
   const httpStatus = Number(err && err.httpStatus) || 0;
@@ -474,6 +487,7 @@ function classifySyncError(err) {
   return 'TRANSIENT';
 }
 
+/** @param {number} attemptsCount */
 function computeSyncBackoffMs(attemptsCount) {
   const n = Math.max(0, Number(attemptsCount) || 0);
   return Math.min(SYNC_BACKOFF_MAX_MS, Math.pow(2, n) * SYNC_BACKOFF_BASE_MS);
@@ -489,6 +503,7 @@ async function flushPendingSyncQueue(silent = false) {
 
   isFlushing = true;
   const now = Date.now();
+  /** @type {Array<Record<string, any>>} */
   const remaining = [];
   const deadLetters = getDeadLetterQueue();
   let sentCount = 0;
@@ -510,7 +525,8 @@ async function flushPendingSyncQueue(silent = false) {
         await postToSheetsWebhook(item);
         sentCount++;
       } catch (err) {
-        const category = classifySyncError(err);
+        const syncErr = /** @type {SyncHttpError} */ (err);
+        const category = classifySyncError(syncErr);
         if (category === 'UNAUTHORIZED') {
           pausedAuth = true;
           if (typeof lastSyncErrorCode !== 'undefined') lastSyncErrorCode = 'UNAUTHORIZED';
@@ -523,8 +539,8 @@ async function flushPendingSyncQueue(silent = false) {
           deadLetters.push({
             ...item,
             failedAt: Date.now(),
-            errorCode: (err && err.code) || 'VALIDATION_ERROR',
-            errorMessage: (err && err.message) || 'Erro de validação no Apps Script.'
+            errorCode: (syncErr && syncErr.code) || 'VALIDATION_ERROR',
+            errorMessage: (syncErr && syncErr.message) || 'Erro de validação no Apps Script.'
           });
           deadLetteredCount++;
         } else {
@@ -533,7 +549,7 @@ async function flushPendingSyncQueue(silent = false) {
           remaining.push({
             ...item,
             attempts: prevAttempts + 1,
-            lastError: (err && err.message) || 'Falha transitória de rede/servidor.',
+            lastError: (syncErr && syncErr.message) || 'Falha transitória de rede/servidor.',
             nextAttemptAt: Date.now() + delayMs
           });
         }
@@ -562,9 +578,10 @@ async function flushPendingSyncQueue(silent = false) {
   }
 }
 
+/** @param {number | string} index */
 function retryDeadLetterItem(index) {
   const deadLetters = getDeadLetterQueue();
-  const idx = parseInt(index, 10);
+  const idx = parseInt(String(index), 10);
   if (isNaN(idx) || idx < 0 || idx >= deadLetters.length) return;
   const [item] = deadLetters.splice(idx, 1);
   saveDeadLetterQueue(deadLetters);
@@ -576,9 +593,10 @@ function retryDeadLetterItem(index) {
   }
 }
 
+/** @param {number | string} index */
 function discardDeadLetterItem(index) {
   const deadLetters = getDeadLetterQueue();
-  const idx = parseInt(index, 10);
+  const idx = parseInt(String(index), 10);
   if (isNaN(idx) || idx < 0 || idx >= deadLetters.length) return;
   deadLetters.splice(idx, 1);
   saveDeadLetterQueue(deadLetters);
@@ -586,6 +604,7 @@ function discardDeadLetterItem(index) {
 }
 
 function buildConfigBackupPayload() {
+  /** @param {any} arr */
   const safeClone = (arr) => Array.isArray(arr) ? JSON.parse(JSON.stringify(arr)) : [];
   return {
     app: 'PulseLift40',
@@ -613,8 +632,10 @@ function buildConfigBackupPayload() {
   };
 }
 
+/** @param {Record<string, any> | null | undefined} rawHist */
 function sanitizeBackupHistoryV3(rawHist) {
   if (!rawHist || typeof rawHist !== 'object') return null;
+  /** @param {any} v @param {number} [min] @param {number} [max] */
   const numOrNull = (v, min, max) => {
     if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
@@ -623,19 +644,22 @@ function sanitizeBackupHistoryV3(rawHist) {
     if (max !== undefined && n > max) return null;
     return n;
   };
+  /** @param {any} raw */
   const isoOrEmpty = (raw) => {
     const iso = normalizeToISODate(raw);
     return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : '';
   };
 
+  /** @type {Array<Record<string, any>>} */
   const hypertrophySessions = [];
   if (Array.isArray(rawHist.hypertrophySessions)) {
-    rawHist.hypertrophySessions.slice(0, 600).forEach(sess => {
+    rawHist.hypertrophySessions.slice(0, 600).forEach((/** @type {any} */ sess) => {
       if (!sess || typeof sess !== 'object') return;
       const dateISO = isoOrEmpty(sess.dateISO || sess.date);
       if (!dateISO || !Array.isArray(sess.sets)) return;
+      /** @type {Array<Record<string, any>>} */
       const sets = [];
-      sess.sets.slice(0, 80).forEach((s, idx) => {
+      sess.sets.slice(0, 80).forEach((/** @type {any} */ s, /** @type {number} */ idx) => {
         if (!s || typeof s !== 'object') return;
         const machine = String(s.machine || '').trim().slice(0, 80);
         const weight = numOrNull(s.weight, 0, 1000);
@@ -663,9 +687,10 @@ function sanitizeBackupHistoryV3(rawHist) {
     });
   }
 
+  /** @type {Array<Record<string, any>>} */
   const sessions = [];
   if (Array.isArray(rawHist.sessions)) {
-    rawHist.sessions.slice(0, 1000).forEach((item, idx) => {
+    rawHist.sessions.slice(0, 1000).forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item || typeof item !== 'object') return;
       const dateISO = isoOrEmpty(item.dateISO || item.date);
       const type = String(item.type || '').trim().toLowerCase();
@@ -685,9 +710,10 @@ function sanitizeBackupHistoryV3(rawHist) {
     });
   }
 
+  /** @type {Array<Record<string, any>>} */
   const hiitSessions = [];
   if (Array.isArray(rawHist.hiitSessions)) {
-    rawHist.hiitSessions.slice(0, 600).forEach((item, idx) => {
+    rawHist.hiitSessions.slice(0, 600).forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item || typeof item !== 'object') return;
       const dateISO = isoOrEmpty(item.dateISO || item.date);
       const speedTiro = numOrNull(item.speedTiro, 1, 35);
@@ -715,9 +741,10 @@ function sanitizeBackupHistoryV3(rawHist) {
     });
   }
 
+  /** @type {Array<Record<string, any>>} */
   const z2Sessions = [];
   if (Array.isArray(rawHist.z2Sessions)) {
-    rawHist.z2Sessions.slice(0, 600).forEach((item, idx) => {
+    rawHist.z2Sessions.slice(0, 600).forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item || typeof item !== 'object') return;
       const dateISO = isoOrEmpty(item.dateISO || item.date);
       const dist = numOrNull(item.dist, 0.1, 100);
@@ -744,9 +771,10 @@ function sanitizeBackupHistoryV3(rawHist) {
     });
   }
 
+  /** @type {Array<Record<string, any>>} */
   const bioHistory = [];
   if (Array.isArray(rawHist.bioHistory)) {
-    rawHist.bioHistory.slice(0, 1000).forEach((item, idx) => {
+    rawHist.bioHistory.slice(0, 1000).forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item || typeof item !== 'object') return;
       const date = isoOrEmpty(item.date || item.dateISO);
       const weight = numOrNull(item.weight, 20, 350);
@@ -765,9 +793,10 @@ function sanitizeBackupHistoryV3(rawHist) {
     });
   }
 
+  /** @type {Array<Record<string, any>>} */
   const readinessHistory = [];
   if (Array.isArray(rawHist.readinessHistory)) {
-    rawHist.readinessHistory.slice(0, 1000).forEach((item, idx) => {
+    rawHist.readinessHistory.slice(0, 1000).forEach((/** @type {any} */ item, /** @type {number} */ idx) => {
       if (!item || typeof item !== 'object') return;
       const dateISO = isoOrEmpty(item.dateISO || item.date);
       if (!dateISO) return;
@@ -789,6 +818,7 @@ function sanitizeBackupHistoryV3(rawHist) {
   return { hypertrophySessions, sessions, hiitSessions, z2Sessions, bioHistory, readinessHistory };
 }
 
+/** @param {string} rawText */
 function parseAndValidateConfigBackup(rawText) {
   let parsed;
   try {
@@ -801,9 +831,10 @@ function parseAndValidateConfigBackup(rawText) {
   }
 
   const seenMachines = new Set();
+  /** @type {Array<string>} */
   const cleanCatalog = [];
   if (Array.isArray(parsed.catalog)) {
-    parsed.catalog.slice(0, 80).forEach(item => {
+    parsed.catalog.slice(0, 80).forEach((/** @type {any} */ item) => {
       const name = String(item || '').trim().slice(0, 80);
       const key = name.toLowerCase();
       if (name && !seenMachines.has(key)) {
@@ -813,9 +844,10 @@ function parseAndValidateConfigBackup(rawText) {
     });
   }
 
+  /** @type {Array<WorkoutSet>} */
   const cleanBaseSets = [];
   if (Array.isArray(parsed.customBaseSets)) {
-    parsed.customBaseSets.slice(0, 60).forEach((s, idx) => {
+    parsed.customBaseSets.slice(0, 60).forEach((/** @type {any} */ s, /** @type {number} */ idx) => {
       if (!s || typeof s !== 'object') return;
       const machine = String(s.machine || '').trim().slice(0, 80);
       const weight = Math.max(0, parseInt(s.weight, 10) || 0);
@@ -870,6 +902,7 @@ function parseAndValidateConfigBackup(rawText) {
   };
 }
 
+/** @param {Record<string, any> | null | undefined} data */
 function applyConfigBackupObject(data) {
   if (!data || typeof data !== 'object') return;
   if (Array.isArray(data.catalog) && data.catalog.length > 0) {
@@ -972,6 +1005,7 @@ function triggerConfigBackupImport() {
   if (input) input.click();
 }
 
+/** @param {HTMLInputElement | null} fileInput */
 async function importConfigBackupFile(fileInput) {
   const file = fileInput && fileInput.files ? fileInput.files[0] : null;
   if (!file) return;

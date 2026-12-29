@@ -2,8 +2,10 @@
 // Session finish modal (sRPE + duration) and v2/v3 payload builders
 
 let activeFinishModalTarget = '';
+/** @type {number | null} */
 let activeFinishModalSrpe = null;
 
+/** @param {Record<string, any> | null | undefined} meta */
 function sanitizeSessionMeta(meta) {
   if (!meta || typeof meta !== 'object') {
     return { durationMin: null, srpe: null, load: null, notes: '' };
@@ -40,6 +42,7 @@ function updateFinishModalLoadPreview() {
   }
 }
 
+/** @param {number | string} val */
 function selectSessionFinishSrpe(val) {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0 || num > 10) return;
@@ -56,6 +59,7 @@ function selectSessionFinishSrpe(val) {
   updateFinishModalLoadPreview();
 }
 
+/** @param {number} delta */
 function stepFinishDuration(delta) {
   const el = getInputEl('finishDurationInput');
   if (!el) return;
@@ -66,6 +70,7 @@ function stepFinishDuration(delta) {
   updateFinishModalLoadPreview();
 }
 
+/** @param {string} target */
 function openSessionFinishModal(target) {
   const precheck = buildPayloadForTarget(target);
   if (precheck.error) {
@@ -172,6 +177,10 @@ function confirmSessionFinishSubmit() {
   submitToSheets(target, true, meta);
 }
 
+/**
+ * @param {string} target
+ * @param {{ schemaVersion?: string, sessionMeta?: Record<string, any> | null, bleMeta?: Record<string, any> | null, readinessDraft?: Record<string, any> | null }} [options]
+ */
 function buildPayloadForTarget(target, options = {}) {
   const requestedSchema = String((options && options.schemaVersion) || appState.remoteSchemaVersion || SCHEMA_PL40.version);
   const useV3 = requestedSchema.startsWith('3.');

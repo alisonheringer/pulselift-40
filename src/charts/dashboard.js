@@ -1,6 +1,7 @@
 // @ts-check
 // PulseLift 40 - Dashboard Cockpit & Dual Lenses Orchestrator (Onda 3)
 
+/** @param {string} periodKey @param {boolean} [shouldSync] */
 function setDashboardPeriod(periodKey, shouldSync = true) {
   appState.dashboardPeriod = periodKey;
   ['30d', '6m', '12m'].forEach(k => {
@@ -15,6 +16,7 @@ function setDashboardPeriod(periodKey, shouldSync = true) {
     }
   });
 
+  /** @type {Record<string, string>} */
   const axisMap = {
     '30d': 'Eixo X: Por Dia (30d vs. 31–60d atrás)',
     '6m': 'Eixo X: Por Semana (6m vs. 7–12m atrás)',
@@ -32,6 +34,7 @@ function setDashboardPeriod(periodKey, shouldSync = true) {
 function getDashboardRenderContext() {
   const periodKey = appState.dashboardPeriod || '30d';
   const windows = getPeriodWindows(periodKey);
+  /** @param {string} id @param {string} txt */
   const setTxt = (id, txt) => {
     const el = document.getElementById(id);
     if (el) el.textContent = txt;
@@ -39,6 +42,7 @@ function getDashboardRenderContext() {
   return { periodKey, ...windows, setTxt };
 }
 
+/** @param {string} lensKey */
 function setDashboardCardioLens(lensKey) {
   appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : '4x4';
   const ctx = getDashboardRenderContext();
@@ -51,6 +55,7 @@ function setDashboardCardioLens(lensKey) {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
+/** @param {string} filterKey */
 function setDashboardZ2SurfaceFilter(filterKey) {
   appState.dashboardZ2SurfaceFilter = filterKey === 'esteira' ? 'esteira' : 'all';
   const ctx = getDashboardRenderContext();
@@ -63,6 +68,7 @@ function setDashboardZ2SurfaceFilter(filterKey) {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
+/** @param {string} lensKey */
 function setDashboardBioLens(lensKey) {
   appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : 'pct';
   const ctx = getDashboardRenderContext();
@@ -73,6 +79,7 @@ function setDashboardBioLens(lensKey) {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(bioRoot);
 }
 
+/** @param {string} machineName */
 function setDashboardMachineFilter(machineName) {
   appState.dashboardSelectedMachine = String(machineName || '').trim();
   const ctx = getDashboardRenderContext();
@@ -83,6 +90,7 @@ function setDashboardMachineFilter(machineName) {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
 }
 
+/** @param {string} machineName */
 function openMachineInDashboard(machineName) {
   appState.dashboardSelectedMachine = String(machineName || '').trim();
   if (typeof switchTab === 'function') {
@@ -93,6 +101,7 @@ function openMachineInDashboard(machineName) {
 }
 
 function getReferenceAnchorDate() {
+  /** @type {Array<string>} */
   const allDates = [];
   (dashboardData.hypertrophySessions || []).forEach(s => { if (s.dateISO) allDates.push(s.dateISO); });
   (dashboardData.hiitSessions || []).forEach(s => { if (s.dateISO) allDates.push(s.dateISO); });
@@ -105,6 +114,7 @@ function getReferenceAnchorDate() {
   return new Date(maxISO + 'T12:00:00');
 }
 
+/** @param {string} periodKey */
 function getPeriodWindows(periodKey) {
   const anchor = getReferenceAnchorDate();
   const daysSpan = periodKey === '30d' ? 32 : (periodKey === '6m' ? 185 : 366);
@@ -119,6 +129,14 @@ function getPeriodWindows(periodKey) {
   return { currStart, currEnd, prevStart, prevEnd, daysSpan, labelComp };
 }
 
+/**
+ * @template {Record<string, any>} T
+ * @param {Array<T> | null | undefined} items
+ * @param {string} dateProp
+ * @param {Date} startDt
+ * @param {Date} endDt
+ * @returns {Array<T>}
+ */
 function filterByDateWindow(items, dateProp, startDt, endDt) {
   return (items || []).filter(item => {
     const iso = normalizeToISODate(item[dateProp]);
@@ -128,7 +146,15 @@ function filterByDateWindow(items, dateProp, startDt, endDt) {
   });
 }
 
+/**
+ * @template {Record<string, any>} T
+ * @param {Array<T> | null | undefined} items
+ * @param {string} dateProp
+ * @param {string} periodKey
+ * @returns {Array<{ key: string, label: string, sortVal: number, records: Array<T> }>}
+ */
 function bucketizeRecords(items, dateProp, periodKey) {
+  /** @type {Record<string, { key: string, label: string, sortVal: number, records: Array<T> }>} */
   const buckets = {};
   const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
@@ -170,8 +196,10 @@ function bucketizeRecords(items, dateProp, periodKey) {
   return Object.values(buckets).sort((a, b) => a.sortVal - b.sortVal);
 }
 
+/** @param {Array<{ tone: string, icon?: string, title: string, text: string }> | null | undefined} alertsArray */
 function renderAlertBoxesHTML(alertsArray) {
   return (alertsArray || []).slice(0, 2).map(a => {
+    /** @type {Record<string, string>} */
     const toneMap = {
       emerald: 'bg-iosEmerald/15 border-iosEmerald/40 text-iosEmerald',
       amber: 'bg-iosAmber/15 border-iosAmber/40 text-iosAmber',
@@ -191,7 +219,9 @@ function renderAlertBoxesHTML(alertsArray) {
   }).join('');
 }
 
+/** @param {Array<HypertrophySession> | null | undefined} sessions */
 function collectDashboardMachines(sessions) {
+  /** @type {Map<string, string>} */
   const map = new Map();
   (sessions || []).forEach(sess => {
     (sess && Array.isArray(sess.sets) ? sess.sets : []).forEach(s => {
@@ -203,6 +233,7 @@ function collectDashboardMachines(sessions) {
   return [...map.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
 }
 
+/** @param {Array<HypertrophySession> | null | undefined} hipCurr */
 function renderDashboardBentoCockpit(hipCurr) {
   const scoreEl = document.getElementById('dashBentoScore');
   const heatmapEl = document.getElementById('dashBentoHeatmap');
@@ -373,6 +404,13 @@ function renderDashboardVolumeAndSrpe() {
   }
 }
 
+/**
+ * @param {string} periodKey
+ * @param {Array<HypertrophySession>} hipCurr
+ * @param {Array<HypertrophySession>} hipPrev
+ * @param {string} labelComp
+ * @param {(id: string, txt: string) => void} setTxt
+ */
 function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, setTxt) {
   const allMachines = collectDashboardMachines(dashboardData.hypertrophySessions || []);
   let selectedMachine = String(appState.dashboardSelectedMachine || '').trim();
@@ -393,6 +431,7 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
         setDashboardMachineFilter(rawVal === '__all__' ? '' : (rawVal || ''));
       });
     }
+    /** @param {string} label @param {string} value @param {boolean} isActive */
     const pillBtn = (label, value, isActive) => {
       const cls = isActive
         ? 'px-3 py-2 rounded-full text-[11px] font-mono font-bold shrink-0 transition-ui bg-ringMoveFill text-white border border-ringMoveFill'

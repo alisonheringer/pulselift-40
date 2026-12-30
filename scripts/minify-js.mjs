@@ -323,11 +323,11 @@ function isIdentPart(ch) {
 }
 
 /**
- * Lexer-safe JavaScript compactor (zero runtime/build dependencies).
+ * Internal JS lexer that compacts whitespace/comments and returns the token stream.
  * @param {string} source
- * @returns {string}
+ * @returns {Array<{ kind: string, text: string }>}
  */
-export function compactJavaScript(source) {
+function lexCompactJavaScript(source) {
   const src = String(source || '').replace(/\r\n/g, '\n');
   const len = src.length;
   /** @type {Array<{ kind: string, text: string }>} */
@@ -648,8 +648,183 @@ export function compactJavaScript(source) {
     emitToken(ch, nextExpectsRegex, '', ch, 'punc');
   }
 
+  return out;
+}
+
+/**
+ * Lexer-safe JavaScript compactor (zero runtime/build dependencies).
+ * @param {string} source
+ * @returns {string}
+ */
+export function compactJavaScript(source) {
+  const out = lexCompactJavaScript(source);
   mangleTopLevelFunctionLocals(out);
   return out.map(t => t.text).join('').trim();
+}
+
+const BUNDLE_FN_PREFIXES = '_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const BUNDLE_FN_BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** @param {number} idx */
+function makeBundleShortFnName(idx) {
+  if (idx < BUNDLE_FN_BASE62.length) return '_' + BUNDLE_FN_BASE62[idx];
+  const n = idx - BUNDLE_FN_BASE62.length;
+  const p = BUNDLE_FN_PREFIXES[Math.floor(n / 62) % BUNDLE_FN_PREFIXES.length];
+  const c = BUNDLE_FN_BASE62[n % 62];
+  return `_${p}${c}`;
+}
+
+/**
+ * Whole-bundle, lexer-exact internal top-level function mangler.
+ * Preserves public/E2E/window-accessed symbols, property accesses, object keys/shorthands,
+ * and any symbol shadowed by local declarations or parameters.
+ * @param {string} bundledSource
+ * @param {Iterable<string>} [reservedNames]
+ * @returns {{ code: string, renamedCount: number }}
+ */
+export function mangleBundleInternalFunctions(bundledSource, reservedNames = []) {
+  const tokens = lexCompactJavaScript(bundledSource);
+  const n = tokens.length;
+  /** @param {number} idx */
+  const prevSig = (idx) => {
+    for (let k = idx - 1; k >= 0; k--) {
+      if (tokens[k].kind !== 'ws') return k;
+    }
+    return -1;
+  };
+  /** @param {number} idx */
+  const nextSig = (idx) => {
+    for (let k = idx + 1; k < n; k++) {
+      if (tokens[k].kind !== 'ws') return k;
+    }
+    return -1;
+  };
+
+  /** @type {Set<string>} */
+  const allIds = new Set();
+  /** @type {Map<string, number>} */
+  const topFnDecls = new Map();
+  /** @type {Set<string>} */
+  const disqualified = new Set(reservedNames);
+
+  // Pass 1: discover all identifiers, top-level function declarations, and disqualifiers
+  /** @type {Array<'block' | 'obj'>} */
+  const braceStack = [];
+  let tplDepth = 0;
+  for (let k = 0; k < n; k++) {
+    const t = tokens[k];
+    if (t.kind === 'tpl_open') { tplDepth++; braceStack.push('block'); continue; }
+    if (t.kind === 'tpl_close') { tplDepth = Math.max(0, tplDepth - 1); braceStack.pop(); continue; }
+    if (t.kind === 'punc' && t.text === '{') {
+      const p = prevSig(k);
+      const pt = p >= 0 ? tokens[p].text : '';
+      const isBlock = pt === '' || pt === ')' || pt === 'else' || pt === 'do' || pt === 'try' || pt === 'finally' || pt === '=>' || pt === ';' || pt === '{' || pt === '}';
+      braceStack.push(isBlock ? 'block' : 'obj');
+      continue;
+    }
+    if (t.kind === 'punc' && t.text === '}') { braceStack.pop(); continue; }
+    if (t.kind !== 'id') continue;
+
+    allIds.add(t.text);
+    if (t.text === 'eval' || t.text === 'with') return { code: bundledSource, renamedCount: 0 };
+
+    const depth = braceStack.length + tplDepth;
+    const pIdx = prevSig(k);
+    const nIdx = nextSig(k);
+    const pTxt = pIdx >= 0 ? tokens[pIdx].text : '';
+    const nTxt = nIdx >= 0 ? tokens[nIdx].text : '';
+
+    if (pTxt === 'function' && nTxt === '(') {
+      if (depth === 0) {
+        topFnDecls.set(t.text, (topFnDecls.get(t.text) || 0) + 1);
+      } else {
+        disqualified.add(t.text);
+      }
+      continue;
+    }
+
+    if (pTxt === 'const' || pTxt === 'let' || pTxt === 'var' || pTxt === 'class') {
+      disqualified.add(t.text);
+      continue;
+    }
+
+    if (pTxt === '.' || pTxt === '?.') {
+      const objIdx = prevSig(pIdx);
+      const objTxt = objIdx >= 0 ? tokens[objIdx].text : '';
+      if (objTxt === 'window' || objTxt === 'globalThis' || objTxt === 'self') {
+        disqualified.add(t.text);
+      }
+      continue;
+    }
+
+    // Object literal shorthand { fn } or destructuring
+    const curBrace = braceStack.length > 0 ? braceStack[braceStack.length - 1] : 'block';
+    if (curBrace === 'obj' && (pTxt === '{' || pTxt === ',') && (nTxt === ',' || nTxt === '}' || nTxt === '=')) {
+      disqualified.add(t.text);
+    }
+    if (nTxt === '=>') disqualified.add(t.text);
+  }
+
+  // Pass 2: collect all safe non-property, non-object-key reference positions for eligible top-level functions
+  /** @type {Map<string, Array<number>>} */
+  const refIndices = new Map();
+  /** @type {Array<'block' | 'obj'>} */
+  const bStack2 = [];
+  for (let k = 0; k < n; k++) {
+    const t = tokens[k];
+    if (t.kind === 'tpl_open') { bStack2.push('block'); continue; }
+    if (t.kind === 'tpl_close') { bStack2.pop(); continue; }
+    if (t.kind === 'punc' && t.text === '{') {
+      const p = prevSig(k);
+      const pt = p >= 0 ? tokens[p].text : '';
+      const isBlock = pt === '' || pt === ')' || pt === 'else' || pt === 'do' || pt === 'try' || pt === 'finally' || pt === '=>' || pt === ';' || pt === '{' || pt === '}';
+      bStack2.push(isBlock ? 'block' : 'obj');
+      continue;
+    }
+    if (t.kind === 'punc' && t.text === '}') { bStack2.pop(); continue; }
+    if (t.kind !== 'id') continue;
+
+    if (t.text.length < 4 || topFnDecls.get(t.text) !== 1 || disqualified.has(t.text) || JS_RESERVED.has(t.text)) continue;
+
+    const pIdx = prevSig(k);
+    const nIdx = nextSig(k);
+    const pTxt = pIdx >= 0 ? tokens[pIdx].text : '';
+    const nTxt = nIdx >= 0 ? tokens[nIdx].text : '';
+
+    if (pTxt === '.' || pTxt === '?.') continue;
+    const curBrace = bStack2.length > 0 ? bStack2[bStack2.length - 1] : 'block';
+    if (nTxt === ':' && curBrace === 'obj' && (pTxt === '{' || pTxt === ',')) continue;
+
+    let arr = refIndices.get(t.text);
+    if (!arr) { arr = []; refIndices.set(t.text, arr); }
+    arr.push(k);
+  }
+
+  // Pass 3: assign shortest non-colliding names by total byte savings
+  const candidates = [...refIndices.entries()]
+    .filter(([, idxs]) => idxs.length >= 2)
+    .sort((a, b) => (b[1].length * (b[0].length - 2)) - (a[1].length * (a[0].length - 2)));
+
+  let genIdx = 0;
+  let renamedCount = 0;
+  for (const [origName, idxs] of candidates) {
+    let shortName = '';
+    while (true) {
+      const cand = makeBundleShortFnName(genIdx++);
+      if (!allIds.has(cand) && !JS_RESERVED.has(cand)) {
+        shortName = cand;
+        allIds.add(cand);
+        break;
+      }
+    }
+    if (shortName.length >= origName.length) continue;
+    for (const idx of idxs) {
+      tokens[idx].text = shortName;
+    }
+    renamedCount++;
+  }
+
+  return { code: tokens.map(t => t.text).join('').trim(), renamedCount };
 }
 
 /**

@@ -74,17 +74,18 @@ function sessionsPerWeek_(dates) {
 }
 
 /**
- * Pure context-event detector for Evolution curves (pauses >7d, pace shifts, vagal alerts, load spikes).
- * @param {Array<{ dateISO: string, label: string, gapFromPrevDays?: number, tonnage?: number }>} points
- * @param {{ domain: 'strength' | 'cardio', hiitSessions?: Array<HiitSession>, pauseThresholdDays?: number }} opts
+ * Pure context-event detector for Evolution curves (pauses, pace shifts, vagal alerts, load spikes, bio hydration/visceral).
+ * @param {Array<{ dateISO: string, label: string, gapFromPrevDays?: number, tonnage?: number, weight?: number | null, visceral?: number | null }>} points
+ * @param {{ domain: 'strength' | 'cardio' | 'bio', hiitSessions?: Array<HiitSession>, pauseThresholdDays?: number }} opts
  */
 function detectEvolutionContextEvents(points, opts) {
   const pts = Array.isArray(points) ? points : [];
   const cfg = opts || { domain: 'strength' };
-  const pauseMin = Number(cfg.pauseThresholdDays) > 0 ? Number(cfg.pauseThresholdDays) : 8;
-  /** @type {Map<number, { index: number, dateISO: string, label: string, kind: 'pause' | 'pace' | 'vagal' | 'load_spike', tone: 'emerald' | 'amber' | 'blue', shortTag: string, detail: string, prio: number }>} */
+  const defaultPause = cfg.domain === 'bio' ? 15 : 8;
+  const pauseMin = Number(cfg.pauseThresholdDays) > 0 ? Number(cfg.pauseThresholdDays) : defaultPause;
+  /** @type {Map<number, { index: number, dateISO: string, label: string, kind: 'pause' | 'pace' | 'vagal' | 'load_spike' | 'hydration' | 'visceral_up' | 'visceral_down', tone: 'emerald' | 'amber' | 'blue', shortTag: string, detail: string, prio: number }>} */
   const byIdx = new Map();
-  const put = (/** @type {number} */ idx, /** @type {'pause' | 'pace' | 'vagal' | 'load_spike'} */ kind, /** @type {'emerald' | 'amber' | 'blue'} */ tone, /** @type {string} */ shortTag, /** @type {string} */ detail, /** @type {number} */ prio) => {
+  const put = (/** @type {number} */ idx, /** @type {'pause' | 'pace' | 'vagal' | 'load_spike' | 'hydration' | 'visceral_up' | 'visceral_down'} */ kind, /** @type {'emerald' | 'amber' | 'blue'} */ tone, /** @type {string} */ shortTag, /** @type {string} */ detail, /** @type {number} */ prio) => {
     const pt = pts[idx];
     if (!pt) return;
     const prev = byIdx.get(idx);
@@ -94,7 +95,8 @@ function detectEvolutionContextEvents(points, opts) {
   pts.forEach((pt, i) => {
     if (i > 0 && Number(pt.gapFromPrevDays) >= pauseMin) {
       const d = Math.round(Number(pt.gapFromPrevDays));
-      put(i, 'pause', 'amber', `Pausa ${d}d`, `Retorno após pausa de ${d} dias sem treino`, 3);
+      const msg = cfg.domain === 'bio' ? `Retorno após ${d} dias sem pesagem` : `Retorno após pausa de ${d} dias sem treino`;
+      put(i, 'pause', 'amber', `Pausa ${d}d`, msg, cfg.domain === 'bio' ? 2 : 3);
     }
   });
 
@@ -108,6 +110,32 @@ function detectEvolutionContextEvents(points, opts) {
         if (pct >= 30) put(i, 'load_spike', 'amber', `Carga +${pct}%`, `Pico de volume (+${pct}% acima da média recente)`, 1);
       }
       if (t > 0) { tonSum += t; tonCnt++; }
+    });
+  } else if (cfg.domain === 'bio') {
+    let prevVisc = /** @type {number | null} */ (null);
+    pts.forEach((pt, i) => {
+      if (i > 0) {
+        const prev = pts[i - 1];
+        const gap = Number(pt.gapFromPrevDays) || daysBetweenISO_(prev.dateISO, pt.dateISO);
+        const w = Number(pt.weight), pw = Number(prev.weight);
+        if (gap >= 0 && gap <= 2 && w > 0 && pw > 0) {
+          const dw = Number((w - pw).toFixed(1));
+          if (Math.abs(dw) >= 1.2) {
+            put(i, 'hydration', 'amber', `H2O ${fmtSgn_(dw)}kg`, `Oscilação rápida de peso (${fmtSgn_(dw)} kg em ${Math.max(1, Math.round(gap))}d) — provável variação de água/sal.`, 4);
+          }
+        }
+      }
+      const v = pt.visceral !== null && pt.visceral !== undefined ? Number(pt.visceral) : NaN;
+      if (Number.isFinite(v) && v > 0) {
+        if (prevVisc !== null) {
+          if (prevVisc < 10 && v >= 10) {
+            put(i, 'visceral_up', 'amber', 'Visceral ≥10', `Gordura visceral cruzou para nível ${Math.round(v)} (meta < 10).`, 3);
+          } else if (prevVisc >= 10 && v < 10) {
+            put(i, 'visceral_down', 'emerald', 'Visceral <10', `Gordura visceral voltou para zona saudável (nível ${Math.round(v)}).`, 3);
+          }
+        }
+        prevVisc = v;
+      }
     });
   } else if (cfg.domain === 'cardio' && Array.isArray(cfg.hiitSessions) && cfg.hiitSessions.length) {
     const hiit = cfg.hiitSessions.filter(s => s && s.dateISO).slice().sort((a, b) => String(a.dateISO).localeCompare(String(b.dateISO)));
@@ -459,6 +487,7 @@ function buildBodyRecompEvolutionSeries(bioCurr, periodKey) {
     const avg = (/** @type {(r: BioEntry) => number} */ fn) => b.records.reduce((a, r) => a + fn(r), 0) / b.records.length;
     const w = avg(r => Number(r.weight)), m = avg(r => Number(r.muscle)), f = avg(r => Number(r.fat)), v = avg(r => Number(r.visceral) || 0);
     return {
+      firstISO: String(b.records[0].date).slice(0, 10),
       dateISO: String(b.records[b.records.length - 1].date).slice(0, 10), label: b.label,
       weight: Number(w.toFixed(1)), musclePct: Number(m.toFixed(1)), fatPct: Number(f.toFixed(1)),
       muscleKg: Number((w * m / 100).toFixed(2)), fatKg: Number((w * f / 100).toFixed(2)), visceral: v > 0 ? Number(v.toFixed(1)) : null
@@ -466,10 +495,16 @@ function buildBodyRecompEvolutionSeries(bioCurr, periodKey) {
   });
   const ewM = evoEwma_(rows.map(r => ({ dateISO: r.dateISO, value: r.muscleKg })));
   const ewF = evoEwma_(rows.map(r => ({ dateISO: r.dateISO, value: r.fatKg })));
-  const points = rows.map((r, i) => ({ ...r, ewmaMuscleKg: Number((ewM[i] ?? r.muscleKg).toFixed(2)), ewmaFatKg: Number((ewF[i] ?? r.fatKg).toFixed(2)) }));
+  const points = rows.map((r, i) => ({
+    ...r,
+    ewmaMuscleKg: Number((ewM[i] ?? r.muscleKg).toFixed(2)),
+    ewmaFatKg: Number((ewF[i] ?? r.fatKg).toFixed(2)),
+    gapFromPrevDays: i > 0 ? daysBetweenISO_(rows[i - 1].dateISO, r.firstISO) : 0
+  }));
+  const events = detectEvolutionContextEvents(points, { domain: 'bio', pauseThresholdDays: 15 });
   const first = points[0] || null, latest = points[points.length - 1] || null;
   return {
-    points, granularityLabel: smart.granularityLabel, degraded: smart.degraded, first, latest, count: valid.length,
+    points, events, granularityLabel: smart.granularityLabel, degraded: smart.degraded, first, latest, count: valid.length,
     deltaMuscleKg: first && latest ? Number((latest.ewmaMuscleKg - first.ewmaMuscleKg).toFixed(2)) : null,
     deltaFatKg: first && latest ? Number((latest.ewmaFatKg - first.ewmaFatKg).toFixed(2)) : null
   };

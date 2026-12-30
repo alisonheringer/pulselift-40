@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import vm from 'node:vm';
-import { cloneRealm, readSrc } from './_helpers.mjs';
+import { mangleBundleInternalFunctions } from '../../scripts/minify-js.mjs';
+import { ROOT, cloneRealm, readSrc } from './_helpers.mjs';
 
 function loadEvolutionSandbox() {
   const domMap = {};
@@ -418,5 +421,121 @@ export function register(test) {
     const bootSrc = readSrc('src/core/bootstrap.js');
     assert.ok(persSrc.includes('dashboardHipLens:') && persSrc.includes('dashboardCardioLens:') && persSrc.includes('dashboardBioLens:'), 'persistence.js must persist all 3 lenses');
     assert.ok(bootSrc.includes('snap.dashboardHipLens') && bootSrc.includes('snap.dashboardCardioLens') && bootSrc.includes('snap.dashboardBioLens'), 'bootstrap.js must restore all 3 lenses from snapshot');
+  });
+
+  test('EVO.10: Bio evolution detects hydration spikes, visceral threshold crossings, and pauses with SVG markers', () => {
+    const { sb, domMap } = loadEvolutionSandbox();
+    const bioRows = [
+      { date: '2026-10-01', weight: 80.0, muscle: 42.0, fat: 18.0, visceral: 9 },
+      { date: '2026-10-02', weight: 81.6, muscle: 41.8, fat: 18.2, visceral: 9 },
+      { date: '2026-10-08', weight: 80.4, muscle: 42.1, fat: 17.9, visceral: 10 },
+      { date: '2026-10-25', weight: 79.8, muscle: 42.4, fat: 17.4, visceral: 10 },
+      { date: '2026-10-30', weight: 79.4, muscle: 42.7, fat: 17.0, visceral: 9 }
+    ];
+    const ser = cloneRealm(sb.buildBodyRecompEvolutionSeries(bioRows, '30d'));
+    assert.ok(Array.isArray(ser.events) && ser.events.length >= 4, 'Must detect hydration, visceral crossings, and pause events');
+    assert.ok(ser.events.some(e => e.kind === 'hydration' && e.tone === 'amber'), 'Must detect rapid +1.6 kg hydration jump in <=2d');
+    assert.ok(ser.events.some(e => e.kind === 'visceral_up' && e.tone === 'amber'), 'Must detect visceral crossing >= 10');
+    assert.ok(ser.events.some(e => e.kind === 'pause' && e.tone === 'amber'), 'Must detect >= 15d weighing pause');
+    assert.ok(ser.events.some(e => e.kind === 'visceral_down' && e.tone === 'emerald'), 'Must detect visceral return < 10');
+
+    const svg = sb.buildDualTrendLinesSVG(ser.points, { chartId: 'bio', events: ser.events });
+    assert.ok(svg.includes('data-evo-event="hydration"'), 'Bio SVG must render hydration event marker');
+    assert.ok(svg.includes('data-evo-event="visceral_up"'), 'Bio SVG must render visceral_up event marker');
+    assert.ok(svg.includes('data-evo-event="visceral_down"'), 'Bio SVG must render visceral_down event marker');
+    assert.ok(svg.includes('data-evo-event="pause"'), 'Bio SVG must render pause event marker');
+
+    sb.dashboardData.bioHistory = bioRows;
+    sb.renderDashboardBioEvolutionLens('30d', bioRows, sb.getUserProfile(), () => {});
+    assert.ok(domMap.dashBioVerdictArea.innerHTML.includes('data-evo-events-bar="true"'), 'Bio verdict area must display events strip');
+    assert.ok(domMap.dashChartBio.innerHTML.includes('data-evo-event="hydration"'), 'Bio chart must include event markers');
+  });
+
+  test('EVO.11: Cloud preferences sync and GAS sanitizeUserPrefs_ round-trip Dashboard lenses safely', () => {
+    const { sb } = loadEvolutionSandbox();
+    const store = {};
+    sb.safeGetStorage = (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null);
+    sb.safeSetStorage = (k, v) => { store[k] = String(v); };
+    sb.USER_PROFILE_STORAGE_KEY = 'pl40_prof';
+    sb.MACHINE_AXIS_STORAGE_KEY = 'pl40_axis';
+    sb.MACHINE_TYPE_STORAGE_KEY = 'pl40_type';
+    sb.DEFAULT_USER_PROFILE = { heightCm: 177, birthYear: 1986, restingHr: 51, maxHr: 192, sex: 'M' };
+    sb.sanitizeMachineAxisOverrides = (x) => x || {};
+    sb.sanitizeMachineTypeOverrides = (x) => x || {};
+    sb.MACHINE_CATALOG = ['Leg press'];
+    sb.syncState = () => {};
+    vm.runInContext(readSrc('src/core/sync-config.js'), sb);
+
+    let cloudCalls = 0;
+    sb.syncPreferencesToCloud = () => { cloudCalls++; };
+    sb.setDashboardHipLens('tech');
+    sb.setDashboardCardioLens('4x4');
+    sb.setDashboardBioLens('pct');
+    assert.equal(cloudCalls, 3, 'Manual lens switches must schedule cloud prefs sync');
+    sb.setDashboardBioLens('evo', false);
+    assert.equal(cloudCalls, 3, 'shouldSync=false must not schedule cloud prefs sync');
+
+    sb.appState.dashboardHipLens = 'tech';
+    sb.appState.dashboardCardioLens = 'z2';
+    sb.appState.dashboardBioLens = 'kg';
+    const payload = cloneRealm(sb.buildCloudPrefsPayload(2000));
+    assert.equal(payload.dashboardHipLens, 'tech');
+    assert.equal(payload.dashboardCardioLens, 'z2');
+    assert.equal(payload.dashboardBioLens, 'kg');
+
+    // Reset local state and apply newer cloud prefs
+    sb.appState.dashboardHipLens = 'evo';
+    sb.appState.dashboardCardioLens = 'vo2';
+    sb.appState.dashboardBioLens = 'evo';
+    const applied = sb.applyCloudPreferencesIfNewer({ ...payload, updatedAt: 5000 });
+    assert.equal(applied, true, 'Newer cloud preferences must apply');
+    assert.equal(sb.appState.dashboardHipLens, 'tech');
+    assert.equal(sb.appState.dashboardCardioLens, 'z2');
+    assert.equal(sb.appState.dashboardBioLens, 'kg');
+
+    // GAS sanitizeUserPrefs_ must preserve valid lenses and drop invalid values
+    const gasSb = vm.createContext({ Date, Math, Number, String, Array, Object, isFinite, parseInt, parseFloat, isNaN });
+    vm.runInContext(readSrc('gas-src/01-schema-config.gs'), gasSb);
+    const cleanValid = cloneRealm(gasSb.sanitizeUserPrefs_({
+      updatedAt: 5000,
+      dashboardHipLens: 'tech',
+      dashboardCardioLens: 'z2',
+      dashboardBioLens: 'pct'
+    }));
+    assert.equal(cleanValid.dashboardHipLens, 'tech');
+    assert.equal(cleanValid.dashboardCardioLens, 'z2');
+    assert.equal(cleanValid.dashboardBioLens, 'pct');
+
+    const cleanInvalid = cloneRealm(gasSb.sanitizeUserPrefs_({
+      updatedAt: 5000,
+      dashboardHipLens: 'bogus',
+      dashboardCardioLens: 'invalid',
+      dashboardBioLens: 'nope'
+    }));
+    assert.equal(cleanInvalid.dashboardHipLens, undefined);
+    assert.equal(cleanInvalid.dashboardCardioLens, undefined);
+    assert.equal(cleanInvalid.dashboardBioLens, undefined);
+  });
+
+  test('EVO.12: Whole-bundle function mangler preserves public API/properties, dist headroom <= 570 KB, and MAPA lists evolution modules', () => {
+    const sampleBundle = [
+      'function internalHelperOne(x) { return x * 2; }',
+      'function publicApiEntry(v) { const obj = { internalHelperOne: 9 }; return internalHelperOne(v) + obj.internalHelperOne; }',
+      'function runBundle() { return publicApiEntry(5); }'
+    ].join('\n');
+    const res = mangleBundleInternalFunctions(sampleBundle, ['publicApiEntry', 'runBundle']);
+    assert.equal(res.renamedCount, 1, 'Only internal non-reserved helper should be renamed');
+    assert.ok(res.code.includes('function publicApiEntry('), 'Reserved public symbol must stay untouched');
+    assert.ok(res.code.includes('obj.internalHelperOne'), 'Property access with same name must stay untouched');
+    assert.ok(res.code.includes('{internalHelperOne:9}'), 'Object key with same name must stay untouched');
+    const out = new Function(`${res.code}\nreturn runBundle();`)();
+    assert.equal(out, 19, 'Mangled bundle must execute identically to source');
+
+    const distBytes = fs.statSync(path.join(ROOT, 'dist', 'index.html')).size;
+    assert.ok(distBytes <= 570 * 1024, `dist/index.html must stay <= 570 KB with v2.6 headroom (got ${(distBytes / 1024).toFixed(1)} KB)`);
+
+    const mapa = readSrc('docs/MAPA.md');
+    assert.ok(mapa.includes('src/charts/evolution-engine.js'), 'docs/MAPA.md must index src/charts/evolution-engine.js');
+    assert.ok(mapa.includes('src/charts/evolution-svg.js'), 'docs/MAPA.md must index src/charts/evolution-svg.js');
   });
 }

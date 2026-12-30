@@ -273,6 +273,15 @@ function sanitizeUserPrefs_(raw) {
     }
     if (cleanBase.length > 0) out.customBaseSets = cleanBase;
   }
+  if (raw.dashboardHipLens === 'evo' || raw.dashboardHipLens === 'tech') {
+    out.dashboardHipLens = raw.dashboardHipLens;
+  }
+  if (raw.dashboardCardioLens === 'vo2' || raw.dashboardCardioLens === '4x4' || raw.dashboardCardioLens === 'z2') {
+    out.dashboardCardioLens = raw.dashboardCardioLens;
+  }
+  if (raw.dashboardBioLens === 'evo' || raw.dashboardBioLens === 'kg' || raw.dashboardBioLens === 'pct') {
+    out.dashboardBioLens = raw.dashboardBioLens;
+  }
   return out;
 }
 

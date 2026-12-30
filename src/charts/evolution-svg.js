@@ -116,9 +116,9 @@ function buildSingleLineEvolutionSVG(points, config) {
 }
 
 /**
- * Clean 2-line trend chart without bars for Body Recomposition (Muscle kg vs. Fat kg EWMA).
+ * Clean 2-line trend chart without bars for Body Recomposition (Muscle kg vs. Fat kg EWMA + context event markers).
  * @param {Array<{ label: string, ewmaMuscleKg: number, ewmaFatKg: number, muscleKg: number, fatKg: number }>} points
- * @param {{ chartId?: string, emptyText?: string }} [config]
+ * @param {{ chartId?: string, emptyText?: string, events?: Array<{ index: number, kind: string, tone: string, shortTag: string }> }} [config]
  */
 function buildDualTrendLinesSVG(points, config) {
   const cfg = config || {};
@@ -127,7 +127,9 @@ function buildDualTrendLinesSVG(points, config) {
   }
   const vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1024;
   const lay = computeChartLayoutConfig(points.length, vw, false);
-  const w = lay.w, h = lay.rotateXLabels ? 210 : 194, padL = lay.isNarrow ? 34 : 42, padR = lay.isNarrow ? 18 : 26, padT = 22, padB = lay.rotateXLabels ? 42 : 28;
+  const evList = Array.isArray(cfg.events) ? cfg.events.slice(-4) : [];
+  const hasEv = evList.length > 0;
+  const w = lay.w, h = (lay.rotateXLabels ? 210 : 194) + (hasEv ? 10 : 0), padL = lay.isNarrow ? 34 : 42, padR = lay.isNarrow ? 18 : 26, padT = hasEv ? 30 : 22, padB = lay.rotateXLabels ? 42 : 28;
   const plotW = w - padL - padR, plotH = h - padT - padB;
   const vals = points.flatMap(p => [Number(p.ewmaMuscleKg), Number(p.ewmaFatKg)]);
   const rMin = Math.min(...vals), rMax = Math.max(...vals), pad = Math.max(0.8, (rMax - rMin) * 0.22);
@@ -137,10 +139,23 @@ function buildDualTrendLinesSVG(points, config) {
   const mC = points.map((p, i) => ({ x: n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * stepX, y: yFor(Number(p.ewmaMuscleKg)) }));
   const fC = points.map((p, i) => ({ x: mC[i].x, y: yFor(Number(p.ewmaFatKg)) }));
 
-  let grid = '', dots = '', xLbl = '', hits = '';
+  let grid = '', evSvg = '', dots = '', xLbl = '', hits = '';
   [minY, (minY + maxY) / 2, maxY].forEach(v => {
     const yy = yFor(v).toFixed(1);
     grid += `<line x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" stroke-width="1" /><text x="${padL - 5}" y="${(yFor(v) + 3).toFixed(1)}" fill="#A1A1AA" font-size="9.5" font-family="SF Mono, monospace" text-anchor="end">${v.toFixed(1).replace('.', ',')}</text>`;
+  });
+  let lastEvLblX = -999;
+  evList.forEach(ev => {
+    const mp = mC[ev.index], fp = fC[ev.index];
+    if (!mp || !fp) return;
+    const evCol = ev.tone === 'emerald' ? '#30D158' : (ev.tone === 'amber' ? '#FFB340' : '#00F5EA');
+    const cx = mp.x, topY = Math.min(mp.y, fp.y);
+    evSvg += `<line x1="${cx.toFixed(1)}" y1="${(padT - 8).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${topY.toFixed(1)}" stroke="${evCol}" stroke-opacity="0.45" stroke-dasharray="2 2" stroke-width="1.2" data-evo-event="${escapeHtml(ev.kind)}" /><circle cx="${cx.toFixed(1)}" cy="${(padT - 8).toFixed(1)}" r="2.8" fill="${evCol}" />`;
+    if (cx - lastEvLblX >= 56) {
+      const anchor = cx > w - padR - 36 ? 'end' : (cx < padL + 36 ? 'start' : 'middle');
+      evSvg += `<text x="${cx.toFixed(1)}" y="${(padT - 14).toFixed(1)}" fill="${evCol}" font-size="8.5" font-weight="700" font-family="SF Mono, monospace" text-anchor="${anchor}">${escapeHtml(ev.shortTag)}</text>`;
+      lastEvLblX = cx;
+    }
   });
   points.forEach((pt, i) => {
     const cx = mC[i].x, yM = mC[i].y, yF = fC[i].y;
@@ -159,7 +174,7 @@ function buildDualTrendLinesSVG(points, config) {
     hits += `<rect class="chart-hit-target cursor-pointer" data-idx="${i}" x="${Math.max(padL, cx - stepX / 2).toFixed(1)}" y="${padT}" width="${Math.max(18, stepX).toFixed(1)}" height="${plotH}" fill="transparent" />`;
   });
 
-  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 'bio')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Tendência de músculo e gordura em kg">${grid}${n >= 2 ? `<path d="${buildMonotonicSplinePath(mC)}" fill="none" stroke="#30D158" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /><path d="${buildMonotonicSplinePath(fC)}" fill="none" stroke="#FF5C85" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}<line data-chart-crosshair x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.45)" stroke-dasharray="3 3" stroke-width="1" class="hidden" />${xLbl}${hits}</svg></div>`;
+  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 'bio')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Tendência de músculo e gordura em kg">${grid}${evSvg}${n >= 2 ? `<path d="${buildMonotonicSplinePath(mC)}" fill="none" stroke="#30D158" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /><path d="${buildMonotonicSplinePath(fC)}" fill="none" stroke="#FF5C85" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}<line data-chart-crosshair x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.45)" stroke-dasharray="3 3" stroke-width="1" class="hidden" />${xLbl}${hits}</svg></div>`;
 }
 
 /**
@@ -293,16 +308,19 @@ function renderDashboardBioEvolutionLens(periodKey, bioCurr, profile, setTxt) {
   setTxt('dashBioDeltaBadge', ver.badge);
   setTxt('dashBioAxisLabel', ser.granularityLabel);
   const vEl = document.getElementById('dashBioVerdictArea');
-  if (vEl) { vEl.classList.remove('hidden'); vEl.innerHTML = renderVerdictBannerHTML(ver) + renderThreeSignalsStripHTML(ver.signals); }
+  if (vEl) { vEl.classList.remove('hidden'); vEl.innerHTML = renderVerdictBannerHTML(ver) + renderThreeSignalsStripHTML(ver.signals) + renderEvolutionEventsStripHTML(ser.events); }
   const leg = document.getElementById('dashBioLegend');
   if (leg) leg.innerHTML = `<span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-iosEmerald inline-block"></span>Músculo (kg)</span><span class="flex items-center gap-1"><span class="w-3 h-0.5 bg-ringMoveText inline-block"></span>Gordura (kg)</span>`;
   const ch = document.getElementById('dashChartBio');
   if (ch) {
-    ch.innerHTML = buildDualTrendLinesSVG(ser.points, { chartId: 'bio', emptyText: 'Sem leituras de bioimpedância no período.' });
-    bindDashboardChartInteractions(ch, 'bio', ser.points.map((pt, i) => ({
-      title: pt.label, ratioX: (i + 0.5) / Math.max(1, ser.points.length),
-      rows: [{ label: 'Músculo', value: `${fmtBr_(pt.ewmaMuscleKg, 2)} kg`, color: '#30D158' }, { label: 'Gordura', value: `${fmtBr_(pt.ewmaFatKg, 2)} kg`, color: '#FF5C85' }, { label: 'Peso', value: `${fmtBr_(pt.weight)} kg`, color: '#00F5EA' }]
-    })), { readoutId: 'dashBioLiveReadout' });
+    const evByIdx = new Map((ser.events || []).map(ev => [ev.index, ev]));
+    ch.innerHTML = buildDualTrendLinesSVG(ser.points, { chartId: 'bio', emptyText: 'Sem leituras de bioimpedância no período.', events: ser.events });
+    bindDashboardChartInteractions(ch, 'bio', ser.points.map((pt, i) => {
+      const ev = evByIdx.get(i);
+      const rows = [{ label: 'Músculo', value: `${fmtBr_(pt.ewmaMuscleKg, 2)} kg`, color: '#30D158' }, { label: 'Gordura', value: `${fmtBr_(pt.ewmaFatKg, 2)} kg`, color: '#FF5C85' }, { label: 'Peso', value: `${fmtBr_(pt.weight)} kg`, color: '#00F5EA' }];
+      if (ev) rows.push({ label: 'Evento', value: ev.shortTag, color: ev.tone === 'emerald' ? '#30D158' : '#FFB340' });
+      return { title: pt.label, ratioX: (i + 0.5) / Math.max(1, ser.points.length), rows };
+    }), { readoutId: 'dashBioLiveReadout' });
   }
   const al = document.getElementById('dashAlertsBio');
   if (al) al.innerHTML = renderAlertBoxesHTML(lat?.visceral != null && lat.visceral >= 10 ? [{ tone: 'amber', icon: 'shield-alert', title: `Visceral em Atenção (Nível ${Math.round(lat.visceral)})`, text: 'Meta < 10 com Zona 2 e controle de carboidratos noturnos.' }] : []);

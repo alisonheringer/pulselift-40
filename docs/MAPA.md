@@ -27,7 +27,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
 | `src/core/utils.js` | 415 | `escapeHtml` (`L9`), `generateUUIDv4` (`L105`), `normalizeToISODate` (`L154`), `mergeByKey` (`L210`), `safeCreateIcons` (`L248`) |
 | `src/core/persistence.js` | 1086 | `saveCloudHistoryCache` (`L100`), `syncState` (`L162`), `enqueuePendingSync` (`L465`), `flushPendingSyncQueue` (`L522`), `buildConfigBackupPayload` (`L632`) |
-| `src/core/sync-config.js` | 523 | `syncPreferencesToCloud` (`L88`), `runRemoteSheetFormulaFix` (`L117`), `saveSheetsWebhookUrl` (`L401`), `renderDeadLetterQueueBox` (`L460`) |
+| `src/core/sync-config.js` | 535 | `syncPreferencesToCloud` (`L100`), `runRemoteSheetFormulaFix` (`L129`), `saveSheetsWebhookUrl` (`L413`), `renderDeadLetterQueueBox` (`L472`) |
 | `src/core/sync-payload.js` | 593 | `sanitizeSessionMeta` (`L41`), `openSessionFinishModal` (`L102`), `buildPayloadForTarget` (`L210`) |
 | `src/core/sync.js` | 790 | `applyNewLastWorkoutData` (`L46`), `applyHiitAutoSuggestion` (`L205`), `computeIncrementalSinceISO` (`L323`), `syncFromGoogleSheets` (`L434`), `submitToSheets` (`L527`) |
 | `src/core/history-crud.js` | 950 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L312`), `applyLocalHistoryUpdate` (`L623`), `applyLocalHistoryDelete` (`L575`), `sendCloudRowUpdate` (`L827`), `sendCloudRowDelete` (`L861`) |
@@ -41,7 +41,9 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
 | `src/charts/bento.js` | 439 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L107`), `computeBiomechanicalRadarData` (`L281`), `buildBiomechanicalRadarSVG` (`L330`) |
 | `src/charts/svg-engine.js` | 1110 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
-| `src/charts/dashboard.js` | 822 | `renderDashboardBentoCockpit` (`L251`), `renderDashboardHypertrophyCard` (`L427`), `renderDashboard` (`L777`) |
+| `src/charts/evolution-engine.js` | 686 | `resolveSmartPeriodBuckets` (`L17`), `detectEvolutionContextEvents` (`L81`), `buildStrengthEvolutionSeries` (`L180`), `buildCardioVo2EvolutionSeries` (`L357`), `buildBodyRecompEvolutionSeries` (`L482`), `buildHumanLongevitySummary` (`L626`) |
+| `src/charts/evolution-svg.js` | 396 | `buildSingleLineEvolutionSVG` (`L43`), `buildDualTrendLinesSVG` (`L123`), `renderDashboardExecutiveStrip` (`L184`), `renderDashboardLoadHumanCard` (`L333`), `renderDashboardLongevityHumanCard` (`L356`) |
+| `src/charts/dashboard.js` | 831 | `renderDashboardBentoCockpit` (`L260`), `renderDashboardHypertrophyCard` (`L436`), `renderDashboard` (`L786`) |
 | `src/charts/dashboard-cards.js` | 775 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 
@@ -49,21 +51,21 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 3158 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L348`), `coerceRowForTable_` (`L450`), `doGet` (`L1453`), `handleSyncRead_` (`L1182`), `doPost` (`L1470`) |
-| `gas-src/01-schema-config.gs` | 412 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
+| `apps-script/Code.gs` | 3167 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L357`), `coerceRowForTable_` (`L459`), `doGet` (`L1462`), `handleSyncRead_` (`L1191`), `doPost` (`L1479`) |
+| `gas-src/01-schema-config.gs` | 421 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
 | `gas-src/02-storage-v3.gs` | 396 | Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico) |
 | `gas-src/03-sync-and-migration.gs` | 638 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
 | `gas-src/04-handlers.gs` | 566 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
 | `gas-src/05-dashboard-and-backup.gs` | 548 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce`, backup semanal e digest |
 | `gas-src/06-garmin-sync.gs` | 590 | Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h) |
-| `scripts/build.mjs` | 199 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L112`), `build` (`L114`) |
+| `scripts/build.mjs` | 264 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L112`), `build` (`L114`) |
 | `scripts/build-gas.mjs` | 81 | `GAS_MODULES` (`L14`), `buildGas` (`L48`) |
-| `scripts/minify-js.mjs` | 677 | `compactJavaScript` (`L330`), `compactHtmlMarkup` (`L660`) |
-| `scripts/css-compiler.mjs` | 944 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L789`) |
+| `scripts/minify-js.mjs` | 852 | `compactJavaScript` (`L659`), `compactHtmlMarkup` (`L835`) |
+| `scripts/css-compiler.mjs` | 950 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L795`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
-| `scripts/generate-mapa.mjs` | 460 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
+| `scripts/generate-mapa.mjs` | 481 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
 | `tests/e2e-browser.mjs` | 1234 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
@@ -90,7 +92,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/23-v2-wave1-foundation-fixes.mjs` | 122 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/24-v2-wave2-intelligence-digest.mjs` | 197 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
-| `tests/unit/26-dashboard-evolution.mjs` | 423 | Suite unitaria ASCII puro (9 teste(s)) |
+| `tests/unit/26-dashboard-evolution.mjs` | 542 | Suite unitaria ASCII puro (12 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

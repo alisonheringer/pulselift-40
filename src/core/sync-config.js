@@ -27,7 +27,10 @@ function buildCloudPrefsPayload(updatedAtTs) {
     machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides || {}),
     machineTypeOverrides: sanitizeMachineTypeOverrides(appState.machineTypeOverrides || {}),
     customBaseSets: Array.isArray(appState.customBaseSets) ? appState.customBaseSets : [],
-    catalog: Array.isArray(MACHINE_CATALOG) ? MACHINE_CATALOG.slice(0, 120) : []
+    catalog: Array.isArray(MACHINE_CATALOG) ? MACHINE_CATALOG.slice(0, 120) : [],
+    dashboardHipLens: appState.dashboardHipLens === 'tech' ? 'tech' : 'evo',
+    dashboardCardioLens: appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === '4x4' ? '4x4' : 'vo2'),
+    dashboardBioLens: appState.dashboardBioLens === 'kg' ? 'kg' : (appState.dashboardBioLens === 'pct' ? 'pct' : 'evo')
   };
 }
 
@@ -72,6 +75,15 @@ function applyCloudPreferencesIfNewer(cloudPrefs) {
     if (cleanBase.length > 0) {
       appState.customBaseSets = cleanBase;
     }
+  }
+  if (cloudPrefs.dashboardHipLens === 'evo' || cloudPrefs.dashboardHipLens === 'tech') {
+    appState.dashboardHipLens = cloudPrefs.dashboardHipLens;
+  }
+  if (cloudPrefs.dashboardCardioLens === 'vo2' || cloudPrefs.dashboardCardioLens === '4x4' || cloudPrefs.dashboardCardioLens === 'z2') {
+    appState.dashboardCardioLens = cloudPrefs.dashboardCardioLens;
+  }
+  if (cloudPrefs.dashboardBioLens === 'evo' || cloudPrefs.dashboardBioLens === 'kg' || cloudPrefs.dashboardBioLens === 'pct') {
+    appState.dashboardBioLens = cloudPrefs.dashboardBioLens;
   }
 
   markLocalPrefsUpdated(cloudTs);

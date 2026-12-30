@@ -286,6 +286,27 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/charts/evolution-engine.js',
+      desc: (l) => [
+        anchor(l, '`resolveSmartPeriodBuckets`', 'function resolveSmartPeriodBuckets('),
+        anchor(l, '`detectEvolutionContextEvents`', 'function detectEvolutionContextEvents('),
+        anchor(l, '`buildStrengthEvolutionSeries`', 'function buildStrengthEvolutionSeries('),
+        anchor(l, '`buildCardioVo2EvolutionSeries`', 'function buildCardioVo2EvolutionSeries('),
+        anchor(l, '`buildBodyRecompEvolutionSeries`', 'function buildBodyRecompEvolutionSeries('),
+        anchor(l, '`buildHumanLongevitySummary`', 'function buildHumanLongevitySummary(')
+      ].join(', ')
+    },
+    {
+      file: 'src/charts/evolution-svg.js',
+      desc: (l) => [
+        anchor(l, '`buildSingleLineEvolutionSVG`', 'function buildSingleLineEvolutionSVG('),
+        anchor(l, '`buildDualTrendLinesSVG`', 'function buildDualTrendLinesSVG('),
+        anchor(l, '`renderDashboardExecutiveStrip`', 'function renderDashboardExecutiveStrip('),
+        anchor(l, '`renderDashboardLoadHumanCard`', 'function renderDashboardLoadHumanCard('),
+        anchor(l, '`renderDashboardLongevityHumanCard`', 'function renderDashboardLongevityHumanCard(')
+      ].join(', ')
+    },
+    {
       file: 'src/charts/dashboard.js',
       desc: (l) => [
         anchor(l, '`renderDashboardBentoCockpit`', 'function renderDashboardBentoCockpit('),

@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { applyUtilityAliases, compileUtilitiesCSS } from './css-compiler.mjs';
-import { compactHtmlMarkup, compactJavaScript } from './minify-js.mjs';
+import { compactHtmlMarkup, compactJavaScript, mangleBundleInternalFunctions } from './minify-js.mjs';
 import { syncSchema } from './sync-schema.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -139,7 +139,70 @@ function build() {
   const combinedCss = `${compiledUtils.css}\n${css.content.trimEnd()}`;
   const bundledCss = compactCss(combinedCss);
 
-  const bundledJs = jsParts
+const BUNDLE_PUBLIC_SYMBOLS = [
+  'appState',
+  'dashboardData',
+  'MACHINE_CATALOG',
+  'DEFAULT_MACHINE_CATALOG',
+  'SNAPSHOT_STORAGE_KEY',
+  'DEFAULT_WEBHOOK_URL',
+  'SCHEMA_PL40',
+  'APP_VERSION',
+  'isRestoringState',
+  'addCatalogExercise',
+  'adjustWeight',
+  'applyCloudSyncPayload',
+  'applyConfigBackupObject',
+  'applySmartDeloadSession',
+  'buildConfigBackupPayload',
+  'buildCsvForTableV3',
+  'buildPayloadForTarget',
+  'classifyMachineAxis',
+  'closeCloudHistoryModal',
+  'closeMorningReadinessModal',
+  'closeReadinessBottomSheet',
+  'closeSessionFinishModal',
+  'closeSheetsConfigModal',
+  'finalizeAutoHrr60Capture',
+  'finishLiveBleSessionAndAutoFill',
+  'initApp',
+  'loadFromIndexedDB',
+  'openCatalogMachineChart',
+  'openCloudHistoryModal',
+  'openMorningReadinessModal',
+  'openReadinessBottomSheet',
+  'openSessionFinishModal',
+  'openSheetsConfigModal',
+  'parseAndValidateConfigBackup',
+  'removeCatalogExercise',
+  'removeExerciseFromSet',
+  'renderBisets',
+  'renderDashboard',
+  'renderLiveHrPanel',
+  'requestDeleteHistorySession',
+  'saveSheetsWebhookUrl',
+  'setDashboardBioLens',
+  'setDashboardCardioLens',
+  'setDashboardHipLens',
+  'setDashboardMachineFilter',
+  'setDashboardPeriod',
+  'setDashboardZ2SurfaceFilter',
+  'setMachineAxisTag',
+  'setZone2Surface',
+  'switchCardioMode',
+  'switchTab',
+  'syncState',
+  'toggleBisetCompleted',
+  'updateBioAnalysis',
+  'updateFinishModalLoadPreview',
+  'updateHiitAnalysis',
+  'updateMotorReadinessUI',
+  'updateZ2Analysis',
+  'doGet',
+  'doPost'
+];
+
+  const rawBundledJs = jsParts
     .map(part => {
       let resolvedContent = part.content;
       if (part.relPath === 'src/data/schema.js' && buildWebhookUrl) {
@@ -151,6 +214,8 @@ function build() {
       return applyUtilityAliases(compactJsModule(resolvedContent), compiledUtils.aliasMap);
     })
     .join('\n');
+  const mangledBundle = mangleBundleInternalFunctions(rawBundledJs, BUNDLE_PUBLIC_SYMBOLS);
+  const bundledJs = mangledBundle.code;
 
   const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
   let output = applyUtilityAliases(compactHtmlShell(shell.content), compiledUtils.aliasMap)

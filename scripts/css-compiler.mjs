@@ -699,6 +699,7 @@ function collectStaticClassStats(srcDir) {
         const text = fs.readFileSync(full, 'utf8');
         for (const m of text.matchAll(/\bclass="([^"]+)"/g)) countTokens(m[1]);
         for (const m of text.matchAll(/\bclassName\s*=\s*'([^']+)'/g)) countTokens(m[1]);
+        for (const m of text.matchAll(/\bclassName\s*=\s*`([^`]+)`/g)) countTokens(m[1]);
         for (const m of text.matchAll(/\b(?:card|title|badge|cls)\s*:\s*'([^']{8,})'/g)) {
           if (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(m[1])) countTokens(m[1]);
         }
@@ -716,6 +717,7 @@ function collectStaticClassStats(srcDir) {
           const stripped = text
             .replace(/\bclass="([^"]+)"/g, '')
             .replace(/\bclassName\s*=\s*'([^']+)'/g, '')
+            .replace(/\bclassName\s*=\s*`([^`]+)`/g, '')
             .replace(/\b(?:card|title|badge|cls)\s*:\s*'([^']{8,})'/g, (f, b) => (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(b) ? '' : f))
             .replace(/[?:]\s*'([^']{8,})'/g, (f, b) => (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(b) && /\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(b) ? '' : f));
           for (const m of stripped.matchAll(/['"`]([^'"`]+)['"`]/g)) {
@@ -766,6 +768,10 @@ export function applyUtilityAliases(text, aliasMap) {
   res = res.replace(/\bclassName='([^']+)'/g, (full, body) => {
     const r = rewriteBody(body);
     return r.changed ? `className='${r.out}'` : full;
+  });
+  res = res.replace(/\bclassName=`([^`]+)`/g, (full, body) => {
+    const r = rewriteBody(body);
+    return r.changed ? `className=\`${r.out}\`` : full;
   });
   res = res.replace(/\b(card|title|badge|cls):'([^']{8,})'/g, (full, key, body) => {
     if (!/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(body)) return full;
@@ -865,7 +871,7 @@ export function compileUtilitiesCSS(srcDir, options = {}) {
     usedOutsideStatic = stats.usedOutsideStatic;
     const candidates = entries
       .map(e => ({ tok: e.fullToken, count: freq.get(e.fullToken) || 0 }))
-      .filter(c => !preserved.has(c.tok) && c.count >= 2 && c.tok.length >= 4)
+      .filter(c => !preserved.has(c.tok) && ((c.count >= 2 && c.tok.length >= 4) || (c.count === 1 && c.tok.length >= 6 && !usedOutsideStatic.has(c.tok))))
       .sort((a, b) => (b.count * (b.tok.length - 2)) - (a.count * (a.tok.length - 2)));
 
     let aliasIdx = 0;

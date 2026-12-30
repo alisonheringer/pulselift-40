@@ -51,7 +51,10 @@ function setDashboardHipLens(lensKey, shouldSync = true) {
   renderDashboardHypertrophyCard(ctx.periodKey, hipCurr, hipPrev, ctx.labelComp, ctx.setTxt);
   const hipRoot = document.getElementById('dashChartHipertrofia')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
-  if (shouldSync && typeof syncState === 'function') syncState();
+  if (shouldSync) {
+    if (typeof syncState === 'function') syncState();
+    if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+  }
 }
 
 /** @param {string} lensKey @param {boolean} [shouldSync=true] */
@@ -65,7 +68,10 @@ function setDashboardCardioLens(lensKey, shouldSync = true) {
   renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
   const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
-  if (shouldSync && typeof syncState === 'function') syncState();
+  if (shouldSync) {
+    if (typeof syncState === 'function') syncState();
+    if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+  }
 }
 
 /** @param {string} filterKey */
@@ -90,7 +96,10 @@ function setDashboardBioLens(lensKey, shouldSync = true) {
   renderDashboardBioCard(ctx.periodKey, bioCurr, bioPrev, ctx.labelComp, ctx.setTxt);
   const bioRoot = document.getElementById('dashChartBio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(bioRoot);
-  if (shouldSync && typeof syncState === 'function') syncState();
+  if (shouldSync) {
+    if (typeof syncState === 'function') syncState();
+    if (typeof syncPreferencesToCloud === 'function') syncPreferencesToCloud(true);
+  }
 }
 
 /** @param {string} machineName */

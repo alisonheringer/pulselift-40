@@ -637,21 +637,26 @@ img, svg, video, canvas {
   to { transform: rotate(360deg); }
 }`;
 
-const ALIAS_PREFIXES = 'uvwx';
+const ALIAS_SINGLE = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const ALIAS_PREFIXES = 'uvwxyz';
 const ALIAS_BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**
- * Generates deterministic 2-char utility aliases (u0..xZ = 248 slots, then y00+).
+ * Generates deterministic short utility aliases (52 1-char a..Z, then 372 2-char u0..zZ, then y00+).
  * @param {number} idx
  * @returns {string}
  */
 function formatUtilityAlias(idx) {
-  const pIdx = Math.floor(idx / 62);
-  const cIdx = idx % 62;
+  if (idx < ALIAS_SINGLE.length) {
+    return ALIAS_SINGLE[idx];
+  }
+  const twoIdx = idx - ALIAS_SINGLE.length;
+  const pIdx = Math.floor(twoIdx / 62);
+  const cIdx = twoIdx % 62;
   if (pIdx < ALIAS_PREFIXES.length) {
     return ALIAS_PREFIXES[pIdx] + ALIAS_BASE62[cIdx];
   }
-  return 'y' + String(idx - ALIAS_PREFIXES.length * 62);
+  return 'y' + String(twoIdx - ALIAS_PREFIXES.length * 62);
 }
 
 /**
@@ -694,9 +699,11 @@ function collectStaticClassStats(srcDir) {
         const text = fs.readFileSync(full, 'utf8');
         for (const m of text.matchAll(/\bclass="([^"]+)"/g)) countTokens(m[1]);
         for (const m of text.matchAll(/\bclassName\s*=\s*'([^']+)'/g)) countTokens(m[1]);
-        for (const m of text.matchAll(/\b(?:card|title|badge|cls)\s*:\s*'([^']{12,})'/g)) countTokens(m[1]);
-        for (const m of text.matchAll(/[?:]\s*'([^']{18,})'/g)) {
-          if (/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(m[1])) countTokens(m[1]);
+        for (const m of text.matchAll(/\b(?:card|title|badge|cls)\s*:\s*'([^']{8,})'/g)) {
+          if (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(m[1])) countTokens(m[1]);
+        }
+        for (const m of text.matchAll(/[?:]\s*'([^']{8,})'/g)) {
+          if (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(m[1]) && /\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(m[1])) countTokens(m[1]);
         }
         if (full.endsWith('.js')) {
           for (const m of text.matchAll(/querySelector(?:All)?\(['"`]([^'"`]+)['"`]\)/g)) {
@@ -709,8 +716,8 @@ function collectStaticClassStats(srcDir) {
           const stripped = text
             .replace(/\bclass="([^"]+)"/g, '')
             .replace(/\bclassName\s*=\s*'([^']+)'/g, '')
-            .replace(/\b(?:card|title|badge|cls)\s*:\s*'([^']{12,})'/g, '')
-            .replace(/[?:]\s*'([^']{18,})'/g, (f, b) => (/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(b) ? '' : f));
+            .replace(/\b(?:card|title|badge|cls)\s*:\s*'([^']{8,})'/g, (f, b) => (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(b) ? '' : f))
+            .replace(/[?:]\s*'([^']{8,})'/g, (f, b) => (/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(b) && /\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(b) ? '' : f));
           for (const m of stripped.matchAll(/['"`]([^'"`]+)['"`]/g)) {
             for (const tok of m[1].split(/\s+/)) {
               if (tok && /^[a-zA-Z0-9_:./\[\]-]+$/.test(tok)) usedOutsideStatic.add(tok);
@@ -760,14 +767,15 @@ export function applyUtilityAliases(text, aliasMap) {
     const r = rewriteBody(body);
     return r.changed ? `className='${r.out}'` : full;
   });
-  res = res.replace(/\b(card|title|badge|cls):'([^']{12,})'/g, (full, key, body) => {
+  res = res.replace(/\b(card|title|badge|cls):'([^']{8,})'/g, (full, key, body) => {
+    if (!/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(body)) return full;
     if (!/\b(?:bg-|text-|p-|px-|py-|rounded-|border-|flex|grid)/.test(body)) return full;
     const r = rewriteBody(body);
     return r.changed ? `${key}:'${r.out}'` : full;
   });
-  res = res.replace(/([?:])'([^']{18,})'/g, (full, op, body) => {
+  res = res.replace(/([?:])'([^']{8,})'/g, (full, op, body) => {
+    if (!/^[a-zA-Z0-9_:./\[\]-]+(?:\s+[a-zA-Z0-9_:./\[\]-]+)*$/.test(body)) return full;
     if (!/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(body)) return full;
-    if (/[<>]|https?:/.test(body)) return full;
     const r = rewriteBody(body);
     return r.changed ? `${op}'${r.out}'` : full;
   });

@@ -15,8 +15,102 @@ function resolveDashboardProfileMetrics_() {
   };
 }
 
-function buildDashboardV3Formulas_() {
+function syncDashboardMachineRows_(ss, shDash) {
+  /** @type {{ machineCount: number, endRow: number, totalRow: number, added: Array<string> }} */
+  var defaultResult = { machineCount: 12, endRow: 22, totalRow: 23, added: [] };
+  if (!shDash || typeof shDash.getRange !== 'function') return defaultResult;
+  var maxScan = 45;
+  try {
+    if (typeof shDash.getLastRow === 'function') {
+      var lr = Number(shDash.getLastRow()) || 0;
+      if (lr >= 11) maxScan = Math.min(45, Math.max(25, lr));
+    }
+  } catch (e) {}
+
+  var colBRange = shDash.getRange('B11:B' + maxScan);
+  if (!colBRange || typeof colBRange.getValues !== 'function') return defaultResult;
+  var colBVals = colBRange.getValues();
+  if (!Array.isArray(colBVals) || colBVals.length === 0) return defaultResult;
+
+  var totalRow = 23;
+  var foundTotal = false;
+  /** @type {Array<string>} */
+  var existing = [];
+  /** @type {Record<string, boolean>} */
+  var seen = {};
+  for (var i = 0; i < colBVals.length; i++) {
+    var cellText = String(colBVals[i] && colBVals[i][0] !== undefined ? colBVals[i][0] : '').trim();
+    var upper = cellText.toUpperCase();
+    if (upper.indexOf('TOTAL') === 0) {
+      totalRow = 11 + i;
+      foundTotal = true;
+      break;
+    }
+    if (cellText) {
+      existing.push(cellText);
+      seen[cellText.toLowerCase()] = true;
+    }
+  }
+
+  var baseCount = foundTotal ? Math.max(12, totalRow - 11) : Math.max(12, existing.length);
+  if (!foundTotal) totalRow = 11 + baseCount;
+
+  /** @type {Array<string>} */
+  var candidates = [];
+  var prefs = (typeof readUserPrefs_ === 'function') ? readUserPrefs_() : null;
+  if (prefs && Array.isArray(prefs.catalog)) {
+    for (var c = 0; c < prefs.catalog.length; c++) {
+      var cname = String(prefs.catalog[c] || '').trim();
+      if (cname) candidates.push(cname);
+    }
+  }
+  if (ss && typeof ss.getSheetByName === 'function' && typeof readSheetRows_ === 'function') {
+    var shHip = ss.getSheetByName(SCHEMA_PL40.tables.hipertrofia.sheet);
+    var hipRows = shHip ? readSheetRows_(shHip, 2, 5) : [];
+    for (var h = 0; h < hipRows.length; h++) {
+      var hname = String(hipRows[h][4] || '').trim();
+      if (hname) candidates.push(hname);
+    }
+  }
+
+  /** @type {Array<string>} */
+  var extra = [];
+  var maxMachines = 30;
+  for (var k = 0; k < candidates.length && (baseCount + extra.length) < maxMachines; k++) {
+    var cand = candidates[k];
+    var low = cand.toLowerCase();
+    if (!seen[low] && cand.toUpperCase().indexOf('TOTAL') !== 0) {
+      seen[low] = true;
+      extra.push(cand);
+    }
+  }
+
+  if (existing.length > 0 && extra.length > 0 && typeof shDash.insertRowsBefore === 'function') {
+    shDash.insertRowsBefore(totalRow, extra.length);
+    var insertEnd = totalRow + extra.length - 1;
+    var nameMatrix = [];
+    for (var m = 0; m < extra.length; m++) nameMatrix.push([escapeFormulaCell_(extra[m])]);
+    var targetRange = shDash.getRange('B' + totalRow + ':B' + insertEnd);
+    if (targetRange && typeof targetRange.setValues === 'function') {
+      targetRange.setValues(nameMatrix);
+    } else {
+      for (var mi = 0; mi < extra.length; mi++) {
+        shDash.getRange('B' + (totalRow + mi)).setValue(escapeFormulaCell_(extra[mi]));
+      }
+    }
+    var newCount = baseCount + extra.length;
+    return { machineCount: newCount, endRow: 10 + newCount, totalRow: 11 + newCount, added: extra };
+  }
+
+  return { machineCount: baseCount, endRow: 10 + baseCount, totalRow: 11 + baseCount, added: [] };
+}
+
+function buildDashboardV3Formulas_(machineCountInput) {
   var pm = resolveDashboardProfileMetrics_();
+  var count = (typeof machineCountInput === 'number' && machineCountInput >= 12 && machineCountInput <= 30)
+    ? Math.round(machineCountInput)
+    : 12;
+  var endRow = 10 + count;
   var kpis = {
     B6: '=IFERROR(INDEX(Impedancia!C2:C, COUNTA(Impedancia!C2:C)), 0)',
     D6: '=IFERROR(INDEX(Impedancia!E2:E, COUNTA(Impedancia!E2:E)), 0)',
@@ -27,14 +121,14 @@ function buildDashboardV3Formulas_() {
     N6: '=IFERROR(INDEX(Impedancia!G2:G, COUNTA(Impedancia!G2:G)), 0)',
     P6: '=IFERROR(ROUND(B6*(F6/100), 2), 0)',
     R6: '=IFERROR(ROUND(AVERAGE(ARRAYFORMULA(IF((ISNUMBER(Zona2!D2:D))*(Zona2!D2:D>0)*(Zona2!E2:E>0)*(Zona2!G2:G>0), (Zona2!D2:D*1000)/(Zona2!E2:E*Zona2!G2:G), ""))), 2), 0)',
-    T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)',
+    T6: '=IFERROR(COUNTIF(G11:G' + endRow + ', ">0"), 0)',
     V6: '=IFERROR(ROUND((B6*(1-(D6/100)))/' + pm.heightSq + ', 2), 0)',
     X6: '=IFERROR(ROUND(100*COUNTIFS(Zona2!G2:G, ">=' + pm.z2Min + '", Zona2!G2:G, "<=' + pm.z2Max + '")/COUNTIF(Zona2!G2:G, ">0"), 0), 0)',
     Z6: '=IFERROR(INDEX(FILTER(HIIT!H2:H-HIIT!I2:I, ISNUMBER(HIIT!H2:H), ISNUMBER(HIIT!I2:I), HIIT!H2:H>0, HIIT!I2:I>0), COUNTA(FILTER(HIIT!I2:I, ISNUMBER(HIIT!H2:H), ISNUMBER(HIIT!I2:I), HIIT!H2:H>0, HIIT!I2:I>0))), 0)',
     AB6: '=IFERROR(INDEX(FILTER(HIIT!D2:D, ISNUMBER(HIIT!D2:D), HIIT!D2:D>0), COUNTA(FILTER(HIIT!D2:D, ISNUMBER(HIIT!D2:D), HIIT!D2:D>0))), 0)'
   };
   var progMatrix = [];
-  for (var row = 11; row <= 22; row++) {
+  for (var row = 11; row <= endRow; row++) {
     progMatrix.push([
       '=COUNTIF(Hipertrofia!$E$2:$E, B' + row + ')',
       '=IFERROR(MAXIFS(Hipertrofia!$F$2:$F, Hipertrofia!$E$2:$E, B' + row + '), 0)',
@@ -45,7 +139,7 @@ function buildDashboardV3Formulas_() {
       '=IF(D' + row + '=0, 0, IF(E' + row + '>=12, ROUND((D' + row + '+5)*(1+8/30), 1), ROUND(D' + row + '*(1+MIN(12, E' + row + '+2)/30), 1)))'
     ]);
   }
-  return { kpis: kpis, progMatrix: progMatrix };
+  return { kpis: kpis, progMatrix: progMatrix, endRow: endRow };
 }
 
 function writeCellMap_(sh, cellMap, asValue, sheetPrefix, updated) {
@@ -84,6 +178,8 @@ function fixSheetFormulasOnce() {
   var updated = [];
 
   var shDash = ss.getSheetByName('Dashboard');
+  /** @type {{ machineCount: number, endRow: number, totalRow: number, added: Array<string> }} */
+  var machineSync = { machineCount: 12, endRow: 22, totalRow: 23, added: [] };
   if (shDash) {
     var dashLabels = { P5: 'MASSA MUSCULAR ESQ. (KG)', R5: 'EF ZONA 2 (M/BPM)', T5: 'PRS ATIVOS' };
     if (isV3) {
@@ -99,12 +195,17 @@ function fixSheetFormulasOnce() {
     writeCellMap_(shDash, dashLabels, true, 'Dashboard', updated);
 
     if (isV3) {
-      var v3Formulas = buildDashboardV3Formulas_();
+      machineSync = syncDashboardMachineRows_(ss, shDash);
+      if (machineSync.added.length > 0) {
+        var addedStart = machineSync.endRow - machineSync.added.length + 1;
+        updated.push('Dashboard!B' + addedStart + ':B' + machineSync.endRow);
+      }
+      var v3Formulas = buildDashboardV3Formulas_(machineSync.machineCount);
       writeCellMap_(shDash, v3Formulas.kpis, false, 'Dashboard', updated);
       var kpiFmts = { V6: '0.00" kg/m²"', X6: '0"%"', Z6: '0" bpm"', AB6: '0.0" km/h"' };
       var fmtKeys = Object.keys(kpiFmts);
       for (var fk = 0; fk < fmtKeys.length; fk++) { var fr = shDash.getRange(fmtKeys[fk]); if (typeof fr.setNumberFormat === 'function') fr.setNumberFormat(kpiFmts[fmtKeys[fk]]); }
-      writeFormulaMatrix_(shDash, 'C11:I22', v3Formulas.progMatrix, updated);
+      writeFormulaMatrix_(shDash, 'C11:I' + machineSync.endRow, v3Formulas.progMatrix, updated);
     } else {
       var dashKpis = {
         B6: "=INDEX('Página1'!B2:B, COUNTA('Página1'!B2:B))",
@@ -135,11 +236,13 @@ function fixSheetFormulasOnce() {
       writeFormulaMatrix_(shDash, 'C11:I22', legacyMatrix, updated);
     }
 
-    shDash.getRange('C23').setFormula('=IFERROR(SUM(C11:C22), 0)');
-    shDash.getRange('F23').setFormula('=IFERROR(SUM(F11:F22), 0)');
-    shDash.getRange('G23').setFormula('=IFERROR(AVERAGE(G11:G22), 0)');
-    shDash.getRange('I23').setFormula('=IFERROR(AVERAGE(I11:I22), 0)');
-    updated.push('Dashboard!C23,F23,G23,I23');
+    var totRow = machineSync.totalRow;
+    var endRow = machineSync.endRow;
+    shDash.getRange('C' + totRow).setFormula('=IFERROR(SUM(C11:C' + endRow + '), 0)');
+    shDash.getRange('F' + totRow).setFormula('=IFERROR(SUM(F11:F' + endRow + '), 0)');
+    shDash.getRange('G' + totRow).setFormula('=IFERROR(AVERAGE(G11:G' + endRow + '), 0)');
+    shDash.getRange('I' + totRow).setFormula('=IFERROR(AVERAGE(I11:I' + endRow + '), 0)');
+    updated.push('Dashboard!C' + totRow + ',F' + totRow + ',G' + totRow + ',I' + totRow);
   }
 
   var shTreinos = !isV3 ? ss.getSheetByName('Treinos') : null;
@@ -160,7 +263,14 @@ function fixSheetFormulasOnce() {
     }, false, 'Treinos', updated);
   }
 
-  return { status: 'ok', schemaVersion: activeVersion, updatedCount: updated.length, updated: updated };
+  return {
+    status: 'ok',
+    schemaVersion: activeVersion,
+    machineCount: isV3 ? machineSync.machineCount : 12,
+    machinesAdded: isV3 ? machineSync.added : [],
+    updatedCount: updated.length,
+    updated: updated
+  };
 }
 
 function createWeeklyBackup() {
@@ -172,6 +282,11 @@ function createWeeklyBackup() {
   if (!folderId) {
     throw new Error('Configure BACKUP_FOLDER_ID em Script Properties antes de executar backups.');
   }
+  try {
+    if (typeof SpreadsheetApp !== 'undefined' && typeof fixSheetFormulasOnce === 'function') {
+      fixSheetFormulasOnce();
+    }
+  } catch (dashErr) {}
   var ssFile = DriveApp.getFileById(getSpreadsheetId_());
   var folder = DriveApp.getFolderById(folderId);
   var stamp = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');

@@ -618,8 +618,11 @@ function migrateToV3_(dryRunInput) {
     legacySheets.push('Pagina1_v2_legacy');
   }
 
-  // Step 5: Persist SCHEMA_VERSION = 3.0.0
+  // Step 5: Persist SCHEMA_VERSION = 3.0.0 and reconcile Dashboard formulas
   PropertiesService.getScriptProperties().setProperty(SCHEMA_VERSION_PROP_KEY, SCHEMA_PL40.version);
+  try {
+    if (typeof fixSheetFormulasOnce === 'function') fixSheetFormulasOnce();
+  } catch (dashErr) {}
 
   return {
     status: 'ok',

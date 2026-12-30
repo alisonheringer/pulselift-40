@@ -95,10 +95,20 @@ function doPost(e) {
       var currentPrefs = readUserPrefs_();
       if (!currentPrefs || Number(cleanPrefs.updatedAt) >= Number(currentPrefs.updatedAt || 0)) {
         PropertiesService.getScriptProperties().setProperty(USER_PREFS_PROP_KEY, serialized);
+        var dashboardSynced = false;
+        var profileChanged = JSON.stringify(cleanPrefs.userProfile || null) !== JSON.stringify((currentPrefs && currentPrefs.userProfile) || null);
+        var catalogChanged = JSON.stringify(cleanPrefs.catalog || null) !== JSON.stringify((currentPrefs && currentPrefs.catalog) || null);
+        if ((profileChanged || catalogChanged) && typeof SpreadsheetApp !== 'undefined' && typeof fixSheetFormulasOnce === 'function') {
+          try {
+            fixSheetFormulasOnce();
+            dashboardSynced = true;
+          } catch (dashErr) {}
+        }
         return jsonOutput_({
           status: 'ok',
           action: 'savePrefs',
           saved: true,
+          dashboardSynced: dashboardSynced,
           updatedAt: cleanPrefs.updatedAt
         });
       }

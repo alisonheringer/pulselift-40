@@ -73,9 +73,11 @@ export function compactJavaScript(source) {
         const keepLineStart = (text === 'function' || text === 'async') && lastSignificantChar !== ';' && lastSignificantChar !== '{';
         const isRestrictedKw = lastWord === 'return' || lastWord === 'throw' || lastWord === 'break' || lastWord === 'continue' || lastWord === 'yield';
         const noAsiBefore = !isRestrictedKw && (
-          text === ')' || text === ']' || text === ',' || text === ';' ||
+          text === ')' || text === ']' || text === '}' || text === ',' || text === ';' ||
           text === '?' || text === ':' || text === '?.' || text === '&&' ||
-          text === '||' || text === '??' || text === '.'
+          text === '||' || text === '??' || text === '.' ||
+          text === 'else' || text === 'catch' || text === 'finally' ||
+          (text === '{' && lastSignificantChar === ')')
         );
         if (keepLineStart || (!';{,[(=:|&<>*%?'.includes(lastSignificantChar) && !noAsiBefore)) {
           out.push('\n');
@@ -111,10 +113,10 @@ export function compactJavaScript(source) {
     const isHtml = forceHtmlContext || /<\/?[a-z]/i.test(chunk);
     if (!chunk.includes('\n') || !isHtml) return chunk;
     return chunk
-      .replace(/>\n[ \t]+</g, '><')
-      .replace(/\n[ \t]+(?=<\/?[a-z])/gi, '')
-      .replace(/>\n[ \t]+/g, '>')
-      .replace(/\n[ \t]+/g, ' ')
+      .replace(/>\n[ \t]*</g, '><')
+      .replace(/\n[ \t]*(?=<\/?[a-z])/gi, '')
+      .replace(/>\n[ \t]*/g, '>')
+      .replace(/\n[ \t]*/g, ' ')
       .replace(/[ \t]{2,}/g, ' ');
   };
 

@@ -44,7 +44,7 @@ function getDashboardRenderContext() {
 
 /** @param {string} lensKey */
 function setDashboardCardioLens(lensKey) {
-  appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : '4x4';
+  appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : (lensKey === 'vo2' ? 'vo2' : '4x4');
   const ctx = getDashboardRenderContext();
   const hiitCurr = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.currStart, ctx.currEnd);
   const hiitPrev = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.prevStart, ctx.prevEnd);

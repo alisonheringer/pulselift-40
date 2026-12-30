@@ -543,7 +543,7 @@ async function run() {
       results.drilldownAlertsCount = document.getElementById('dashAlertsHipertrofia')?.children.length || 0;
       setDashboardMachineFilter('');
 
-      // Cardio Dual Lens (4x4 -> Zona 2 v@FC-alvo + Esteira/Rua surface filter)
+      // Cardio Triple Lens (4x4 -> Zona 2 v@FC-alvo + Esteira/Rua -> VO2 & Z2)
       setDashboardCardioLens('z2');
       results.cardioZ2LensActive = Boolean(document.getElementById('dashCardioMainVal')?.textContent.includes('v@') && document.getElementById('dashChartCardio')?.innerHTML.includes('pl40GradZ2Ef'));
       results.cardioZ2SurfacePillsVisible = !document.getElementById('dashZ2SurfacePills')?.classList.contains('hidden');
@@ -551,6 +551,12 @@ async function run() {
       results.cardioZ2EsteiraFiltered = Boolean(document.getElementById('dashCardioSubVal')?.textContent.includes('Esteira 1%'));
       setDashboardZ2SurfaceFilter('all');
       results.cardioZ2AlertsCount = document.getElementById('dashAlertsCardio')?.children.length || 0;
+      setDashboardCardioLens('vo2');
+      results.cardioVo2LensActive = Boolean(
+        document.getElementById('dashCardioLens-vo2')?.getAttribute('aria-selected') === 'true'
+        && document.getElementById('dashCardioCardTitle')?.textContent.includes('VO2')
+        && document.getElementById('dashChartCardio')?.innerHTML.includes('<svg')
+      );
       setDashboardCardioLens('4x4');
 
       // Bio Dual Lens (% -> kg + EWMA)
@@ -695,6 +701,7 @@ async function run() {
     assert.equal(flowCheck.cardioZ2SurfacePillsVisible, true, 'Zona 2 surface filter pills must appear when outdoor run exists');
     assert.equal(flowCheck.cardioZ2EsteiraFiltered, true, 'Zona 2 Esteira 1% filter must isolate treadmill runs');
     assert.ok(flowCheck.cardioZ2AlertsCount <= 2, 'Cardio Zona 2 lens must show at most 2 alerts');
+    assert.equal(flowCheck.cardioVo2LensActive, true, 'Cardio Triple Lens must toggle to VO2 & Z2 trend chart');
     assert.equal(flowCheck.bioKgLensActive, true, 'Bio Dual Lens must toggle to kg + EWMA spline');
     assert.ok(flowCheck.bioKgAlertsCount <= 2, 'Bio kg+EWMA lens must show at most 2 alerts');
     assert.equal(flowCheck.catalogShowsPR, true, 'Catalog must display historical PR badge for Leg press');

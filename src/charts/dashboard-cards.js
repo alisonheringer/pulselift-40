@@ -11,26 +11,104 @@
  * @param {(id: string, txt: string) => void} setTxt
  */
 function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt) {
-  const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : '4x4';
+  const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === 'vo2' ? 'vo2' : '4x4');
   const zones = computeKarvonenZones(getUserProfile());
 
   const btn4x4 = document.getElementById('dashCardioLens-4x4');
   const btnZ2 = document.getElementById('dashCardioLens-z2');
-  if (btn4x4 && btnZ2) {
+  const btnVo2 = document.getElementById('dashCardioLens-vo2');
+  if (btn4x4) {
     btn4x4.className = lens === '4x4'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnZ2.className = lens === 'z2'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
+      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise border border-white/15'
+      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
     btn4x4.setAttribute('aria-selected', lens === '4x4' ? 'true' : 'false');
+  }
+  if (btnZ2) {
+    btnZ2.className = lens === 'z2'
+      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand border border-white/15'
+      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
     btnZ2.setAttribute('aria-selected', lens === 'z2' ? 'true' : 'false');
+  }
+  if (btnVo2) {
+    btnVo2.className = lens === 'vo2'
+      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15'
+      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
+    btnVo2.setAttribute('aria-selected', lens === 'vo2' ? 'true' : 'false');
   }
 
   const cardioChartEl = document.getElementById('dashChartCardio');
   const cardioLegendEl = document.getElementById('dashCardioLegend');
   const cardioAlertsEl = document.getElementById('dashAlertsCardio');
   const surfacePillsEl = document.getElementById('dashZ2SurfacePills');
+
+  if (lens === 'vo2' && typeof buildCardioVo2Z2Series === 'function') {
+    if (surfacePillsEl) surfacePillsEl.classList.add('hidden');
+    setTxt('dashCardioCardTitle', 'VO2máx & Base Zona 2 • Tendência');
+    const profileObj = getUserProfile();
+    const win = typeof getPeriodWindows === 'function' ? getPeriodWindows(periodKey) : null;
+    const sessAll = Array.isArray(dashboardData.sessions) ? dashboardData.sessions : [];
+    const sessCurr = win && typeof filterByDateWindow === 'function'
+      ? filterByDateWindow(sessAll, 'dateISO', win.currStart, win.currEnd) : sessAll;
+    let series = buildCardioVo2Z2Series(hiitCurr, z2Curr, sessCurr, profileObj, periodKey, bucketizeRecords);
+    let usedFull = false;
+    if (series.buckets.length === 0) {
+      series = buildCardioVo2Z2Series(dashboardData.hiitSessions || [], dashboardData.z2Sessions || [], sessAll, profileObj, 'all', bucketizeRecords);
+      usedFull = series.buckets.length > 0;
+    }
+    const fmt1 = (/** @type {number} */ v) => v.toFixed(1).replace('.', ',');
+    const friend = (series.latestVo2 !== null && typeof lookupFriend2022Vo2Percentile === 'function')
+      ? lookupFriend2022Vo2Percentile(series.latestVo2, computeAgeFromBirthYear(profileObj.birthYear), profileObj.sex) : null;
+    setTxt('dashCardioMainVal', series.latestVo2 !== null ? `${series.latestSource === 'op' ? '~' : ''}${fmt1(series.latestVo2)} ml/kg` : 'Sem VO2');
+    /** @type {Array<string>} */
+    const subParts = [];
+    if (series.peakVo2 !== null) subParts.push(`Pico: ${fmt1(series.peakVo2)}`);
+    if (friend && friend.available) subParts.push(`P${friend.percentile} FRIEND`);
+    if (series.overallRealZ2Pct !== null) subParts.push(`Z2 real: ${series.overallRealZ2Pct}%`);
+    if (series.latestHrr60 !== null) subParts.push(`HRR60: ${series.latestHrr60} bpm`);
+    setTxt('dashCardioSubVal', subParts.length > 0 ? subParts.join(' • ') : `Alvo Z2: ${zones.z2Min}–${zones.z2Max} bpm`);
+    setTxt('dashCardioDeltaBadge', series.deltaVo2 !== null
+      ? `${series.deltaVo2 >= 0 ? '+' : ''}${fmt1(series.deltaVo2)} ml/kg${usedFull ? ' (hist.)' : ''}`
+      : (series.garminCount > 0 ? `${series.garminCount}x Garmin VO2` : 'Base VO2'));
+    if (cardioLegendEl) {
+      cardioLegendEl.innerHTML = `<span class="flex items-center gap-1"><span class="w-2.5 h-0.5 bg-iosEmerald inline-block"></span>Spline: VO2máx (ml/kg)</span><span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-ringStand/60 inline-block"></span>Coluna: Z2 Real (%)</span>`;
+    }
+    if (cardioChartEl) {
+      cardioChartEl.innerHTML = buildDualComboChartSVG(series.buckets, 'realZ2Pct', 'vo2Max', '#00F5EA', '#30D158', 'Sem histórico de VO2máx Garmin ou 4x4 neste período.', '%', { chartId: 'cardio', lineUnit: '' });
+      const entries = series.buckets.map((pt, idx) => ({
+        title: pt.label,
+        ratioX: (idx + 0.5) / Math.max(1, series.buckets.length),
+        rows: [
+          { label: pt.vo2Source === 'garmin' ? 'VO2 Garmin' : (pt.vo2Source === 'op' ? 'VO2 Op.' : 'VO2 (ref.)'), value: pt.vo2Max ? `${fmt1(pt.vo2Max)} ml/kg` : '—', color: '#30D158' },
+          { label: 'Z2 Real', value: pt.z2Valid > 0 ? `${pt.realZ2Pct}% (${pt.z2InZone}/${pt.z2Valid})` : 'Sem Z2', color: '#00F5EA' },
+          { label: 'HRR60', value: pt.hrr60 !== null ? `${pt.hrr60} bpm` : '—', color: '#A4FF00' }
+        ]
+      }));
+      bindDashboardChartInteractions(cardioChartEl, 'cardio', entries, { readoutId: 'dashCardioLiveReadout' });
+    }
+    const vo2Alerts = [];
+    const z2PctTxt = series.overallRealZ2Pct !== null ? `${series.overallRealZ2Pct}%` : '—';
+    if (series.deltaVo2 !== null && series.deltaVo2 <= -1.0 && series.firstVo2 !== null && series.latestVo2 !== null) {
+      vo2Alerts.push({
+        tone: 'amber', icon: 'alert-triangle',
+        title: `VO2máx caiu ${fmt1(Math.abs(series.deltaVo2))} ml/kg (${fmt1(series.firstVo2)} → ${fmt1(series.latestVo2)})`,
+        text: `Z2 real em ${z2PctTxt}. Acumular corridas em ${zones.z2Min}–${zones.z2Max} bpm sem derivar para limiar sustenta a recuperação aeróbica.`
+      });
+    } else if (series.deltaVo2 !== null && series.deltaVo2 >= 0.5 && series.firstVo2 !== null && series.latestVo2 !== null) {
+      vo2Alerts.push({
+        tone: 'emerald', icon: 'trending-up',
+        title: `VO2máx evoluiu +${fmt1(series.deltaVo2)} ml/kg (${fmt1(series.firstVo2)} → ${fmt1(series.latestVo2)})`,
+        text: `Base Z2 real em ${z2PctTxt}${series.latestHrr60 !== null ? ` e HRR60 em ${series.latestHrr60} bpm` : ''}. Mantenha a polarização 80/20.`
+      });
+    } else if (series.latestVo2 !== null) {
+      vo2Alerts.push({
+        tone: 'blue', icon: 'activity',
+        title: `VO2máx estável em ${fmt1(series.latestVo2)} ml/kg${friend && friend.available ? ` (P${friend.percentile} FRIEND)` : ''}`,
+        text: `Aderência Zona 2 real: ${series.overallRealZ2Pct !== null ? `${z2PctTxt} (${series.totalZ2InZone}/${series.totalZ2Valid})` : 'sem corridas Z2'}. Alvo: ${zones.z2Min}–${zones.z2Max} bpm.`
+      });
+    }
+    if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(vo2Alerts);
+    return;
+  }
 
   if (lens === 'z2') {
     setTxt('dashCardioCardTitle', `Zona 2 • Eficiência Mitocondrial (${zones.z2Min}–${zones.z2Max} bpm)`);

@@ -667,3 +667,148 @@ function estimateSessionInternalLoad(session, contextMaps = null, profileInput =
 
   return { load: null, estimatedSrpe: null, source: 'none' };
 }
+
+/**
+ * Builds longitudinal VO2max (Garmin [GVO2:..] with 4x4 operational fallback),
+ * Real Karvonen Zone 2 % compliance, and HRR60 buckets for the Dashboard Cardio VO2 lens.
+ * @param {Array<any>} hiitSessions
+ * @param {Array<any>} z2Sessions
+ * @param {Array<any>} sessionLogs
+ * @param {Partial<UserProfile> | null} [profileInput]
+ * @param {string} [periodKey]
+ * @param {((records: Array<any>, dateKey: string, periodKey: string) => Array<{ label: string, records: Array<any> }>) | null} [bucketizeFn]
+ */
+function buildCardioVo2Z2Series(hiitSessions, z2Sessions, sessionLogs, profileInput = null, periodKey = '12m', bucketizeFn = null) {
+  const profile = sanitizeUserProfile(profileInput || getUserProfile());
+  const zones = computeKarvonenZones(profile);
+  /** @type {Array<{ dateISO: string, gvo2: number | null, opVo2: number | null, z2Valid: boolean, z2InZone: boolean, hrrDrop: number | null }>} */
+  const events = [];
+
+  (Array.isArray(hiitSessions) ? hiitSessions : []).forEach(r => {
+    const iso = String(r && r.dateISO || '').trim();
+    if (!iso) return;
+    const spd = Number(r.speedTiro) || 0;
+    const op = (spd > 0 && typeof computeOperationalVO2 === 'function')
+      ? computeOperationalVO2(spd, Number(r.fcFinal) || 168, profile).vo2MaxEst
+      : null;
+    const hrr = typeof normalizeHrr60 === 'function' ? normalizeHrr60(r) : null;
+    const drop = (hrr && hrr.dropBpm !== null) ? hrr.dropBpm : (Number.isFinite(Number(r.dropBpm)) && Number(r.dropBpm) > 0 ? Number(r.dropBpm) : null);
+    events.push({ dateISO: iso, gvo2: extractVo2TagForLongevity_(r.notes), opVo2: op, z2Valid: false, z2InZone: false, hrrDrop: drop });
+  });
+
+  (Array.isArray(z2Sessions) ? z2Sessions : []).forEach(r => {
+    const iso = String(r && r.dateISO || '').trim();
+    if (!iso) return;
+    const fc = Number(r.fc) || 0;
+    events.push({ dateISO: iso, gvo2: extractVo2TagForLongevity_(r.notes), opVo2: null, z2Valid: fc > 0, z2InZone: fc >= zones.z2Min && fc <= zones.z2Max, hrrDrop: null });
+  });
+
+  (Array.isArray(sessionLogs) ? sessionLogs : []).forEach(s => {
+    const iso = String(s && (s.dateISO || s.date) || '').trim();
+    const gvo2 = iso ? extractVo2TagForLongevity_(s.notes) : null;
+    if (gvo2 !== null) events.push({ dateISO: iso, gvo2, opVo2: null, z2Valid: false, z2InZone: false, hrrDrop: null });
+  });
+
+  events.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+  /** @type {Array<{ label: string, records: Array<any> }>} */
+  let rawBuckets = [];
+  if (typeof bucketizeFn === 'function') {
+    rawBuckets = bucketizeFn(events, 'dateISO', periodKey || '12m');
+  } else {
+    /** @type {Map<string, { label: string, records: Array<any> }>} */
+    const map = new Map();
+    const byMonth = periodKey !== '30d';
+    events.forEach(ev => {
+      const k = byMonth ? ev.dateISO.slice(0, 7) : ev.dateISO;
+      const lbl = byMonth ? `${ev.dateISO.slice(5, 7)}/${ev.dateISO.slice(2, 4)}` : `${ev.dateISO.slice(8, 10)}/${ev.dateISO.slice(5, 7)}`;
+      const cur = map.get(k);
+      if (cur) cur.records.push(ev);
+      else map.set(k, { label: lbl, records: [ev] });
+    });
+    rawBuckets = Array.from(map.values());
+  }
+
+  let totalZ2Valid = 0;
+  let totalZ2InZone = 0;
+  let garminCount = 0;
+  /** @type {Array<{ label: string, vo2Max: number | null, vo2Source: 'garmin' | 'op' | 'carried' | 'none', realZ2Pct: number, z2Valid: number, z2InZone: number, hrr60: number | null, isPR: boolean }>} */
+  const rawSeries = [];
+
+  for (let bi = 0; bi < rawBuckets.length; bi++) {
+    const b = rawBuckets[bi];
+    /** @type {number | null} */
+    let gvo2 = null;
+    /** @type {number | null} */
+    let opVo2 = null;
+    let z2Valid = 0;
+    let z2InZone = 0;
+    let hrrSum = 0;
+    let hrrCnt = 0;
+    const sorted = [...b.records].sort((a, c) => String(a.dateISO || '').localeCompare(String(c.dateISO || '')));
+    for (let si = 0; si < sorted.length; si++) {
+      const rec = sorted[si];
+      if (rec.gvo2 !== null) { gvo2 = rec.gvo2; garminCount++; }
+      if (rec.opVo2 !== null) opVo2 = rec.opVo2;
+      if (rec.z2Valid) {
+        z2Valid++;
+        totalZ2Valid++;
+        if (rec.z2InZone) { z2InZone++; totalZ2InZone++; }
+      }
+      if (rec.hrrDrop !== null && rec.hrrDrop > 0) { hrrSum += rec.hrrDrop; hrrCnt++; }
+    }
+    const vo2Val = gvo2 !== null ? gvo2 : opVo2;
+    /** @type {'garmin' | 'op' | 'carried' | 'none'} */
+    const vo2Source = gvo2 !== null ? 'garmin' : (opVo2 !== null ? 'op' : 'none');
+    const avgHrr = hrrCnt > 0 ? Math.round(hrrSum / hrrCnt) : null;
+    if (vo2Val !== null || z2Valid > 0 || avgHrr !== null) {
+      rawSeries.push({
+        label: b.label,
+        vo2Max: vo2Val !== null ? Number(vo2Val.toFixed(1)) : null,
+        vo2Source,
+        realZ2Pct: z2Valid > 0 ? Math.round((z2InZone / z2Valid) * 100) : 0,
+        z2Valid,
+        z2InZone,
+        hrr60: avgHrr,
+        isPR: false
+      });
+    }
+  }
+
+  const firstKnownVo2 = rawSeries.find(p => p.vo2Max !== null);
+  /** @type {number | null} */
+  let carry = firstKnownVo2 ? firstKnownVo2.vo2Max : null;
+  const buckets = rawSeries.map(p => {
+    if (p.vo2Max !== null) { carry = p.vo2Max; return p; }
+    if (carry !== null) return { ...p, vo2Max: carry, vo2Source: /** @type {'carried'} */ ('carried') };
+    return { ...p, vo2Max: 0 };
+  });
+
+  const vo2Measured = rawSeries.filter(p => p.vo2Max !== null);
+  const firstVo2 = vo2Measured.length > 0 ? vo2Measured[0].vo2Max : null;
+  const latestPt = vo2Measured.length > 0 ? vo2Measured[vo2Measured.length - 1] : null;
+  const latestVo2 = latestPt ? latestPt.vo2Max : null;
+  const peakVo2 = vo2Measured.length > 0 ? Math.max(...vo2Measured.map(p => Number(p.vo2Max))) : null;
+  const deltaVo2 = (firstVo2 !== null && latestVo2 !== null && vo2Measured.length >= 2) ? Number((latestVo2 - firstVo2).toFixed(1)) : null;
+
+  if (peakVo2 !== null && buckets.length >= 2) {
+    for (let i = buckets.length - 1; i >= 0; i--) {
+      if (buckets[i].vo2Max === peakVo2 && buckets[i].vo2Source !== 'carried') { buckets[i].isPR = true; break; }
+    }
+  }
+
+  /** @type {number | null} */
+  let latestHrr60 = null;
+  for (let i = buckets.length - 1; i >= 0; i--) {
+    if (buckets[i].hrr60 !== null) { latestHrr60 = buckets[i].hrr60; break; }
+  }
+
+  return {
+    buckets: firstKnownVo2 ? buckets : [],
+    firstVo2, latestVo2, peakVo2, deltaVo2,
+    latestSource: latestPt ? latestPt.vo2Source : 'none',
+    garminCount,
+    overallRealZ2Pct: totalZ2Valid > 0 ? Math.round((totalZ2InZone / totalZ2Valid) * 100) : null,
+    totalZ2Valid, totalZ2InZone, latestHrr60,
+    z2Min: zones.z2Min, z2Max: zones.z2Max
+  };
+}

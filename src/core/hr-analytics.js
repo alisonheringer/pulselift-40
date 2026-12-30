@@ -403,22 +403,52 @@ function computeWeeklyRingsSummary(data, profileInput, anchorDateInput) {
     }
   });
 
+  const zones = typeof computeKarvonenZones === 'function'
+    ? computeKarvonenZones(profile)
+    : { z2Min: 136, z2Max: 150, restingHr: 51, maxHr: 192 };
+
   let z2Minutes = 0;
+  let z2RawMinutes = 0;
+  let z2ThresholdMinutes = 0;
+  let z2ThresholdCount = 0;
   let z2SessionsCount = 0;
   (data && Array.isArray(data.z2Sessions) ? data.z2Sessions : []).forEach(s => {
     if (!s || !s.dateISO || !inTrailing7Days(s.dateISO)) return;
     z2SessionsCount += 1;
+    let rawMin = 0;
     const explicitMin = Number(s.timeMin);
     if (Number.isFinite(explicitMin) && explicitMin > 0) {
-      z2Minutes += explicitMin;
+      rawMin = explicitMin;
     } else if (Number(s.dist) > 0 && Number(s.speed) > 0) {
-      z2Minutes += (Number(s.dist) / Number(s.speed)) * 60;
+      rawMin = (Number(s.dist) / Number(s.speed)) * 60;
+    }
+    z2RawMinutes += rawMin;
+    const inZoneSec = (s.timeInZoneSec !== null && s.timeInZoneSec !== undefined && s.timeInZoneSec !== '')
+      ? Number(s.timeInZoneSec)
+      : NaN;
+    const fcAvg = (s.fc !== null && s.fc !== undefined && s.fc !== '') ? Number(s.fc) : NaN;
+    const isThresholdRun = Number.isFinite(fcAvg) && fcAvg > (zones.z2Max + 5);
+
+    if (Number.isFinite(inZoneSec) && inZoneSec >= 0) {
+      const effMin = inZoneSec / 60;
+      z2Minutes += effMin;
+      if (isThresholdRun) {
+        z2ThresholdCount += 1;
+        z2ThresholdMinutes += Math.max(0, rawMin - effMin);
+      }
+    } else if (isThresholdRun) {
+      z2ThresholdCount += 1;
+      z2ThresholdMinutes += rawMin;
+    } else {
+      z2Minutes += rawMin;
     }
   });
 
   const forcaCount = hipDates.size;
   const hiitCount = hiitDates.size;
   const z2MinRounded = Math.round(z2Minutes);
+  const z2RawMinRounded = Math.round(z2RawMinutes);
+  const z2ThresholdMinRounded = Math.round(z2ThresholdMinutes);
 
   const ratioFor = (/** @type {number} */ val, /** @type {number} */ target) => target <= 0 ? 1 : Math.min(1.5, val / target);
   const pctFor = (/** @type {number} */ val, /** @type {number} */ target) => target <= 0 ? 100 : Math.min(100, Math.round((val / target) * 100));
@@ -466,6 +496,9 @@ function computeWeeklyRingsSummary(data, profileInput, anchorDateInput) {
     hiitCount,
     hiitTarget,
     z2Minutes: z2MinRounded,
+    z2RawMinutes: z2RawMinRounded,
+    z2ThresholdMinutes: z2ThresholdMinRounded,
+    z2ThresholdCount,
     z2SessionsCount,
     z2MinTarget,
     closedCount,
@@ -491,18 +524,21 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     : Math.floor(Date.now() / 86400000);
 
   const baselineLnValues = [];
+  const rhrBaselineValues = [];
   for (let i = 0; i < hist.length; i++) {
     const rec = hist[i];
     if (!rec) continue;
-    const rmssd = Number(rec.rmssd);
-    if (!Number.isFinite(rmssd) || rmssd <= 0) continue;
     if (today && today.dateISO && rec.dateISO === today.dateISO) continue;
     const d = typeof parseISODateToUtcDays === 'function' ? parseISODateToUtcDays(rec.dateISO) : null;
-    if (d !== null && anchorDays !== null) {
-      const diff = anchorDays - d;
-      if (diff >= 1 && diff <= 7) {
-        baselineLnValues.push(Math.log(rmssd));
-      }
+    const diff = (d !== null && anchorDays !== null) ? (anchorDays - d) : null;
+
+    const rmssd = Number(rec.rmssd);
+    if (Number.isFinite(rmssd) && rmssd > 0 && diff !== null && diff >= 1 && diff <= 7) {
+      baselineLnValues.push(Math.log(rmssd));
+    }
+    const rhr = Number(rec.restingHr);
+    if (Number.isFinite(rhr) && rhr >= 30 && rhr <= 120 && (diff === null || (diff >= 1 && diff <= 60))) {
+      rhrBaselineValues.push(rhr);
     }
   }
 
@@ -524,6 +560,10 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     swcHigh = meanVal + halfSd;
   }
 
+  const rhrBaselineMean = rhrBaselineValues.length >= 2
+    ? Number((rhrBaselineValues.reduce((a, b) => a + b, 0) / rhrBaselineValues.length).toFixed(1))
+    : null;
+
   const latest = today || (hist.length > 0 ? hist[hist.length - 1] : null);
   if (!latest) {
     return {
@@ -536,16 +576,28 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
       swcLow: null,
       swcHigh: null,
       baselineCount: baselineLnValues.length,
-      summary: 'Opcional: registre 1 min de RMSSD ou sono/dor/energia para acompanhar sua prontidão matinal.'
+      todayRestingHr: null,
+      rhrBaselineMean,
+      rhrDeltaBpm: null,
+      rhrBaselineCount: rhrBaselineValues.length,
+      sleepHours: null,
+      summary: 'Opcional: registre 1 min de RMSSD ou sono/FC repouso para acompanhar sua prontidão matinal.'
     };
   }
 
   const rmssdToday = Number(latest.rmssd);
   const todayLnRmssd = (Number.isFinite(rmssdToday) && rmssdToday > 0) ? Math.log(rmssdToday) : null;
+  const rhrTodayRaw = Number(latest.restingHr);
+  const todayRestingHr = (Number.isFinite(rhrTodayRaw) && rhrTodayRaw >= 30 && rhrTodayRaw <= 120) ? Math.round(rhrTodayRaw) : null;
+  const rhrDeltaBpm = (todayRestingHr !== null && rhrBaselineMean !== null)
+    ? Number((todayRestingHr - rhrBaselineMean).toFixed(1))
+    : null;
   const sleepHours = Number(latest.sleepHours);
+  const hasSleep = Number.isFinite(sleepHours) && sleepHours > 0;
   const sleepQuality = Number(latest.sleepQuality);
   const soreness = Number(latest.soreness);
   const energy = Number(latest.energy);
+  const hasEnergy = Number.isFinite(energy) && energy > 0;
 
   let flags = 0;
   const notes = [];
@@ -563,7 +615,21 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     notes.push(`ln(RMSSD) ${todayLnRmssd.toFixed(2)} (calibrando baseline 7d: ${baselineLnValues.length}/3 dias)`);
   }
 
-  if (Number.isFinite(sleepHours) && sleepHours > 0 && sleepHours < 6.5) {
+  if (todayRestingHr !== null) {
+    if (rhrDeltaBpm !== null && rhrDeltaBpm >= 5) {
+      flags += 2;
+      notes.push(`FC repouso elevada (${todayRestingHr} bpm; +${rhrDeltaBpm.toFixed(1).replace('.', ',')} vs. média)`);
+    } else if (rhrDeltaBpm !== null && rhrDeltaBpm >= 3) {
+      flags += 1;
+      notes.push(`FC repouso +${rhrDeltaBpm.toFixed(1).replace('.', ',')} bpm acima da média (${todayRestingHr} bpm)`);
+    } else if (rhrBaselineMean !== null) {
+      notes.push(`FC repouso ${todayRestingHr} bpm (média ${rhrBaselineMean.toFixed(0)})`);
+    } else {
+      notes.push(`FC repouso ${todayRestingHr} bpm`);
+    }
+  }
+
+  if (hasSleep && sleepHours < 6.5) {
     flags += 1;
     notes.push(`sono curto (${sleepHours.toFixed(1).replace('.', ',')}h)`);
   }
@@ -575,7 +641,7 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     flags += 1;
     notes.push(`dor muscular elevada (${soreness}/5)`);
   }
-  if (Number.isFinite(energy) && energy > 0 && energy <= 2) {
+  if (hasEnergy && energy <= 2) {
     flags += 1;
     notes.push(`energia reduzida (${energy}/5)`);
   }
@@ -583,7 +649,7 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
   let status = 'verde';
   let label = 'Prontidão Verde';
   let tone = 'emerald';
-  if (todayLnRmssd === null && !Number.isFinite(sleepHours) && !Number.isFinite(energy)) {
+  if (todayLnRmssd === null && todayRestingHr === null && !hasSleep && !hasEnergy) {
     status = 'sem_dados';
     label = 'Sem leitura matinal';
     tone = 'neutral';
@@ -607,6 +673,11 @@ function computeMorningReadinessStatus(readinessHistory, todayReading = null, an
     swcLow: swcLow !== null ? Number(swcLow.toFixed(3)) : null,
     swcHigh: swcHigh !== null ? Number(swcHigh.toFixed(3)) : null,
     baselineCount: baselineLnValues.length,
+    todayRestingHr,
+    rhrBaselineMean,
+    rhrDeltaBpm,
+    rhrBaselineCount: rhrBaselineValues.length,
+    sleepHours: hasSleep ? Number(sleepHours.toFixed(1)) : null,
     summary: notes.length > 0 ? notes.join(' • ') : 'Sinais matinais dentro do padrão habitual.'
   };
 }

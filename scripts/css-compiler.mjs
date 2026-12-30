@@ -637,26 +637,28 @@ img, svg, video, canvas {
   to { transform: rotate(360deg); }
 }`;
 
+const ALIAS_PREFIXES = 'uvwx';
 const ALIAS_BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /**
+ * Generates deterministic 2-char utility aliases (u0..xZ = 248 slots, then y00+).
  * @param {number} idx
  * @returns {string}
  */
 function formatUtilityAlias(idx) {
-  let n = idx;
-  let s = '';
-  do {
-    s = ALIAS_BASE62[n % 62] + s;
-    n = Math.floor(n / 62);
-  } while (n > 0);
-  return 'u' + s;
+  const pIdx = Math.floor(idx / 62);
+  const cIdx = idx % 62;
+  if (pIdx < ALIAS_PREFIXES.length) {
+    return ALIAS_PREFIXES[pIdx] + ALIAS_BASE62[cIdx];
+  }
+  return 'y' + String(idx - ALIAS_PREFIXES.length * 62);
 }
 
 /**
- * Scans srcDir for literal class="..." token frequencies and classes touched by JS selectors/classList.
+ * Scans srcDir for class="..." / className="..." token frequencies, JS-referenced classes,
+ * and tokens used outside static class attributes.
  * @param {string} srcDir
- * @returns {{ freq: Map<string, number>, preserved: Set<string> }}
+ * @returns {{ freq: Map<string, number>, preserved: Set<string>, usedOutsideStatic: Set<string> }}
  */
 function collectStaticClassStats(srcDir) {
   /** @type {Map<string, number>} */
@@ -667,6 +669,20 @@ function collectStaticClassStats(srcDir) {
     'sm:hidden', 'md:hidden', 'lg:hidden', 'sm:block', 'md:block', 'lg:block',
     'sm:flex', 'md:flex', 'lg:flex', 'sm:grid', 'md:grid', 'lg:grid'
   ]);
+  /** @type {Set<string>} */
+  const usedOutsideStatic = new Set();
+
+  /** @param {string} body */
+  const countTokens = (body) => {
+    const segs = body.split(/\$\{[^}]*\}/g);
+    for (const seg of segs) {
+      for (const tok of seg.split(/\s+/)) {
+        if (tok && /^[a-zA-Z0-9_:./\[\]-]+$/.test(tok)) {
+          freq.set(tok, (freq.get(tok) || 0) + 1);
+        }
+      }
+    }
+  };
 
   /** @param {string} dir */
   function walk(dir) {
@@ -676,15 +692,11 @@ function collectStaticClassStats(srcDir) {
         walk(full);
       } else if (full.endsWith('.html') || full.endsWith('.js')) {
         const text = fs.readFileSync(full, 'utf8');
-        for (const m of text.matchAll(/\bclass="([^"]+)"/g)) {
-          const segs = m[1].split(/\$\{[^}]*\}/g);
-          for (const seg of segs) {
-            for (const tok of seg.split(/\s+/)) {
-              if (tok && /^[a-zA-Z0-9_:./\[\]-]+$/.test(tok)) {
-                freq.set(tok, (freq.get(tok) || 0) + 1);
-              }
-            }
-          }
+        for (const m of text.matchAll(/\bclass="([^"]+)"/g)) countTokens(m[1]);
+        for (const m of text.matchAll(/\bclassName\s*=\s*'([^']+)'/g)) countTokens(m[1]);
+        for (const m of text.matchAll(/\b(?:card|title|badge|cls)\s*:\s*'([^']{12,})'/g)) countTokens(m[1]);
+        for (const m of text.matchAll(/[?:]\s*'([^']{18,})'/g)) {
+          if (/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(m[1])) countTokens(m[1]);
         }
         if (full.endsWith('.js')) {
           for (const m of text.matchAll(/querySelector(?:All)?\(['"`]([^'"`]+)['"`]\)/g)) {
@@ -693,29 +705,41 @@ function collectStaticClassStats(srcDir) {
           for (const m of text.matchAll(/classList\.(?:add|remove|toggle|contains)\(([^)]+)\)/g)) {
             for (const c of m[1].matchAll(/['"`]([^'"`]+)['"`]/g)) preserved.add(c[1]);
           }
+          // Strip regions that applyUtilityAliases rewrites; anything remaining in JS needs original selector kept
+          const stripped = text
+            .replace(/\bclass="([^"]+)"/g, '')
+            .replace(/\bclassName\s*=\s*'([^']+)'/g, '')
+            .replace(/\b(?:card|title|badge|cls)\s*:\s*'([^']{12,})'/g, '')
+            .replace(/[?:]\s*'([^']{18,})'/g, (f, b) => (/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(b) ? '' : f));
+          for (const m of stripped.matchAll(/['"`]([^'"`]+)['"`]/g)) {
+            for (const tok of m[1].split(/\s+/)) {
+              if (tok && /^[a-zA-Z0-9_:./\[\]-]+$/.test(tok)) usedOutsideStatic.add(tok);
+            }
+          }
         }
       }
     }
   }
 
   walk(srcDir);
-  return { freq, preserved };
+  return { freq, preserved, usedOutsideStatic };
 }
 
 /**
- * Replaces utility tokens with deterministic short aliases ONLY inside literal class="..." attributes
- * (never touching ${...} interpolations or non-class JS strings).
+ * Replaces utility tokens with deterministic short aliases inside class="...", className='...',
+ * and style-map string entries (never touching ${...} interpolations).
  * @param {string} text
  * @param {Map<string, string>} aliasMap
  * @returns {string}
  */
 export function applyUtilityAliases(text, aliasMap) {
   if (!aliasMap || aliasMap.size === 0) return text;
-  return String(text || '').replace(/\bclass="([^"]+)"/g, (full, body) => {
+  /** @param {string} body */
+  const rewriteBody = (body) => {
     const parts = body.split(/(\$\{[^}]*\})/g);
     let changed = false;
     const mapped = parts.map((/** @type {string} */ seg, /** @type {number} */ idx) => {
-      if (idx % 2 === 1) return seg; // preserve ${...} verbatim
+      if (idx % 2 === 1) return seg;
       return seg.replace(/[a-zA-Z0-9_:./\[\]-]+/g, (/** @type {string} */ tok) => {
         const al = aliasMap.get(tok);
         if (al) {
@@ -725,8 +749,29 @@ export function applyUtilityAliases(text, aliasMap) {
         return tok;
       });
     });
-    return changed ? `class="${mapped.join('')}"` : full;
+    return { changed, out: mapped.join('') };
+  };
+
+  let res = String(text || '').replace(/\bclass="([^"]+)"/g, (full, body) => {
+    const r = rewriteBody(body);
+    return r.changed ? `class="${r.out}"` : full;
   });
+  res = res.replace(/\bclassName='([^']+)'/g, (full, body) => {
+    const r = rewriteBody(body);
+    return r.changed ? `className='${r.out}'` : full;
+  });
+  res = res.replace(/\b(card|title|badge|cls):'([^']{12,})'/g, (full, key, body) => {
+    if (!/\b(?:bg-|text-|p-|px-|py-|rounded-|border-|flex|grid)/.test(body)) return full;
+    const r = rewriteBody(body);
+    return r.changed ? `${key}:'${r.out}'` : full;
+  });
+  res = res.replace(/([?:])'([^']{18,})'/g, (full, op, body) => {
+    if (!/\b(?:bg-|text-|px-|py-|rounded-|border-|h-11|w-11|font-mono)/.test(body)) return full;
+    if (/[<>]|https?:/.test(body)) return full;
+    const r = rewriteBody(body);
+    return r.changed ? `${op}'${r.out}'` : full;
+  });
+  return res;
 }
 
 /**
@@ -803,18 +848,24 @@ export function compileUtilitiesCSS(srcDir, options = {}) {
 
   /** @type {Map<string, string>} */
   const aliasMap = new Map();
+  /** @type {Set<string>} */
+  let usedOutsideStatic = new Set();
   if (enableAliases) {
-    const { freq, preserved } = collectStaticClassStats(srcDir);
+    const stats = collectStaticClassStats(srcDir);
+    const freq = stats.freq;
+    const preserved = stats.preserved;
+    usedOutsideStatic = stats.usedOutsideStatic;
     const candidates = entries
       .map(e => ({ tok: e.fullToken, count: freq.get(e.fullToken) || 0 }))
-      .filter(c => !preserved.has(c.tok) && c.count >= 2 && c.tok.length >= 5)
-      .sort((a, b) => (b.count * (b.tok.length - 3)) - (a.count * (a.tok.length - 3)));
+      .filter(c => !preserved.has(c.tok) && c.count >= 2 && c.tok.length >= 4)
+      .sort((a, b) => (b.count * (b.tok.length - 2)) - (a.count * (a.tok.length - 2)));
 
     let aliasIdx = 0;
     for (const c of candidates) {
       const al = formatUtilityAlias(aliasIdx);
+      const keepOrig = usedOutsideStatic.has(c.tok);
       const grossSave = c.count * (c.tok.length - al.length);
-      const cssCost = al.length + 3; // ".uX,"
+      const cssCost = keepOrig ? (al.length + 3) : -(c.tok.length - al.length);
       if (grossSave > cssCost) {
         aliasMap.set(c.tok, al);
         aliasIdx += 1;
@@ -826,22 +877,25 @@ export function compileUtilitiesCSS(srcDir, options = {}) {
     const suffix = compiled.suffix || '';
     const origSel = '.' + escapeSelector(fullToken) + suffix;
     const al = aliasMap.get(fullToken);
-    const buildSel = (/** @type {string} */ pseudo) => (
-      al ? `.${al}${suffix}${pseudo},${origSel}${pseudo}` : `${origSel}${pseudo}`
-    );
+    const keepOrig = !al || usedOutsideStatic.has(fullToken);
+    const buildSel = (/** @type {string} */ pseudo) => {
+      if (!al) return `${origSel}${pseudo}`;
+      return keepOrig ? `.${al}${suffix}${pseudo},${origSel}${pseudo}` : `.${al}${suffix}${pseudo}`;
+    };
+    const decl = compiled.decl.replace(/:\s+/g, ':').replace(/,\s+/g, ',');
 
     let rule = '';
     if (state === 'hover') {
-      const hoverInner = `${buildSel(':hover')} { ${compiled.decl} }`;
-      rule = bp ? `@media (hover: hover) and (pointer: fine) { ${hoverInner} }` : hoverInner;
+      const hoverInner = `${buildSel(':hover')}{${decl}}`;
+      rule = bp ? `@media (hover: hover) and (pointer: fine){${hoverInner}}` : hoverInner;
     } else if (state === 'focus') {
-      rule = `${buildSel(':focus')} { ${compiled.decl} }`;
+      rule = `${buildSel(':focus')}{${decl}}`;
     } else if (state === 'active') {
-      rule = `${buildSel(':active')} { ${compiled.decl} }`;
+      rule = `${buildSel(':active')}{${decl}}`;
     } else if (state === 'selection') {
-      rule = `${buildSel('::selection')} { ${compiled.decl} }`;
+      rule = `${buildSel('::selection')}{${decl}}`;
     } else {
-      rule = `${buildSel('')} { ${compiled.decl} }`;
+      rule = `${buildSel('')}{${decl}}`;
     }
 
     if (bp) {

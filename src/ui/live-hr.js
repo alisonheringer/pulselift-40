@@ -3,6 +3,20 @@
 
 /** @type {any} */
 let bleHrControllerInstance = null;
+/** @type {'ativo' | 'passivo'} */
+let liveHrrProtocol = 'ativo';
+
+/** @returns {'ativo' | 'passivo'} */
+function getLiveHrrProtocol() {
+  return liveHrrProtocol === 'passivo' ? 'passivo' : 'ativo';
+}
+
+/** @param {string} proto */
+function setLiveHrrProtocol(proto) {
+  liveHrrProtocol = proto === 'passivo' ? 'passivo' : 'ativo';
+  renderLiveHrPanel();
+  if (typeof updateHiitAnalysis === 'function') updateHiitAnalysis();
+}
 /** @type {LiveHrState} */
 let liveHrState = {
   status: 'idle',
@@ -204,7 +218,7 @@ async function finishLiveBleSessionAndAutoFill() {
     appState.liveBleTelemetry.hiit = {
       hrSource: 'ble',
       hrr60Fonte: (hrr && hrr.available) ? 'ble' : 'manual',
-      hrr60Protocolo: 'ativo',
+      hrr60Protocolo: getLiveHrrProtocol(),
       fcPico: zoneSummary.maxHr,
       intervalPeaks: peaksInfo.serialized,
       timeAbove85s: zoneSummary.timeAbove85Sec
@@ -343,11 +357,19 @@ function renderLiveHrPanel() {
           </div>
         </div>
 
-        <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400">
+        <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-zinc-400 flex-wrap">
           <span>Amostras: <strong class="text-white tabular-nums">${liveHrState.samples.length}</strong>${mode === '4x4' ? ` • Tiros: <strong class="text-white tabular-nums">${liveHrState.intervalMarks.length}</strong>` : ''}</span>
-          <span id="liveHrr60Status" aria-live="polite" class="${isMeasuringHrr ? 'text-ringStand font-bold' : (hrrReadyResult ? 'text-iosEmerald font-bold' : 'text-zinc-400')}">
-            ${isMeasuringHrr ? 'HRR60: Medindo…' : (hrrReadyResult ? `HRR60 pronto (-${hrrReadyResult.dropBpm} bpm)` : 'HRR60: pronto para marcar')}
-          </span>
+          <div class="flex items-center gap-1.5">
+            ${mode === '4x4' ? `
+              <div class="inline-flex bg-black/60 p-0.5 rounded-lg" role="group" aria-label="Protocolo HRR60">
+                <button type="button" data-act="setLiveHrrProtocol" data-arg="ativo" class="px-2 py-1 rounded text-[11px] font-mono font-bold ${getLiveHrrProtocol() === 'ativo' ? 'bg-iosInput text-ringStand' : 'text-zinc-400'}">Ativo</button>
+                <button type="button" data-act="setLiveHrrProtocol" data-arg="passivo" class="px-2 py-1 rounded text-[11px] font-mono font-bold ${getLiveHrrProtocol() === 'passivo' ? 'bg-iosInput text-iosAmber' : 'text-zinc-400'}">Passivo</button>
+              </div>
+            ` : ''}
+            <span id="liveHrr60Status" aria-live="polite" class="${isMeasuringHrr ? 'text-ringStand font-bold' : (hrrReadyResult ? 'text-iosEmerald font-bold' : 'text-zinc-400')}">
+              ${isMeasuringHrr ? 'HRR60: Medindo…' : (hrrReadyResult ? `HRR60 pronto (-${hrrReadyResult.dropBpm} bpm)` : 'HRR60: pronto para marcar')}
+            </span>
+          </div>
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">

@@ -224,9 +224,15 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   const lastFriend = (effectiveVo2 > 0 && typeof lookupFriend2022Vo2Percentile === 'function')
     ? lookupFriend2022Vo2Percentile(effectiveVo2, computeAgeFromBirthYear(profileObj.birthYear), profileObj.sex)
     : null;
+  const lastHiitQual = (lastHiit && typeof analyzeHiitSessionQuality === 'function')
+    ? analyzeHiitSessionQuality(lastHiit, profileObj)
+    : null;
+  const hiitQualSuffix = lastHiitQual && lastHiitQual.hasData
+    ? `${lastHiitQual.timeAbove85Min !== null ? ` • ≥85%: ${lastHiitQual.timeAbove85Min.toFixed(1).replace('.', ',')}m` : ''}${lastHiitQual.peaksLabel ? ` • Tiros: ${lastHiitQual.peaksLabel}` : ''}`
+    : '';
   setTxt('dashCardioMainVal', lastHiit ? `${lastHiit.speedTiro.toFixed(1).replace('.', ',')} km/h` : 'Sem registros');
   setTxt('dashCardioSubVal', lastHiit
-    ? `${lastDropVal !== null ? `Queda HRR60: ${Math.round(lastDropVal)} bpm` : 'HRR60: —'}${effectiveVo2 > 0 ? ` • VO2 ${garminVo2Last !== null ? '' : '~'}${effectiveVo2.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
+    ? `${lastDropVal !== null ? `Queda HRR60: ${Math.round(lastDropVal)} bpm` : 'HRR60: —'}${effectiveVo2 > 0 ? ` • VO2 ${garminVo2Last !== null ? '' : '~'}${effectiveVo2.toFixed(1).replace('.', ',')}${lastFriend && lastFriend.available ? ` (P${lastFriend.percentile} FRIEND)` : ''}` : ''}${hiitQualSuffix} • ${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`
     : 'Aguardando sessões');
 
   if (hiitPrev.length > 0 && hiitCurr.length > 0) {

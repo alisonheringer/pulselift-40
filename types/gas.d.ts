@@ -161,6 +161,25 @@ interface GasDoGetEvent {
   parameter?: Record<string, string>;
 }
 
+interface GasMailOptions {
+  to: string;
+  subject: string;
+  body?: string;
+  htmlBody?: string;
+}
+
+interface GasMailApp {
+  sendEmail(options: GasMailOptions): void;
+}
+
+interface GasUser {
+  getEmail(): string;
+}
+
+interface GasSession {
+  getEffectiveUser(): GasUser;
+}
+
 declare const PropertiesService: GasPropertiesService;
 declare const ContentService: GasContentService;
 declare const Utilities: GasUtilities;
@@ -169,3 +188,5 @@ declare const CacheService: GasCacheService;
 declare const SpreadsheetApp: GasSpreadsheetApp;
 declare const DriveApp: GasDriveApp;
 declare const ScriptApp: GasScriptApp;
+declare const MailApp: GasMailApp;
+declare const Session: GasSession;

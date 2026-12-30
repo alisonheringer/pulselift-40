@@ -617,14 +617,24 @@ function buildBisetCardElement(bisetNum, group) {
        </button>`
     : '';
 
+  const stagnatedSet = new Set(
+    (typeof detectMachineStagnation === 'function' && typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.hypertrophySessions))
+      ? detectMachineStagnation(dashboardData.hypertrophySessions, 3, 14).map(x => String(x.machine || '').toLowerCase())
+      : []
+  );
+
   let rowsHTML = '';
   group.forEach((s) => {
     const isPR = isSetHistoricalPR(s);
+    const isPlateau = stagnatedSet.has(String(s.machine || '').toLowerCase());
     const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(s.machine) : 'machine';
     const isBodyweight = eqType === 'bodyweight';
     const safeMachineLabel = escapeHtml(s.machine);
     const progressionPill = s.badge
       ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
+      : '';
+    const plateauPill = isPlateau
+      ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-iosAmber/15 text-iosAmber border border-iosAmber/40">Platô</span>`
       : '';
     const eqPill = isBodyweight
       ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/15 text-ringStand border border-ringStand/30">BW</span>`
@@ -669,6 +679,7 @@ function buildBisetCardElement(bisetNum, group) {
               <div class="flex items-center gap-1">
                 ${eqPill}
                 ${prPill}
+                ${plateauPill}
                 ${progressionPill}
               </div>
             </div>
@@ -784,7 +795,58 @@ function renderBisets() {
     container.appendChild(buildBisetCardElement(bisetNum, bisetGroups[bisetNum]));
   });
 
+  if (typeof renderHypertrophyActionStrip === 'function') renderHypertrophyActionStrip();
   safeCreateIcons(container);
+}
+
+function renderHypertrophyActionStrip() {
+  const strip = document.getElementById('hypertrophyActionStrip');
+  if (!strip) return;
+  /** @type {Array<string>} */
+  const chips = [];
+
+  /** @type {Array<string>} */
+  const readyPlus5 = [];
+  const seenReady = new Set();
+  (appState.sets || []).forEach(s => {
+    if (!s || !s.machine) return;
+    const key = String(s.machine).toLowerCase();
+    if (seenReady.has(key)) return;
+    if (Number(s.lastR) >= 12) {
+      seenReady.add(key);
+      readyPlus5.push(s.machine);
+    }
+  });
+  if (readyPlus5.length > 0) {
+    chips.push(`<span class="text-[11px] font-mono font-bold px-2 py-1 rounded-lg bg-ringExercise/15 text-ringExercise border border-ringExercise/30">+5 kg pronto: ${escapeHtml(readyPlus5.slice(0, 3).join(', '))}${readyPlus5.length > 3 ? ` +${readyPlus5.length - 3}` : ''}</span>`);
+  }
+
+  const hipHist = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.hypertrophySessions))
+    ? dashboardData.hypertrophySessions
+    : [];
+  if (typeof detectMachineStagnation === 'function' && hipHist.length > 0) {
+    const stag = detectMachineStagnation(hipHist, 3, 14);
+    if (stag.length > 0) {
+      chips.push(`<span class="text-[11px] font-mono font-bold px-2 py-1 rounded-lg bg-iosAmber/15 text-iosAmber border border-iosAmber/30">Platô: ${escapeHtml(stag.slice(0, 2).map(x => x.machine).join(', '))}</span>`);
+    }
+  }
+  if (typeof computeWeeklyMuscleVolume === 'function' && hipHist.length > 0) {
+    const vol7 = computeWeeklyMuscleVolume(hipHist, null, appState.machineAxisOverrides || {}, 28);
+    const zeroAxes = (vol7 && Array.isArray(vol7.groups) ? vol7.groups : [])
+      .filter(g => g.totalSets === 0 && (g.key === 'calves' || g.key === 'core' || g.key === 'hip' || g.key === 'pull_v' || g.key === 'pull_h'))
+      .map(g => g.label);
+    if (zeroAxes.length > 0) {
+      chips.push(`<span class="text-[11px] font-mono font-semibold px-2 py-1 rounded-lg bg-white/5 text-zinc-300 border border-white/10">Zerados (28d): ${escapeHtml(zeroAxes.slice(0, 3).join(', '))}</span>`);
+    }
+  }
+
+  if (chips.length === 0) {
+    strip.classList.add('hidden');
+    strip.innerHTML = '';
+    return;
+  }
+  strip.classList.remove('hidden');
+  strip.innerHTML = chips.join('');
 }
 
 /** @param {number} bisetNum */

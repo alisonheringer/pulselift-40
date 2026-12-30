@@ -73,6 +73,12 @@ function dispatchDeclarativeClick(el) {
     case 'setZone2Surface':
       if (typeof setZone2Surface === 'function') setZone2Surface(arg);
       break;
+    case 'applyZ2PreRunTarget':
+      if (typeof applyZ2PreRunTarget === 'function') applyZ2PreRunTarget();
+      break;
+    case 'setLiveHrrProtocol':
+      if (typeof setLiveHrrProtocol === 'function') setLiveHrrProtocol(arg);
+      break;
     case 'stepBioField':
       if (typeof stepBioField === 'function') stepBioField(arg, parseFloat(arg2), parseInt(arg3, 10));
       break;

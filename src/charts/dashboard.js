@@ -295,12 +295,18 @@ function renderDashboardWeeklyRings() {
           <text x="44" y="47" text-anchor="middle" fill="#F5F5F7" font-size="13" font-weight="800" font-family="ui-monospace, monospace">${summary.closedCount}/3</text>
         </svg>
         <div class="grid grid-cols-3 gap-2 flex-1 min-w-0">
-          ${summary.rings.map(r => `
+          ${summary.rings.map(r => {
+            const subZ2 = (r.key === 'z2' && summary.z2ThresholdMinutes > 0)
+              ? `<div class="text-[11px] font-mono text-iosAmber truncate mt-0.5">+${summary.z2ThresholdMinutes}m limiar</div>`
+              : '';
+            return `
             <div class="bg-black/45 rounded-xl px-2 py-2">
               <div class="text-[11px] font-bold truncate" style="color:${escapeHtml(r.color)}">${escapeHtml(r.label)}</div>
               <div class="text-xs font-mono font-extrabold text-white tabular-nums mt-0.5">${r.value}/${r.target}${escapeHtml(r.unit)}</div>
+              ${subZ2}
             </div>
-          `).join('')}
+          `;
+          }).join('')}
         </div>
       </div>
     </div>
@@ -321,24 +327,34 @@ function renderDashboardVolumeAndSrpe() {
       28
     );
     const fmtSets = (/** @type {number} */ v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
-    const activeGroups = vol.groups
-      .filter(g => g.totalSets > 0)
-      .sort((a, b) => b.hardSets - a.hardSets);
+    const allGroups = vol.groups.slice().sort((a, b) => b.hardSets - a.hardSets);
+    const byKey = (/** @type {string} */ k) => {
+      const g = vol.groups.find(x => x.key === k);
+      return g ? Number(g.rawHardSets || 0) : 0;
+    };
+    const pushSets = byKey('push_h') + byKey('push_v');
+    const pullSets = byKey('pull_h') + byKey('pull_v');
+    const quadSets = byKey('quad');
+    const hipSets = byKey('hip');
+    const pushPullRatio = pullSets > 0 ? Number((pushSets / pullSets).toFixed(1)) : (pushSets > 0 ? 9.9 : null);
+    const quadHipRatio = hipSets > 0 ? Number((quadSets / hipSets).toFixed(1)) : (quadSets > 0 ? 9.9 : null);
+    const ppWarn = pushPullRatio !== null && pushPullRatio > 1.5;
 
-    const rowsHtml = activeGroups.length > 0
-      ? activeGroups.map(g => {
+    const rowsHtml = vol.totalSets > 0
+      ? allGroups.map(g => {
           const pct = Math.min(100, Math.round((g.hardSets / 20) * 100));
-          const barColor = g.status === 'optimal'
-            ? 'bg-iosEmerald'
-            : (g.status === 'high' ? 'bg-ringMoveFill' : 'bg-iosAmber');
-          const txtColor = g.status === 'optimal'
-            ? 'text-iosEmerald'
-            : (g.status === 'high' ? 'text-ringMoveText' : 'text-iosAmber');
+          const isZero = g.totalSets === 0;
+          const barColor = isZero
+            ? 'bg-white/10'
+            : (g.status === 'optimal' ? 'bg-iosEmerald' : (g.status === 'high' ? 'bg-ringMoveFill' : 'bg-iosAmber'));
+          const txtColor = isZero
+            ? 'text-zinc-400'
+            : (g.status === 'optimal' ? 'text-iosEmerald' : (g.status === 'high' ? 'text-ringMoveText' : 'text-iosAmber'));
           return `
             <div class="space-y-1">
               <div class="flex items-center justify-between text-[11px] font-mono">
-                <span class="text-zinc-200 truncate">${escapeHtml(g.label)}</span>
-                <span class="${txtColor} font-bold tabular-nums">${fmtSets(g.hardSets)} / 10–20</span>
+                <span class="${isZero ? 'text-zinc-400' : 'text-zinc-200'} truncate">${escapeHtml(g.label)}</span>
+                <span class="${txtColor} font-bold tabular-nums">${isZero ? '0 (zerado)' : `${fmtSets(g.hardSets)} / 10–20`}</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                 <div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div>
@@ -348,6 +364,13 @@ function renderDashboardVolumeAndSrpe() {
         }).join('')
       : '<p class="text-xs text-zinc-400">Sem séries nos últimos 28 dias.</p>';
 
+    const ratioFooter = vol.totalSets > 0
+      ? `<div class="pt-2 border-t border-white/10 flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono">
+          <span class="${ppWarn ? 'text-iosAmber font-bold' : 'text-zinc-300'}">Emp:Pux ${pushSets}:${pullSets}${pushPullRatio !== null && pushPullRatio < 9.9 ? ` (${pushPullRatio.toFixed(1).replace('.', ',')}:1)` : ''}</span>
+          <span class="text-zinc-300">Quad:Post ${quadSets}:${hipSets}${quadHipRatio !== null && quadHipRatio < 9.9 ? ` (${quadHipRatio.toFixed(1).replace('.', ',')}:1)` : ''}</span>
+        </div>`
+      : '';
+
     volEl.innerHTML = `
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5 h-full">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
@@ -355,11 +378,12 @@ function renderDashboardVolumeAndSrpe() {
             <span class="text-[11px] font-bold uppercase tracking-wider text-ringMoveText flex items-center gap-1">
               <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i> Volume Semanal (28d)
             </span>
-            <p class="text-[11px] text-zinc-400">Média/sem • RIR ≤ 3 • 10–20/sem</p>
+            <p class="text-[11px] text-zinc-400">Média/sem • todos os eixos • meta 10–20</p>
           </div>
           <span class="text-xs font-mono font-extrabold text-white bg-white/5 px-2 py-1 rounded-lg border border-white/10 tabular-nums shrink-0">${fmtSets(vol.totalHardSets)}/sem</span>
         </div>
-        <div class="space-y-2">${rowsHtml}</div>
+        <div class="space-y-1.5">${rowsHtml}</div>
+        ${ratioFooter}
       </div>
     `;
   }
@@ -369,21 +393,39 @@ function renderDashboardVolumeAndSrpe() {
 
   if (srpeEl && typeof computeSessionRpeLoad === 'function') {
     const fmtUa = (/** @type {number} */ v) => `${v.toLocaleString('pt-BR')} UA`;
-    const load = computeSessionRpeLoad(dashboardData.sessions || [], anchorDate);
+    const load = computeSessionRpeLoad(dashboardData.sessions || [], anchorDate, {
+      includeEstimated: true,
+      hiitSessions: dashboardData.hiitSessions || [],
+      z2Sessions: dashboardData.z2Sessions || [],
+      profile: getUserProfile()
+    });
     const deltaTxt = load.deltaPctVs4w !== null
       ? `${load.deltaPctVs4w >= 0 ? '+' : ''}${load.deltaPctVs4w.toFixed(1).replace('.', ',')}% vs. 4 sem.`
       : 'Aguardando 4 sem.';
     const monoTxt = load.monotony !== null ? load.monotony.toFixed(2).replace('.', ',') : '—';
     const strainTxt = load.strain !== null ? fmtUa(load.strain) : '—';
+    const sourceSub = load.estimatedIn28d > 0
+      ? (load.srpeIn28d > 0 ? 'sRPE + Garmin est. (7d/28d)' : 'Garmin TRIMP/Load est. (7d/28d)')
+      : 'sRPE × min • Foster (7d/28d)';
+
+    const readinessHist = Array.isArray(dashboardData.readinessHistory) ? dashboardData.readinessHistory : [];
+    const mr = (typeof computeMorningReadinessStatus === 'function' && readinessHist.length > 0)
+      ? computeMorningReadinessStatus(readinessHist)
+      : null;
+    const rhrTxt = mr && mr.todayRestingHr !== null
+      ? `${mr.todayRestingHr} bpm${mr.rhrBaselineMean !== null ? ` (méd ${mr.rhrBaselineMean.toFixed(0)})` : ''}`
+      : '—';
+    const sleepTxt = mr && mr.sleepHours !== null ? `${mr.sleepHours.toFixed(1).replace('.', ',')}h` : '—';
+    const mrTone = mr && mr.tone === 'red' ? 'text-ringMoveText' : (mr && mr.tone === 'amber' ? 'text-iosAmber' : 'text-iosEmerald');
 
     srpeEl.innerHTML = `
       <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5 h-full">
         <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
           <div>
             <span class="text-[11px] font-bold uppercase tracking-wider text-ringStand flex items-center gap-1">
-              <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Carga sRPE &amp; Monotonia
+              <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Carga sRPE &amp; Prontidão
             </span>
-            <p class="text-[11px] text-zinc-400">sRPE × min • Foster (7d/28d)</p>
+            <p class="text-[11px] text-zinc-400">${sourceSub}</p>
           </div>
           <span class="text-[11px] font-mono font-bold text-zinc-300 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">${escapeHtml(deltaTxt)}</span>
         </div>
@@ -393,6 +435,12 @@ function renderDashboardVolumeAndSrpe() {
           ${tile('', 'Monotonia', monoTxt)}
           ${tile('', 'Strain (7d)', strainTxt)}
           ${tile('col-span-2 flex justify-between items-center', 'Carga 28d', load.hasData ? fmtUa(load.total28d) : '—')}
+          ${mr && mr.status !== 'sem_dados'
+            ? `<div class="col-span-2 bg-black/45 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono">
+                <span class="${mrTone} font-bold">${escapeHtml(mr.label)}</span>
+                <span class="text-zinc-300 tabular-nums">RHR ${escapeHtml(rhrTxt)} • Sono ${escapeHtml(sleepTxt)}</span>
+              </div>`
+            : ''}
         </div>
       </div>
     `;

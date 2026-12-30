@@ -440,3 +440,230 @@ function computeLongevityBenchmarks(input) {
     }
   };
 }
+
+/**
+ * V2.2 Pre-run Zone 2 speed/pace prescription separated by surface ('esteira' vs 'rua').
+ * Uses recent Z2 runs to compute concrete starting speed/pace that stays inside Karvonen Z2.
+ * @param {Array<any>} z2Sessions
+ * @param {'esteira' | 'rua' | string} [surface]
+ * @param {Partial<UserProfile> | null} [profileInput]
+ */
+function computeZone2PreRunTarget(z2Sessions, surface = 'esteira', profileInput = null) {
+  const zones = computeKarvonenZones(profileInput || getUserProfile());
+  const targetHr = Math.round((zones.z2Min + zones.z2Max) / 2);
+  const cleanSurface = surface === 'rua' ? 'rua' : 'esteira';
+  const list = Array.isArray(z2Sessions) ? z2Sessions : [];
+
+  const detectSurface = (/** @type {any} */ rec) => {
+    const notes = String((rec && rec.notes) || '');
+    if (/\b(rua|outdoor|asfalto|parque|externa|estrada|trilha)\b/i.test(notes)) return 'rua';
+    if (/\b(esteira|treadmill|1%)\b/i.test(notes)) return 'esteira';
+    return 'esteira';
+  };
+
+  const validAll = list.filter(r => r && Number(r.speed) > 0 && Number(r.fc) > 0);
+  const surfaceMatched = validAll.filter(r => detectSurface(r) === cleanSurface);
+  const pool = (surfaceMatched.length > 0 ? surfaceMatched : validAll).slice(-6);
+  const usedFallbackSurface = surfaceMatched.length === 0 && validAll.length > 0;
+
+  const fmtPace = (/** @type {number} */ spd) => {
+    if (!Number.isFinite(spd) || spd <= 0) return '—';
+    const totalSec = Math.round((60 / spd) * 60);
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return `${m}:${String(s).padStart(2, '0')} min/km`;
+  };
+
+  if (pool.length === 0) {
+    const baseSpd = cleanSurface === 'rua' ? 8.0 : 8.2;
+    return {
+      hasHistory: false,
+      surface: cleanSurface,
+      usedFallbackSurface: false,
+      sampleCount: 0,
+      z2Min: zones.z2Min,
+      z2Max: zones.z2Max,
+      targetHr,
+      recentAvgHr: null,
+      recentAvgSpeed: null,
+      excessBpm: 0,
+      suggestedSpeedKmh: baseSpd,
+      suggestedPace: fmtPace(baseSpd),
+      tone: 'cyan',
+      headline: `Meta Inicial Zona 2 (${zones.z2Min}–${zones.z2Max} bpm)`,
+      detail: cleanSurface === 'rua'
+        ? `Comece leve em ~${fmtPace(baseSpd)} mantendo a FC entre ${zones.z2Min} e ${zones.z2Max} bpm.`
+        : `Comece na Esteira 1% em ${baseSpd.toFixed(1).replace('.', ',')} km/h e ajuste para ficar em ${zones.z2Min}–${zones.z2Max} bpm.`
+    };
+  }
+
+  let sumHr = 0;
+  let sumSpd = 0;
+  let sumVTarget = 0;
+  pool.forEach(r => {
+    const spd = Number(r.speed);
+    const fc = Number(r.fc);
+    sumHr += fc;
+    sumSpd += spd;
+    sumVTarget += spd * (targetHr / fc);
+  });
+  const avgHr = Math.round(sumHr / pool.length);
+  const avgSpd = Number((sumSpd / pool.length).toFixed(1));
+  const rawSuggested = sumVTarget / pool.length;
+  // Slightly conservative (-0.2 km/h) when recent runs were deep in threshold (> z2Max + 5)
+  const excessBpm = avgHr - zones.z2Max;
+  const conservativeAdj = excessBpm > 5 ? -0.2 : 0;
+  const suggestedSpeedKmh = Number(Math.max(5.5, Math.min(13.0, Math.round((rawSuggested + conservativeAdj) * 10) / 10)).toFixed(1));
+  const suggestedPace = fmtPace(suggestedSpeedKmh);
+
+  const isAbove = avgHr > zones.z2Max;
+  const isThreshold = avgHr > zones.z2Max + 5;
+  const tone = isThreshold ? 'amber' : (isAbove ? 'blue' : 'emerald');
+  const spdStr = suggestedSpeedKmh.toFixed(1).replace('.', ',');
+  const avgSpdStr = avgSpd.toFixed(1).replace('.', ',');
+  const headline = isThreshold
+    ? `Desacelere para Zona 2 Real (${zones.z2Min}–${zones.z2Max} bpm)`
+    : (isAbove ? `Ajuste Fino de Zona 2 (${zones.z2Min}–${zones.z2Max} bpm)` : `Ritmo Calibrado em Zona 2 (${zones.z2Min}–${zones.z2Max} bpm)`);
+  const targetCue = cleanSurface === 'rua'
+    ? `segure ~${suggestedPace} (${spdStr} km/h)`
+    : `trave a Esteira 1% em ${spdStr} km/h (${suggestedPace})`;
+  const detail = isAbove
+    ? `Últimas ${pool.length} corridas: média ${avgHr} bpm a ${avgSpdStr} km/h (+${excessBpm} bpm acima do teto). Hoje, ${targetCue}.`
+    : `Últimas ${pool.length} corridas na zona (${avgHr} bpm a ${avgSpdStr} km/h). Hoje, ${targetCue}.`;
+
+  return {
+    hasHistory: true,
+    surface: cleanSurface,
+    usedFallbackSurface,
+    sampleCount: pool.length,
+    z2Min: zones.z2Min,
+    z2Max: zones.z2Max,
+    targetHr,
+    recentAvgHr: avgHr,
+    recentAvgSpeed: avgSpd,
+    excessBpm,
+    suggestedSpeedKmh,
+    suggestedPace,
+    tone,
+    headline,
+    detail
+  };
+}
+
+/**
+ * V2.2 HIIT 4x4 quality analyzer using existing Sheets columns:
+ * intervalPeaks (col L: "167|172|174|178") and timeAbove85s (col M).
+ * @param {any} hiitSession
+ * @param {Partial<UserProfile> | null} [profileInput]
+ */
+function analyzeHiitSessionQuality(hiitSession, profileInput = null) {
+  const zones = computeKarvonenZones(profileInput || getUserProfile());
+  const rec = (hiitSession && typeof hiitSession === 'object') ? hiitSession : null;
+  const rawPeaks = String((rec && rec.intervalPeaks) || '').trim();
+  const peaks = rawPeaks
+    ? rawPeaks.split('|').map(p => parseInt(p.trim(), 10)).filter(n => Number.isFinite(n) && n >= 80 && n <= 230)
+    : [];
+  const rawSec = rec && rec.timeAbove85s !== '' && rec.timeAbove85s !== null && rec.timeAbove85s !== undefined
+    ? Number(rec.timeAbove85s)
+    : NaN;
+  const timeAbove85s = (Number.isFinite(rawSec) && rawSec >= 0) ? Math.round(rawSec) : null;
+  const timeAbove85Min = timeAbove85s !== null ? Number((timeAbove85s / 60).toFixed(1)) : null;
+
+  let stimulusStatus = 'missing';
+  let stimulusLabel = 'Tempo >=85%: —';
+  if (timeAbove85Min !== null) {
+    if (timeAbove85Min >= 12) {
+      stimulusStatus = 'optimal';
+      stimulusLabel = `${timeAbove85Min.toFixed(1).replace('.', ',')} min >=85% (alvo 12–16)`;
+    } else if (timeAbove85Min >= 8) {
+      stimulusStatus = 'partial';
+      stimulusLabel = `${timeAbove85Min.toFixed(1).replace('.', ',')} min >=85% (parcial)`;
+    } else {
+      stimulusStatus = 'low';
+      stimulusLabel = `${timeAbove85Min.toFixed(1).replace('.', ',')} min >=85% (curto)`;
+    }
+  }
+
+  const peakFirst = peaks.length > 0 ? peaks[0] : null;
+  const peakLast = peaks.length > 0 ? peaks[peaks.length - 1] : null;
+  const peakMax = peaks.length > 0 ? Math.max(...peaks) : null;
+  const peakDriftBpm = (peakFirst !== null && peakLast !== null && peaks.length >= 2) ? (peakLast - peakFirst) : null;
+  const peaksInZoneCount = peaks.filter(p => p >= zones.hiitMin).length;
+  const hrr = rec && typeof normalizeHrr60 === 'function' ? normalizeHrr60(rec) : null;
+
+  return {
+    hasData: Boolean(peaks.length > 0 || timeAbove85s !== null),
+    peaks,
+    peaksLabel: peaks.length > 0 ? peaks.join(' → ') + ' bpm' : '',
+    peakFirst,
+    peakLast,
+    peakMax,
+    peakDriftBpm,
+    peaksInZoneCount,
+    hiitMin: zones.hiitMin,
+    timeAbove85s,
+    timeAbove85Min,
+    stimulusStatus,
+    stimulusLabel,
+    hrrDropBpm: hrr ? hrr.dropBpm : null,
+    hrrProtocolo: hrr ? hrr.protocolo : 'ativo'
+  };
+}
+
+/**
+ * V2.2 Objective internal load fallback (AU equivalent to Foster sRPE x min)
+ * for Garmin sessions that have no manual sRPE logged.
+ * @param {any} session
+ * @param {{ hiitByDate?: Record<string, any>, z2ByDate?: Record<string, any> } | null} [contextMaps]
+ * @param {Partial<UserProfile> | null} [profileInput]
+ * @returns {{ load: number | null, estimatedSrpe: number | null, source: 'srpe' | 'garmin' | 'garmin_hr' | 'none' }}
+ */
+function estimateSessionInternalLoad(session, contextMaps = null, profileInput = null) {
+  if (!session || typeof session !== 'object') return { load: null, estimatedSrpe: null, source: 'none' };
+  const explicitLoad = (session.load !== null && session.load !== undefined && session.load !== '') ? Number(session.load) : NaN;
+  const srpe = (session.srpe !== null && session.srpe !== undefined && session.srpe !== '') ? Number(session.srpe) : NaN;
+  const durRaw = (session.durationMin !== null && session.durationMin !== undefined && session.durationMin !== '') ? Number(session.durationMin) : NaN;
+  if (Number.isFinite(explicitLoad) && explicitLoad > 0) {
+    return { load: Math.round(explicitLoad), estimatedSrpe: Number.isFinite(srpe) ? srpe : null, source: 'srpe' };
+  }
+  if (Number.isFinite(durRaw) && durRaw > 0 && Number.isFinite(srpe) && srpe >= 0 && srpe <= 10) {
+    return { load: Math.round(durRaw * srpe), estimatedSrpe: srpe, source: 'srpe' };
+  }
+
+  const zones = computeKarvonenZones(profileInput || getUserProfile());
+  const hrrSpan = Math.max(40, zones.maxHr - zones.restingHr);
+  const type = String(session.type || '').trim().toLowerCase();
+  const iso = String(session.dateISO || session.date || '').trim();
+  const clamp = (/** @type {number} */ v, /** @type {number} */ lo, /** @type {number} */ hi) => Math.max(lo, Math.min(hi, v));
+
+  if (type === 'forca') {
+    const dur = (Number.isFinite(durRaw) && durRaw > 0) ? durRaw : 35;
+    const tag = typeof parseGarminStrengthNoteTag === 'function' ? parseGarminStrengthNoteTag(session.notes || '') : null;
+    const gLoad = tag && Number.isFinite(Number(tag.garminLoad)) ? Number(tag.garminLoad) : null;
+    const estSrpe = gLoad !== null ? Number(clamp(4 + gLoad * 0.6, 4.5, 8.5).toFixed(1)) : 5.5;
+    return { load: Math.round(dur * estSrpe), estimatedSrpe: estSrpe, source: 'garmin' };
+  }
+
+  if (type === 'hiit' || type === '4x4') {
+    const hRec = contextMaps && contextMaps.hiitByDate ? contextMaps.hiitByDate[iso] : null;
+    const dur = (Number.isFinite(durRaw) && durRaw > 0) ? durRaw : 35;
+    const avgHr = hRec && Number.isFinite(Number(hRec.fcMedia)) && Number(hRec.fcMedia) > 0 ? Number(hRec.fcMedia) : null;
+    const hrrFrac = avgHr !== null ? clamp((avgHr - zones.restingHr) / hrrSpan, 0.4, 1.0) : 0.78;
+    const estSrpe = Number(clamp(2.5 + hrrFrac * 7.2, 6.0, 9.5).toFixed(1));
+    return { load: Math.round(dur * estSrpe), estimatedSrpe: estSrpe, source: 'garmin_hr' };
+  }
+
+  if (type === 'z2' || type === 'zona2') {
+    const zRec = contextMaps && contextMaps.z2ByDate ? contextMaps.z2ByDate[iso] : null;
+    const dur = (Number.isFinite(durRaw) && durRaw > 0)
+      ? durRaw
+      : (zRec && Number(zRec.timeMin) > 0 ? Number(zRec.timeMin) : 0);
+    if (dur <= 0) return { load: null, estimatedSrpe: null, source: 'none' };
+    const avgHr = zRec && Number.isFinite(Number(zRec.fc)) && Number(zRec.fc) > 0 ? Number(zRec.fc) : null;
+    const hrrFrac = avgHr !== null ? clamp((avgHr - zones.restingHr) / hrrSpan, 0.25, 1.0) : 0.62;
+    const estSrpe = Number(clamp(1.8 + hrrFrac * 7.5, 3.0, 9.0).toFixed(1));
+    return { load: Math.round(dur * estSrpe), estimatedSrpe: estSrpe, source: 'garmin_hr' };
+  }
+
+  return { load: null, estimatedSrpe: null, source: 'none' };
+}

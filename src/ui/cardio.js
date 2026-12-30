@@ -77,8 +77,9 @@ function updateHiitAnalysis() {
   const zones = typeof computeKarvonenZones === 'function'
     ? computeKarvonenZones(profile)
     : { hiitMin: 157, hiitMax: 176, hiitCeiling90: 167 };
+  const activeHrrProto = (typeof getLiveHrrProtocol === 'function') ? getLiveHrrProtocol() : 'ativo';
   const evalHiit = typeof evaluateHiitSession === 'function'
-    ? evaluateHiitSession({ speedTiro, fcMedia, fcFinal, hrr60: fcAfter60, fonte: 'manual', protocolo: 'ativo' }, profile)
+    ? evaluateHiitSession({ speedTiro, fcMedia, fcFinal, hrr60: fcAfter60, fonte: 'manual', protocolo: activeHrrProto }, profile)
     : null;
   const vo2 = (Number.isFinite(speedTiro) && speedTiro > 0 && Number.isFinite(fcFinal) && fcFinal > 0 && typeof computeOperationalVO2 === 'function')
     ? computeOperationalVO2(speedTiro, fcFinal, profile)
@@ -325,5 +326,59 @@ function updateZ2Analysis() {
     if (textEl) textEl.textContent = z2Eval.recommendation;
   }
 
+  if (typeof updateZ2PreRunBanner === 'function') updateZ2PreRunBanner(detectedSurface, profile);
   if (typeof updateMotorReadinessUI === 'function') updateMotorReadinessUI();
+}
+
+/**
+ * Renders pre-run actionable speed/pace target in Zone 2 tab.
+ * @param {'esteira' | 'rua'} surface
+ * @param {Partial<UserProfile> | null} profile
+ */
+function updateZ2PreRunBanner(surface, profile) {
+  const card = document.getElementById('z2PreRunCard');
+  const headEl = document.getElementById('z2PreRunHeadline');
+  const detailEl = document.getElementById('z2PreRunDetail');
+  const btn = document.getElementById('btnApplyZ2PreRun');
+  if (!card || !headEl || !detailEl || typeof computeZone2PreRunTarget !== 'function') return;
+
+  const z2List = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.z2Sessions))
+    ? dashboardData.z2Sessions
+    : [];
+  const target = computeZone2PreRunTarget(z2List, surface, profile);
+  const headTone = target.tone === 'amber'
+    ? 'text-iosAmber'
+    : (target.tone === 'emerald' ? 'text-iosEmerald' : (target.tone === 'blue' ? 'text-iosBlue' : 'text-ringStand'));
+  const cardBg = target.tone === 'amber'
+    ? 'p-2.5 rounded-xl bg-iosAmber/15 flex items-center justify-between gap-2.5 flex-wrap'
+    : (target.tone === 'emerald'
+      ? 'p-2.5 rounded-xl bg-iosEmerald/15 flex items-center justify-between gap-2.5 flex-wrap'
+      : 'p-2.5 rounded-xl bg-black/45 flex items-center justify-between gap-2.5 flex-wrap');
+
+  card.className = cardBg;
+  headEl.className = `text-[11px] font-bold uppercase tracking-wider ${headTone}`;
+  headEl.textContent = target.headline;
+  detailEl.textContent = target.detail;
+  if (btn) {
+    btn.dataset.targetSpeed = String(target.suggestedSpeedKmh);
+    const labelVal = surface === 'rua'
+      ? target.suggestedPace.replace(' min/km', '/km')
+      : `${target.suggestedSpeedKmh.toFixed(1).replace('.', ',')} km/h`;
+    btn.textContent = `Usar ${labelVal}`;
+  }
+}
+
+function applyZ2PreRunTarget() {
+  const btn = document.getElementById('btnApplyZ2PreRun');
+  const spdVal = btn && btn.dataset ? String(btn.dataset.targetSpeed || '').trim() : '';
+  const speedEl = getInputEl('z2Speed');
+  const distEl = getInputEl('z2Dist');
+  if (!speedEl || !spdVal) return;
+  speedEl.value = spdVal;
+  if (distEl && !distEl.value) distEl.value = '5';
+  updateZ2Analysis();
+  syncState();
+  if (typeof showToast === 'function') {
+    showToast(`Velocidade-alvo de Zona 2 (${spdVal.replace('.', ',')} km/h) aplicada.`);
+  }
 }

@@ -545,13 +545,22 @@ function syncGarminFromDrive_(options) {
     props.setProperty(GARMIN_SYNC_WATERMARK_PROP_KEY, String(maxProcessedMs));
   }
 
+  var dashboardUpdated = false;
+  if ((importedCount > 0 || pairedCount > 0) && typeof fixSheetFormulasOnce === 'function') {
+    try {
+      fixSheetFormulasOnce();
+      dashboardUpdated = true;
+    } catch (dashErr) {}
+  }
+
   return {
     status: 'ok',
     action: 'syncGarmin',
     scanned: batch.length,
     remaining: Math.max(0, candidates.length - batch.length),
     imported: importedCount,
-    paired: pairedCount
+    paired: pairedCount,
+    dashboardUpdated: dashboardUpdated
   };
 }
 

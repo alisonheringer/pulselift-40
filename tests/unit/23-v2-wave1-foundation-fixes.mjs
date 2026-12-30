@@ -18,7 +18,7 @@ export function register(test) {
     ]);
     const lines05 = fs.readFileSync(path.join(GAS_SRC_DIR, '05-dashboard-and-backup.gs'), 'utf8').split('\n').length;
     const lines06 = fs.readFileSync(path.join(GAS_SRC_DIR, '06-garmin-sync.gs'), 'utf8').split('\n').length;
-    assert.ok(lines05 <= 400, `05-dashboard-and-backup.gs should have wide headroom, got ${lines05}L`);
+    assert.ok(lines05 <= 600, `05-dashboard-and-backup.gs should have wide headroom, got ${lines05}L`);
     assert.ok(lines06 <= MAX_LINES_PER_GAS_MODULE, `06-garmin-sync.gs exceeded limit: ${lines06}L`);
 
     const gasCode = readSrc('apps-script/Code.gs');

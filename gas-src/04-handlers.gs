@@ -65,6 +65,22 @@ function doPost(e) {
       return jsonOutput_(gSyncRes);
     }
 
+    if (data.action === 'sendDigest') {
+      lock.waitLock(15000);
+      lockAcquired = true;
+      return jsonOutput_(sendWeeklyLongevityDigest({
+        dryRun: data.dryRun === true,
+        to: typeof data.to === 'string' ? data.to.trim() : ''
+      }));
+    }
+
+    if (data.action === 'setupDigestTrigger') {
+      lock.waitLock(15000);
+      lockAcquired = true;
+      var trigMsg = setupWeeklyDigestTrigger();
+      return jsonOutput_({ status: 'ok', action: 'setupDigestTrigger', message: trigMsg });
+    }
+
     if (data.action === 'savePrefs') {
       var cleanPrefs = sanitizeUserPrefs_(data.prefs);
       if (!cleanPrefs) {

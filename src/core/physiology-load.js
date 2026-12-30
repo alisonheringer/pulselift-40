@@ -645,9 +645,24 @@ function computeWeeklyMuscleVolume(hypertrophySessions, anchorDateInput = null, 
  * @param {Array<any>} sessions
  * @param {string | Date | null} [anchorDateInput=null]
  */
-function computeSessionRpeLoad(sessions, anchorDateInput = null) {
+/**
+ * @param {Array<any>} sessions
+ * @param {string | Date | null} [anchorDateInput]
+ * @param {{ includeEstimated?: boolean, hiitSessions?: Array<any>, z2Sessions?: Array<any>, profile?: Partial<UserProfile> | null } | null} [options]
+ */
+function computeSessionRpeLoad(sessions, anchorDateInput = null, options = null) {
   const list = Array.isArray(sessions) ? sessions : [];
-  /** @type {Array<{ dateISO: string, load: number, srpe: number | null, durationMin: number | null }>} */
+  const opts = (options && typeof options === 'object') ? options : null;
+  const includeEstimated = Boolean(opts && opts.includeEstimated);
+  /** @type {Record<string, any>} */
+  const hiitByDate = {};
+  /** @type {Record<string, any>} */
+  const z2ByDate = {};
+  if (includeEstimated && opts) {
+    (Array.isArray(opts.hiitSessions) ? opts.hiitSessions : []).forEach(r => { if (r && r.dateISO) hiitByDate[r.dateISO] = r; });
+    (Array.isArray(opts.z2Sessions) ? opts.z2Sessions : []).forEach(r => { if (r && r.dateISO) z2ByDate[r.dateISO] = r; });
+  }
+  /** @type {Array<{ dateISO: string, load: number, srpe: number | null, durationMin: number | null, estimated: boolean }>} */
   const validItems = [];
 
   list.forEach(item => {
@@ -658,13 +673,20 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
     const srpe = (item.srpe !== null && item.srpe !== undefined && item.srpe !== '') ? Number(item.srpe) : NaN;
     const explicitLoad = (item.load !== null && item.load !== undefined && item.load !== '') ? Number(item.load) : NaN;
     let load = NaN;
+    let isEst = false;
     if (Number.isFinite(explicitLoad) && explicitLoad > 0) {
       load = Math.round(explicitLoad);
     } else if (Number.isFinite(dur) && dur > 0 && Number.isFinite(srpe) && srpe >= 0 && srpe <= 10) {
       load = Math.round(dur * srpe);
+    } else if (includeEstimated && typeof estimateSessionInternalLoad === 'function') {
+      const est = estimateSessionInternalLoad(item, { hiitByDate, z2ByDate }, opts ? opts.profile : null);
+      if (est && est.load !== null && est.load > 0) {
+        load = est.load;
+        isEst = est.source !== 'srpe';
+      }
     }
-    if (Number.isFinite(load) && load >= 0 && (Number.isFinite(srpe) || Number.isFinite(explicitLoad))) {
-      validItems.push({ dateISO: iso, load, srpe: Number.isFinite(srpe) ? srpe : null, durationMin: Number.isFinite(dur) ? dur : null });
+    if (Number.isFinite(load) && load >= 0 && (Number.isFinite(srpe) || Number.isFinite(explicitLoad) || isEst)) {
+      validItems.push({ dateISO: iso, load, srpe: Number.isFinite(srpe) ? srpe : null, durationMin: Number.isFinite(dur) ? dur : null, estimated: isEst });
     }
   });
 
@@ -690,6 +712,7 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
   const dailyLoads = new Array(28).fill(0);
   let sessionsInWeek = 0;
   let sessionsIn28d = 0;
+  let estimatedIn28d = 0;
 
   validItems.forEach(item => {
     const ms = new Date(`${item.dateISO}T12:00:00`).getTime();
@@ -697,6 +720,7 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
     if (offset >= 0 && offset < 28) {
       dailyLoads[offset] += item.load;
       sessionsIn28d += 1;
+      if (item.estimated) estimatedIn28d += 1;
       if (offset >= 21) sessionsInWeek += 1;
     }
   });
@@ -739,7 +763,9 @@ function computeSessionRpeLoad(sessions, anchorDateInput = null) {
     monotony,
     strain,
     sessionsInWeek,
-    sessionsIn28d
+    sessionsIn28d,
+    estimatedIn28d,
+    srpeIn28d: sessionsIn28d - estimatedIn28d
   };
 }
 

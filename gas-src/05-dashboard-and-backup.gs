@@ -209,3 +209,224 @@ function setupWeeklyBackupTrigger() {
     .create();
   return 'Trigger semanal configurado (Domingos 03:00 BRT).';
 }
+
+function buildWeeklyLongevityDigest_(ss, anchorDateInput) {
+  var pm = resolveDashboardProfileMetrics_();
+  var prefs = (typeof readUserPrefs_ === 'function') ? readUserPrefs_() : null;
+  var up = (prefs && prefs.userProfile) ? prefs.userProfile : {};
+  var forcaTarget = Number(up.weeklyForcaTarget) || 3;
+  var hiitTarget = (up.weeklyHiitTarget !== undefined && up.weeklyHiitTarget !== null) ? Number(up.weeklyHiitTarget) : 1;
+  var z2MinTarget = Number(up.weeklyZ2MinTarget) || 150;
+
+  var isDateObj = anchorDateInput && Object.prototype.toString.call(anchorDateInput) === '[object Date]' && !isNaN(anchorDateInput.getTime());
+  var anchor = isDateObj ? anchorDateInput : new Date();
+  var anchorUtc = Date.UTC(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
+  var inLast7d = function(rawDate) {
+    var dp = parseDateToParts_(rawDate);
+    if (!dp) return false;
+    var dUtc = Date.UTC(dp.y, dp.m - 1, dp.d);
+    var diff = Math.round((anchorUtc - dUtc) / 86400000);
+    return diff >= 0 && diff <= 6;
+  };
+
+  var hipRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.hipertrofia.sheet), 2, 10);
+  var sessRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.sessoes.sheet), 2, 7);
+  var hiitRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.hiit4x4.sheet), 2, 15);
+  var z2Rows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.zona2.sheet), 2, 14);
+  var bioRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.impedancia.sheet), 2, 9);
+  var prontRows = readSheetRows_(ss.getSheetByName(SCHEMA_PL40.tables.prontidao.sheet), 2, 8);
+
+  /** @type {Record<string, boolean>} */
+  var hipDates7 = {};
+  /** @type {Record<string, { maxW: number, maxRAtW: number }>} */
+  var machineStats = {};
+  for (var h = 0; h < hipRows.length; h++) {
+    var hr = hipRows[h];
+    var dpH = parseDateToParts_(hr[1]);
+    if (dpH && inLast7d(hr[1])) hipDates7[partsToISO_(dpH)] = true;
+    var mName = String(hr[4] || '').trim();
+    var mW = parseLocaleNumber_(hr[5]);
+    var mR = parseLocaleNumber_(hr[6]);
+    if (mName && !isNaN(mW) && mW > 0 && !isNaN(mR) && mR > 0) {
+      var cur = machineStats[mName];
+      if (!cur || mW > cur.maxW) {
+        machineStats[mName] = { maxW: mW, maxRAtW: mR };
+      } else if (mW === cur.maxW && mR > cur.maxRAtW) {
+        cur.maxRAtW = mR;
+      }
+    }
+  }
+  var readyPlus5 = [];
+  var mKeys = Object.keys(machineStats);
+  for (var mk = 0; mk < mKeys.length; mk++) {
+    var st = machineStats[mKeys[mk]];
+    if (st.maxRAtW >= 12) readyPlus5.push(mKeys[mk] + ' (' + st.maxW + '->' + (st.maxW + 5) + ' kg)');
+  }
+
+  var unloggedGarminForca = 0;
+  /** @type {number | null} */
+  var latestGvo2 = null;
+  for (var s = 0; s < sessRows.length; s++) {
+    var sr = sessRows[s];
+    var sType = String(sr[2] || '').trim().toLowerCase();
+    var sNotes = String(sr[6] || '');
+    var gMatch = sNotes.match(/\[GVO2:(\d+(?:[.,]\d+)?)\]/i);
+    if (gMatch) {
+      var gv = parseFloat(gMatch[1].replace(',', '.'));
+      if (isFinite(gv)) latestGvo2 = gv;
+    }
+    if (sType === 'forca' && inLast7d(sr[1]) && String(sr[0] || '').indexOf('garmin-forca-') === 0) {
+      var dpS = parseDateToParts_(sr[1]);
+      if (dpS && !hipDates7[partsToISO_(dpS)]) unloggedGarminForca++;
+    }
+  }
+
+  /** @type {Record<string, boolean>} */
+  var hiitDates7 = {};
+  /** @type {number | null} */
+  var lastHrrDrop = null;
+  /** @type {number | null} */
+  var lastHiitSpeed = null;
+  for (var i = 0; i < hiitRows.length; i++) {
+    var ir = hiitRows[i];
+    var dpI = parseDateToParts_(ir[1]);
+    if (dpI && inLast7d(ir[1])) hiitDates7[partsToISO_(dpI)] = true;
+    var spdI = parseLocaleNumber_(ir[3]);
+    var fcFin = parseLocaleNumber_(ir[7]);
+    var fc60 = parseLocaleNumber_(ir[8]);
+    if (!isNaN(spdI) && spdI > 0) lastHiitSpeed = spdI;
+    if (!isNaN(fcFin) && fcFin > 0 && !isNaN(fc60) && fc60 > 0) lastHrrDrop = Math.round(fcFin - fc60);
+  }
+
+  var z2RealMin7 = 0;
+  var z2ThresholdMin7 = 0;
+  var z2TotalCount = 0;
+  var z2InZoneCount = 0;
+  for (var z = 0; z < z2Rows.length; z++) {
+    var zr = z2Rows[z];
+    var fcZ = parseLocaleNumber_(zr[6]);
+    var durZ = parseLocaleNumber_(zr[4]);
+    var inZSec = parseLocaleNumber_(zr[11]);
+    if (!isNaN(fcZ) && fcZ > 0) {
+      z2TotalCount++;
+      if (fcZ >= pm.z2Min && fcZ <= pm.z2Max) z2InZoneCount++;
+    }
+    if (inLast7d(zr[1]) && !isNaN(durZ) && durZ > 0) {
+      if (!isNaN(inZSec) && inZSec >= 0) {
+        var effM = inZSec / 60;
+        z2RealMin7 += effM;
+        if (!isNaN(fcZ) && fcZ > pm.z2Max + 5) z2ThresholdMin7 += Math.max(0, durZ - effM);
+      } else if (!isNaN(fcZ) && fcZ > pm.z2Max + 5) {
+        z2ThresholdMin7 += durZ;
+      } else {
+        z2RealMin7 += durZ;
+      }
+    }
+  }
+  var z2RealPctAll = z2TotalCount > 0 ? Math.round((100 * z2InZoneCount) / z2TotalCount) : null;
+
+  /** @type {number | null} */
+  var lastFfmi = null;
+  /** @type {number | null} */
+  var lastWeight = null;
+  for (var b = bioRows.length - 1; b >= 0; b--) {
+    var bw = parseLocaleNumber_(bioRows[b][2]);
+    var bf = parseLocaleNumber_(bioRows[b][4]);
+    if (!isNaN(bw) && bw > 0) {
+      lastWeight = bw;
+      if (!isNaN(bf) && bf > 0) lastFfmi = Number(((bw * (1 - bf / 100)) / pm.heightSq).toFixed(2));
+      break;
+    }
+  }
+
+  /** @type {number | null} */
+  var lastRhr = null;
+  for (var p = prontRows.length - 1; p >= 0; p--) {
+    var rhrV = parseLocaleNumber_(prontRows[p][2]);
+    if (!isNaN(rhrV) && rhrV >= 30 && rhrV <= 120) { lastRhr = Math.round(rhrV); break; }
+  }
+
+  var forcaCount7 = Object.keys(hipDates7).length;
+  var hiitCount7 = Object.keys(hiitDates7).length;
+  var z2Min7 = Math.round(z2RealMin7);
+  var z2Lim7 = Math.round(z2ThresholdMin7);
+
+  var lines = [
+    'PulseLift 40 — Resumo Semanal de Longevidade 40+',
+    'Aneis (7d): Forca ' + forcaCount7 + '/' + forcaTarget + ' | 4x4 HIIT ' + hiitCount7 + '/' + hiitTarget + ' | Zona 2 Real ' + z2Min7 + '/' + z2MinTarget + ' min' + (z2Lim7 > 0 ? ' (+' + z2Lim7 + ' min em Limiar)' : ''),
+    'Cardio: Zona 2 Real historica ' + (z2RealPctAll !== null ? z2RealPctAll + '%' : '-') + ' (alvo ' + pm.z2Min + '-' + pm.z2Max + ' bpm) | VO2 Garmin ' + (latestGvo2 !== null ? latestGvo2.toFixed(1) : '-') + ' | HRR60 ultimo ' + (lastHrrDrop !== null ? lastHrrDrop + ' bpm' : '-') + ' | 4x4 ' + (lastHiitSpeed !== null ? lastHiitSpeed.toFixed(1) + ' km/h' : '-'),
+    'Corpo & Prontidao: Peso ' + (lastWeight !== null ? lastWeight.toFixed(1) + ' kg' : '-') + ' | FFMI ' + (lastFfmi !== null ? lastFfmi.toFixed(2) + ' kg/m2' : '-') + ' | FC repouso ' + (lastRhr !== null ? lastRhr + ' bpm' : '-'),
+    'Prontas para +5 kg (8 reps): ' + (readyPlus5.length > 0 ? readyPlus5.slice(0, 6).join(', ') : 'nenhuma pendente')
+  ];
+  if (unloggedGarminForca > 0) {
+    lines.push('Atencao: ' + unloggedGarminForca + ' treino(s) de forca do Garmin nos ultimos 7d sem series lancadas no app.');
+  }
+
+  var htmlRows = lines.slice(1).map(function(l) {
+    return '<li style="margin:6px 0;color:#1f2937;font-size:14px;">' + l + '</li>';
+  }).join('');
+  var htmlBody = '<div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:560px;padding:16px;border:1px solid #e5e7eb;border-radius:12px;">'
+    + '<h2 style="margin:0 0 12px;color:#111827;font-size:18px;">PulseLift 40 &bull; Resumo Semanal</h2>'
+    + '<ul style="padding-left:18px;margin:0;">' + htmlRows + '</ul>'
+    + '</div>';
+
+  return {
+    subject: 'PulseLift 40 • Resumo Semanal (' + forcaCount7 + '/' + forcaTarget + ' Forca • ' + z2Min7 + 'm Z2)',
+    textBody: lines.join('\n'),
+    htmlBody: htmlBody,
+    metrics: {
+      forcaCount7: forcaCount7,
+      forcaTarget: forcaTarget,
+      hiitCount7: hiitCount7,
+      hiitTarget: hiitTarget,
+      z2RealMin7: z2Min7,
+      z2ThresholdMin7: z2Lim7,
+      z2RealPctAll: z2RealPctAll,
+      latestGvo2: latestGvo2,
+      lastHrrDrop: lastHrrDrop,
+      lastFfmi: lastFfmi,
+      lastRhr: lastRhr,
+      readyPlus5Count: readyPlus5.length,
+      unloggedGarminForca: unloggedGarminForca
+    }
+  };
+}
+
+function sendWeeklyLongevityDigest(opts) {
+  var cfg = (opts && typeof opts === 'object') ? opts : {};
+  var ss = SpreadsheetApp.openById(getSpreadsheetId_());
+  var digest = buildWeeklyLongevityDigest_(ss, cfg.anchorDate || new Date());
+  var props = PropertiesService.getScriptProperties();
+  var recipient = String(cfg.to || props.getProperty('DIGEST_EMAIL') || '').trim();
+  if (!recipient && typeof Session !== 'undefined' && Session && typeof Session.getEffectiveUser === 'function') {
+    try { recipient = String(Session.getEffectiveUser().getEmail() || '').trim(); } catch (e) {}
+  }
+  if (cfg.dryRun === true) {
+    return { status: 'ok', action: 'sendDigest', dryRun: true, recipient: recipient || null, digest: digest };
+  }
+  if (!recipient) {
+    return { status: 'error', code: 'NO_RECIPIENT', message: 'Configure DIGEST_EMAIL em Script Properties para enviar o resumo semanal.' };
+  }
+  MailApp.sendEmail({
+    to: recipient,
+    subject: digest.subject,
+    body: digest.textBody,
+    htmlBody: digest.htmlBody
+  });
+  return { status: 'ok', action: 'sendDigest', sent: true, recipient: recipient, metrics: digest.metrics };
+}
+
+function setupWeeklyDigestTrigger() {
+  var existing = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < existing.length; i++) {
+    if (existing[i].getHandlerFunction() === 'sendWeeklyLongevityDigest') {
+      ScriptApp.deleteTrigger(existing[i]);
+    }
+  }
+  ScriptApp.newTrigger('sendWeeklyLongevityDigest')
+    .timeBased()
+    .onWeekDay(ScriptApp.WeekDay.SUNDAY)
+    .atHour(8)
+    .create();
+  return 'Trigger de resumo semanal configurado (Domingos 08:00 BRT).';
+}

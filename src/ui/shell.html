@@ -147,6 +147,9 @@
         <button type="button" id="btnApplySmartDeload" data-act="applySmartDeloadSession" class="px-3 py-2 rounded-lg bg-iosAmber text-black text-[11px] font-extrabold shrink-0 active:scale-[0.97] transition-ui">Aplicar Deload</button>
       </div>
 
+      <!-- COMPACT ACTION CHIPS: READY FOR +5 KG, PLATEAU & MISSING GROUPS -->
+      <div id="hypertrophyActionStrip" class="hidden flex items-center gap-1.5 flex-wrap px-0.5"></div>
+
       <!-- APPLE FITNESS ACTIVITY RINGS & COMPACT TELEMETRY SUMMARY -->
       <div class="bg-iosCard rounded-2xl p-2.5 border border-white/10">
         <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
@@ -398,6 +401,15 @@
               </div>
               <input type="date" id="z2Date" aria-label="Data da corrida em Zona 2" class="bg-iosInput min-h-[44px] text-xs font-mono font-semibold text-white rounded-xl px-2.5 py-2 border border-white/10" data-chg="updateZ2Analysis" />
             </div>
+          </div>
+
+          <!-- PRE-RUN TARGET BANNER (ACTIONABLE SPEED/PACE BEFORE RUNNING) -->
+          <div id="z2PreRunCard" class="p-2.5 rounded-xl bg-black/45 flex items-center justify-between gap-2.5 flex-wrap">
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div id="z2PreRunHeadline" class="text-[11px] font-bold uppercase tracking-wider text-ringStand">Meta Pré-Corrida Zona 2</div>
+              <p id="z2PreRunDetail" class="text-xs text-zinc-200">Sincronize corridas para calibrar sua velocidade-alvo em Zona 2.</p>
+            </div>
+            <button type="button" id="btnApplyZ2PreRun" data-act="applyZ2PreRunTarget" class="px-3 min-h-[44px] rounded-xl bg-ringStand/20 hover:bg-ringStand/30 text-ringStand border border-ringStand/40 text-xs font-mono font-extrabold shrink-0 active:scale-[0.97] transition-ui">Usar meta</button>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">

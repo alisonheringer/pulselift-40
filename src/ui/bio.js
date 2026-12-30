@@ -128,7 +128,12 @@ function collectDeloadContext() {
     ? dashboardData.sessions
     : [];
   const srpeLoad = (typeof computeSessionRpeLoad === 'function' && sessList.length > 0)
-    ? computeSessionRpeLoad(sessList)
+    ? computeSessionRpeLoad(sessList, null, {
+        includeEstimated: true,
+        hiitSessions: (dashboardData && Array.isArray(dashboardData.hiitSessions)) ? dashboardData.hiitSessions : [],
+        z2Sessions: (dashboardData && Array.isArray(dashboardData.z2Sessions)) ? dashboardData.z2Sessions : [],
+        profile: typeof getUserProfile === 'function' ? getUserProfile() : null
+      })
     : null;
   return { stagnatedMachines, morningReadiness, srpeLoad };
 }

@@ -60,6 +60,9 @@ function buildReadinessRingWidgetHTML(readiness) {
   const ringAria = hasScore
     ? `Score Motor Evolutivo ${pct} de 100 (${r.label || 'Pronto'}), confiança ${confPct}%`
     : 'Score Motor Evolutivo sem dados suficientes';
+  const scoreHumanLine = typeof buildHumanCockpitSummaries === 'function'
+    ? buildHumanCockpitSummaries({ readiness: r }).scoreLine
+    : (hasScore ? (r.tier === 'verde' ? 'Corpo pronto para treinar forte hoje.' : (r.tier === 'amarelo' ? 'Treino normal — monitore cansaço e sono.' : 'Priorize recuperação ou treino leve hoje.')) : 'Registre treinos para medir sua prontidão.');
 
   return `
     <button type="button" data-act="openReadinessBottomSheet" class="bento-card w-full text-left bg-iosCard hover:bg-iosCardElevated active:scale-[0.98] transition-ui rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2.5 h-full">
@@ -86,9 +89,12 @@ function buildReadinessRingWidgetHTML(readiness) {
         </div>
       </div>
 
-      <div class="text-[11px] font-mono text-zinc-400 flex items-center justify-between border-t border-white/5 pt-1.5 w-full">
-        <span class="truncate">Confiança: ${confPct}% • ver 4 sistemas</span>
-        <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+      <div class="border-t border-white/5 pt-1.5 w-full space-y-0.5">
+        <p class="text-[11px] text-zinc-200 font-medium truncate" data-bento-human-line="score">${escapeHtml(scoreHumanLine)}</p>
+        <div class="text-[11px] font-mono text-zinc-400 flex items-center justify-between w-full">
+          <span class="truncate">Confiança: ${confPct}% • ver 4 sistemas</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 text-zinc-400 shrink-0"></i>
+        </div>
       </div>
     </button>
   `;
@@ -220,6 +226,9 @@ function buildConsistencyHeatmapHTML(heatmapData) {
 
   const latestActive = [...(hm.days || [])].reverse().find(c => c.level > 0);
   const defaultReadout = latestActive ? latestActive.summary : 'Toque em um dia para inspecionar';
+  const hmHumanLine = typeof buildHumanCockpitSummaries === 'function'
+    ? buildHumanCockpitSummaries({ heatmap: hm }).heatmapLine
+    : `${hm.activeDays} dias ativos nas últimas 12 semanas`;
 
   return `
     <div class="bento-card bg-iosCard rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-2 h-full">
@@ -242,15 +251,18 @@ function buildConsistencyHeatmapHTML(heatmapData) {
         </div>
       </div>
 
-      <div class="flex items-center justify-between gap-2 border-t border-white/10 pt-1.5 text-[11px] font-mono">
-        <span id="dashHeatmapReadout" aria-live="polite" class="text-zinc-300 truncate">${escapeHtml(defaultReadout)}</span>
-        <div class="flex items-center gap-1 shrink-0 text-zinc-400">
-          <span>-</span>
-          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="0" style="background-color:#141416;border:1px solid #38383A" aria-hidden="true"></span>
-          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="1" style="background-color:rgba(0,245,234,0.45)" aria-hidden="true"></span>
-          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="2" style="background-color:#30D158" aria-hidden="true"></span>
-          <span class="inline-block w-3 h-3 rounded-[2px]" data-level="3" style="background-color:#A4FF00;border:1px solid #F5F5F7" aria-hidden="true"></span>
-          <span>+</span>
+      <div class="border-t border-white/10 pt-1.5 space-y-0.5">
+        <p class="text-[11px] text-zinc-200 font-medium truncate" data-bento-human-line="heatmap">${escapeHtml(hmHumanLine)}</p>
+        <div class="flex items-center justify-between gap-2 text-[11px] font-mono">
+          <span id="dashHeatmapReadout" aria-live="polite" class="text-zinc-400 truncate">${escapeHtml(defaultReadout)}</span>
+          <div class="flex items-center gap-1 shrink-0 text-zinc-400">
+            <span>-</span>
+            <span class="inline-block w-3 h-3 rounded-[2px]" data-level="0" style="background-color:#141416;border:1px solid #38383A" aria-hidden="true"></span>
+            <span class="inline-block w-3 h-3 rounded-[2px]" data-level="1" style="background-color:rgba(0,245,234,0.45)" aria-hidden="true"></span>
+            <span class="inline-block w-3 h-3 rounded-[2px]" data-level="2" style="background-color:#30D158" aria-hidden="true"></span>
+            <span class="inline-block w-3 h-3 rounded-[2px]" data-level="3" style="background-color:#A4FF00;border:1px solid #F5F5F7" aria-hidden="true"></span>
+            <span>+</span>
+          </div>
         </div>
       </div>
     </div>
@@ -372,9 +384,11 @@ function buildBiomechanicalRadarSVG(radarData) {
   const coreNote = rd.coreSets > 0 ? ` + ${rd.coreSets} Core` : '';
   const calvesAxis = rd.axes.find(ax => ax.key === 'calves');
   const calvesSets = calvesAxis ? calvesAxis.sets : 0;
-  const insightText = rd.totalSets > 0 && rd.weakest
-    ? `Foco sugerido: ${rd.weakest.label} (${rd.weakest.sets} sér.)`
-    : 'Aguardando sessões de hipertrofia';
+  const insightText = typeof buildHumanCockpitSummaries === 'function'
+    ? buildHumanCockpitSummaries({ radar: rd }).radarLine
+    : (rd.totalSets > 0 && rd.weakest
+      ? `Faltou atenção em: ${rd.weakest.label}`
+      : 'Aguardando sessões de força');
 
   const radarAria = rd.totalSets > 0 && rd.weakest && rd.strongest
     ? `Radar muscular de ${rd.axes.length} grupos: ${rd.totalSets} séries totais, maior foco em ${rd.strongest.label} (${rd.strongest.sets}) e menor em ${rd.weakest.label} (${rd.weakest.sets}), Core ${rd.coreSets} séries, Panturrilha ${calvesSets} séries`

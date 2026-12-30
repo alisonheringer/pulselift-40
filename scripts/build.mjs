@@ -38,6 +38,8 @@ const JS_MODULES = [
   'src/ui/history.js',
   'src/charts/bento.js',
   'src/charts/svg-engine.js',
+  'src/charts/evolution-engine.js',
+  'src/charts/evolution-svg.js',
   'src/charts/dashboard.js',
   'src/charts/dashboard-cards.js',
   'src/core/events.js',

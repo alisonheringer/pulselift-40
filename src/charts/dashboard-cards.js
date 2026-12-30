@@ -1,6 +1,16 @@
 // @ts-check
 // PulseLift 40 - Dashboard Cardio & Bioimpedance Lens Cards
 
+/** @param {string} id @param {boolean} active @param {string} activeCls */
+function applyCardLensTab_(id, active, activeCls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = active
+    ? activeCls
+    : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
+  el.setAttribute('aria-selected', active ? 'true' : 'false');
+}
+
 /**
  * @param {string} periodKey
  * @param {Array<HiitSession>} hiitCurr
@@ -11,35 +21,29 @@
  * @param {(id: string, txt: string) => void} setTxt
  */
 function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt) {
-  const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === 'vo2' ? 'vo2' : '4x4');
+  const lens = appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === '4x4' ? '4x4' : 'vo2');
   const zones = computeKarvonenZones(getUserProfile());
 
-  const btn4x4 = document.getElementById('dashCardioLens-4x4');
-  const btnZ2 = document.getElementById('dashCardioLens-z2');
-  const btnVo2 = document.getElementById('dashCardioLens-vo2');
-  if (btn4x4) {
-    btn4x4.className = lens === '4x4'
-      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise border border-white/15'
-      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
-    btn4x4.setAttribute('aria-selected', lens === '4x4' ? 'true' : 'false');
-  }
-  if (btnZ2) {
-    btnZ2.className = lens === 'z2'
-      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand border border-white/15'
-      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
-    btnZ2.setAttribute('aria-selected', lens === 'z2' ? 'true' : 'false');
-  }
-  if (btnVo2) {
-    btnVo2.className = lens === 'vo2'
-      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15'
-      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
-    btnVo2.setAttribute('aria-selected', lens === 'vo2' ? 'true' : 'false');
-  }
+  applyCardLensTab_('dashCardioLens-4x4', lens === '4x4', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise border border-white/15');
+  applyCardLensTab_('dashCardioLens-z2', lens === 'z2', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand border border-white/15');
+  applyCardLensTab_('dashCardioLens-vo2', lens === 'vo2', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15');
 
   const cardioChartEl = document.getElementById('dashChartCardio');
   const cardioLegendEl = document.getElementById('dashCardioLegend');
   const cardioAlertsEl = document.getElementById('dashAlertsCardio');
+  const cardioVerdictEl = document.getElementById('dashCardioVerdictArea');
   const surfacePillsEl = document.getElementById('dashZ2SurfacePills');
+
+  if (lens === 'vo2' && typeof renderDashboardCardioEvolutionLens === 'function') {
+    if (surfacePillsEl) surfacePillsEl.classList.add('hidden');
+    renderDashboardCardioEvolutionLens(periodKey, hiitCurr, z2Curr, zones, setTxt);
+    return;
+  }
+
+  if (cardioVerdictEl) {
+    cardioVerdictEl.innerHTML = '';
+    cardioVerdictEl.classList.add('hidden');
+  }
 
   if (lens === 'vo2' && typeof buildCardioVo2Z2Series === 'function') {
     if (surfacePillsEl) surfacePillsEl.classList.add('hidden');
@@ -140,7 +144,11 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
       ? z2Raw.filter(r => typeof detectZone2Surface !== 'function' || detectZone2Surface(r.notes || '') !== 'rua')
       : z2Raw;
 
-    const z2Buckets = bucketizeRecords(z2Source, 'dateISO', periodKey).map(b => {
+    const z2Smart = typeof resolveSmartPeriodBuckets === 'function'
+      ? resolveSmartPeriodBuckets(z2Source, 'dateISO', periodKey, labelComp)
+      : { buckets: bucketizeRecords(z2Source, 'dateISO', periodKey), granularityLabel: '' };
+    if (z2Smart.granularityLabel) setTxt('dashCardioAxisLabel', z2Smart.granularityLabel);
+    const z2Buckets = z2Smart.buckets.map(b => {
       const avgSpd = b.records.reduce((a, r) => a + (Number(r.speed) || 0), 0) / b.records.length;
       const avgFc = b.records.reduce((a, r) => a + (Number(r.fc) || 0), 0) / b.records.length;
       const outdoorBucket = b.records.some(r => typeof detectZone2Surface === 'function' && detectZone2Surface(r.notes || '') === 'rua');
@@ -276,7 +284,11 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
     `;
   }
 
-  const hiitBuckets = bucketizeRecords(hiitCurr, 'dateISO', periodKey).map(b => {
+  const hiitSmart = typeof resolveSmartPeriodBuckets === 'function'
+    ? resolveSmartPeriodBuckets(hiitCurr, 'dateISO', periodKey, labelComp)
+    : { buckets: bucketizeRecords(hiitCurr, 'dateISO', periodKey), granularityLabel: '' };
+  if (hiitSmart.granularityLabel) setTxt('dashCardioAxisLabel', hiitSmart.granularityLabel);
+  const hiitBuckets = hiitSmart.buckets.map(b => {
     const avgSpd = b.records.reduce((a, r) => a + (Number(r.speedTiro) || 0), 0) / b.records.length;
     const avgDrop = b.records.reduce((a, r) => {
       const h = typeof normalizeHrr60 === 'function' ? normalizeHrr60(r) : null;
@@ -284,8 +296,23 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
       return a + d;
     }, 0) / b.records.length;
     const avgFcFinal = b.records.reduce((a, r) => a + (Number(r.fcFinal) || 168), 0) / b.records.length;
+    /** @type {number[]} */
+    const garminVals = [];
+    b.records.forEach(r => {
+      const v = typeof parseGarminVo2FromNotes === 'function' ? parseGarminVo2FromNotes(r.notes || '') : null;
+      if (v !== null && Number.isFinite(v)) garminVals.push(v);
+    });
+    const avgGarminVo2 = garminVals.length > 0
+      ? Number((garminVals.reduce((acc, v) => acc + v, 0) / garminVals.length).toFixed(1))
+      : null;
     const vo2 = computeOperationalVO2(avgSpd, avgFcFinal, getUserProfile());
-    return { label: b.label, dropBpm: Math.round(avgDrop), speedTiro: Number(avgSpd.toFixed(1)), vo2Max: vo2.vo2MaxEst };
+    return {
+      label: b.label,
+      dropBpm: Math.round(avgDrop),
+      speedTiro: Number(avgSpd.toFixed(1)),
+      vo2Max: avgGarminVo2 !== null ? avgGarminVo2 : vo2.vo2MaxEst,
+      vo2IsGarmin: avgGarminVo2 !== null
+    };
   });
 
   const lastHiit = hiitCurr.length > 0 ? hiitCurr[hiitCurr.length - 1] : (dashboardData.hiitSessions[dashboardData.hiitSessions.length - 1] || null);
@@ -322,7 +349,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
   } else if (hiitCurr.length >= 2) {
     const diffSpd = hiitCurr[hiitCurr.length - 1].speedTiro - hiitCurr[0].speedTiro;
     const sign = diffSpd >= 0 ? '+' : '';
-    setTxt('dashCardioDeltaBadge', `${sign}${diffSpd.toFixed(1).replace('.', ',')} km/h no período`);
+    setTxt('dashCardioDeltaBadge', `${sign}${diffSpd.toFixed(1).replace('.', ',')} km/h (1ª→últ.)`);
   } else {
     setTxt('dashCardioDeltaBadge', `Base inicial (${labelComp})`);
   }
@@ -344,7 +371,7 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
       rows: [
         { label: 'Vel. 4x4', value: `${Number(pt.speedTiro || 0).toFixed(1).replace('.', ',')} km/h`, color: '#A4FF00' },
         { label: 'Queda HRR60', value: `${Math.round(Number(pt.dropBpm || 0))} bpm`, color: '#00F5EA' },
-        { label: 'VO2 Op.', value: pt.vo2Max ? `${pt.vo2Max.toFixed(1).replace('.', ',')} ml/kg` : '—', color: '#30D158' }
+        { label: pt.vo2IsGarmin ? 'VO2 Garmin' : 'VO2 Op.', value: pt.vo2Max ? `${pt.vo2IsGarmin ? '' : '~'}${pt.vo2Max.toFixed(1).replace('.', ',')} ml/kg` : '—', color: '#30D158' }
       ]
     }));
     bindDashboardChartInteractions(cardioChartEl, 'cardio', cardioEntries, { readoutId: 'dashCardioLiveReadout' });
@@ -444,23 +471,36 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
  * @param {(id: string, txt: string) => void} setTxt
  */
 function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) {
-  const lens = appState.dashboardBioLens === 'kg' ? 'kg' : 'pct';
+  const lens = appState.dashboardBioLens === 'pct' ? 'pct' : (appState.dashboardBioLens === 'kg' ? 'kg' : 'evo');
   const profile = getUserProfile();
 
-  const btnPct = document.getElementById('dashBioLens-pct');
-  const btnKg = document.getElementById('dashBioLens-kg');
-  if (btnPct && btnKg) {
-    btnPct.className = lens === 'pct'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnKg.className = lens === 'kg'
-      ? 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand'
-      : 'px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white';
-    btnPct.setAttribute('aria-selected', lens === 'pct' ? 'true' : 'false');
-    btnKg.setAttribute('aria-selected', lens === 'kg' ? 'true' : 'false');
+  applyCardLensTab_('dashBioLens-evo', lens === 'evo', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15');
+  applyCardLensTab_('dashBioLens-pct', lens === 'pct', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15');
+  applyCardLensTab_('dashBioLens-kg', lens === 'kg', 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand border border-white/15');
+
+  const bioChartEl = document.getElementById('dashChartBio');
+  const bioLegendEl = document.getElementById('dashBioLegend');
+  const bioAlertsEl = document.getElementById('dashAlertsBio');
+  const bioVerdictEl = document.getElementById('dashBioVerdictArea');
+  const bioStripEl = document.getElementById('dashBioTelemetryStrip');
+
+  if (lens === 'evo' && typeof renderDashboardBioEvolutionLens === 'function') {
+    if (bioStripEl) bioStripEl.classList.add('hidden');
+    renderDashboardBioEvolutionLens(periodKey, bioCurr, profile, setTxt);
+    return;
   }
 
-  const bioBuckets = bucketizeRecords(bioCurr, 'date', periodKey).map(b => {
+  if (bioStripEl) bioStripEl.classList.remove('hidden');
+  if (bioVerdictEl) {
+    bioVerdictEl.innerHTML = '';
+    bioVerdictEl.classList.add('hidden');
+  }
+
+  const bioSmart = typeof resolveSmartPeriodBuckets === 'function'
+    ? resolveSmartPeriodBuckets(bioCurr, 'date', periodKey, labelComp)
+    : { buckets: bucketizeRecords(bioCurr, 'date', periodKey), granularityLabel: '' };
+  if (bioSmart.granularityLabel) setTxt('dashBioAxisLabel', bioSmart.granularityLabel);
+  const bioBuckets = bioSmart.buckets.map(b => {
     const avgMus = b.records.reduce((a, r) => a + (r.muscle || 0), 0) / b.records.length;
     const avgFat = b.records.reduce((a, r) => a + (r.fat || 0), 0) / b.records.length;
     const avgW = b.records.reduce((a, r) => a + (r.weight || 0), 0) / b.records.length;
@@ -493,10 +533,6 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
   setTxt('dashBioVisceralVal', latestBio && latestBio.visceral != null ? `Nível ${latestBio.visceral}` : '—');
   setTxt('dashBioRmVal', latestBio && latestBio.rm != null ? `${Math.round(Number(latestBio.rm))} kcal` : '—');
   setTxt('dashBioFfmiMfVal', bioTel.ffmi > 0 ? `${bioTel.ffmi.toFixed(1).replace('.', ',')} / ${bioTel.mfRatio != null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—'}` : '—');
-
-  const bioChartEl = document.getElementById('dashChartBio');
-  const bioLegendEl = document.getElementById('dashBioLegend');
-  const bioAlertsEl = document.getElementById('dashAlertsBio');
 
   if (lens === 'kg') {
     setTxt('dashBioCardTitle', 'Impedância • Massa Absoluta (kg) + Tendência EWMA');

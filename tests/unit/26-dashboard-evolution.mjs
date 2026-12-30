@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { cloneRealm, readSrc } from './_helpers.mjs';
+
+function loadEvolutionSandbox() {
+  const domMap = {};
+  const makeEl = (id) => ({
+    id,
+    textContent: '',
+    innerHTML: '',
+    className: '',
+    attrs: {},
+    dataset: {},
+    addEventListener() {},
+    querySelector(sel) {
+      if (sel === '[data-exec-badge]') return this._badge || (this._badge = makeEl(id + '_badge'));
+      if (sel === '[data-exec-sub]') return this._sub || (this._sub = makeEl(id + '_sub'));
+      return null;
+    },
+    querySelectorAll() { return []; },
+    classList: {
+      hidden: false,
+      add(c) { if (c === 'hidden') this.hidden = true; },
+      remove(c) { if (c === 'hidden') this.hidden = false; },
+      contains(c) { return c === 'hidden' ? this.hidden : false; },
+      toggle(c, force) { if (c === 'hidden') this.hidden = Boolean(force); }
+    },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] || null; },
+    closest() { return null; }
+  });
+
+  [
+    'dashHipLens-evo', 'dashHipLens-tech', 'dashHipVerdictArea', 'dashHipMachinePills',
+    'dashHipCardTitle', 'dashHipMainVal', 'dashHipSubVal', 'dashHipDeltaBadge', 'dashHipAxisLabel',
+    'dashHipLegend', 'dashChartHipertrofia', 'dashAlertsHipertrofia', 'dashHipLiveReadout',
+    'dashCardioLens-vo2', 'dashCardioLens-4x4', 'dashCardioLens-z2', 'dashCardioVerdictArea',
+    'dashCardioCardTitle', 'dashCardioMainVal', 'dashCardioSubVal', 'dashCardioDeltaBadge', 'dashCardioAxisLabel',
+    'dashCardioLegend', 'dashChartCardio', 'dashAlertsCardio', 'dashCardioLiveReadout', 'dashZ2SurfacePills',
+    'dashBioLens-evo', 'dashBioLens-pct', 'dashBioLens-kg', 'dashBioVerdictArea', 'dashBioTelemetryStrip',
+    'dashBioCardTitle', 'dashBioMainVal', 'dashBioSubVal', 'dashBioDeltaBadge', 'dashBioAxisLabel',
+    'dashBioLegend', 'dashChartBio', 'dashAlertsBio', 'dashBioLiveReadout',
+    'dashBioEwmaVal', 'dashBioVisceralVal', 'dashBioRmVal', 'dashBioFfmiMfVal',
+    'dashExecPill-hip', 'dashExecPill-cardio', 'dashExecPill-bio',
+    'dashWeeklyRingsSection', 'dashWeeklyMuscleVolume', 'dashSessionRpeLoad'
+  ].forEach(id => { domMap[id] = makeEl(id); });
+
+  /** @type {Record<string, any>} */
+  const boundCharts = {};
+  /** @type {Record<string, any>} */
+  const sb = {
+    window: { innerWidth: 1024 },
+    document: { getElementById: (id) => domMap[id] || null },
+    appState: {
+      dashboardPeriod: '12m',
+      dashboardHipLens: 'evo',
+      dashboardCardioLens: 'vo2',
+      dashboardZ2SurfaceFilter: 'all',
+      dashboardBioLens: 'evo',
+      dashboardSelectedMachine: '',
+      userProfile: {
+        heightCm: 177,
+        birthYear: 1986,
+        restingHr: 51,
+        maxHr: 192,
+        sex: 'M',
+        weeklyForcaTarget: 3,
+        weeklyHiitTarget: 1,
+        weeklyZ2MinTarget: 150
+      },
+      machineAxisOverrides: {},
+      machineTypeOverrides: {}
+    },
+    dashboardData: {
+      hypertrophySessions: [],
+      hiitSessions: [],
+      z2Sessions: [],
+      bioHistory: [],
+      sessions: [],
+      readinessHistory: []
+    },
+    bindDashboardChartInteractions: (_el, chartId, entries) => {
+      boundCharts[chartId] = entries;
+    },
+    safeCreateIcons: () => {},
+    Date, Math, Number, String, Array, Object, JSON, RegExp, parseFloat, parseInt, isNaN, console
+  };
+
+  vm.runInNewContext([
+    readSrc('src/data/schema.js'),
+    readSrc('src/core/physiology.js'),
+    readSrc('src/core/utils.js'),
+    readSrc('src/core/fit-parser.js'),
+    readSrc('src/core/hr-analytics.js'),
+    readSrc('src/core/physiology-load.js'),
+    readSrc('src/core/longevity.js'),
+    readSrc('src/charts/svg-engine.js'),
+    readSrc('src/charts/evolution-engine.js'),
+    readSrc('src/charts/evolution-svg.js'),
+    readSrc('src/charts/dashboard-cards.js'),
+    readSrc('src/charts/dashboard.js')
+  ].join('\n'), sb);
+
+  sb.bindDashboardChartInteractions = (_el, chartId, entries) => {
+    boundCharts[chartId] = entries;
+  };
+  return { sb, domMap, boundCharts };
+}
+
+export function register(test) {
+  test('EVO.1: resolveSmartPeriodBuckets prevents 12m collapse when <=2 active months have >=4 sessions', () => {
+    const { sb } = loadEvolutionSandbox();
+    const tenSessionsInTwoMonths = [
+      { dateISO: '2026-11-02' }, { dateISO: '2026-11-08' }, { dateISO: '2026-11-15' },
+      { dateISO: '2026-11-22' }, { dateISO: '2026-11-29' },
+      { dateISO: '2026-12-03' }, { dateISO: '2026-12-09' }, { dateISO: '2026-12-16' },
+      { dateISO: '2026-12-22' }, { dateISO: '2026-12-28' }
+    ];
+    const res = cloneRealm(sb.resolveSmartPeriodBuckets(tenSessionsInTwoMonths, 'dateISO', '12m'));
+    assert.equal(res.degraded, true, '12m with 10 records in 2 months must degrade granularity');
+    assert.equal(res.effectivePeriodKey, '30d', '<=12 records degrades to daily');
+    assert.equal(res.buckets.length, 10, 'Should preserve all 10 session points instead of 2 bars');
+    assert.ok(res.granularityLabel.includes('2 meses ativos'));
+
+    const fifteenSessionsInTwoMonths = Array.from({ length: 15 }, (_, i) => ({
+      dateISO: i < 7 ? `2026-11-${String(2 + i * 4).padStart(2, '0')}` : `2026-12-${String(2 + (i - 7) * 3).padStart(2, '0')}`
+    }));
+    const resW = cloneRealm(sb.resolveSmartPeriodBuckets(fifteenSessionsInTwoMonths, 'dateISO', '12m'));
+    assert.equal(resW.degraded, true);
+    assert.equal(resW.effectivePeriodKey, '6m', '>12 records degrades to weekly');
+    assert.ok(resW.buckets.length >= 6);
+  });
+
+  test('EVO.2: Cardio VO2 series unifies Garmin [GVO2] across 4x4+Z2, never mixes ACSM when >=2 Garmin exist, and applies +/-0.5 threshold', () => {
+    const { sb } = loadEvolutionSandbox();
+    const hiit = [
+      { dateISO: '2026-11-05', speedTiro: 10.0, fcFinal: 170, dropBpm: 24, notes: '[GVO2:43.0] 4x4' },
+      { dateISO: '2026-11-20', speedTiro: 12.0, fcFinal: 165, dropBpm: 26, notes: '4x4 sem tag garmin' },
+      { dateISO: '2026-12-10', speedTiro: 10.5, fcFinal: 168, dropBpm: 25, notes: '[GVO2:44.6] 4x4' }
+    ];
+    const z2 = [
+      { dateISO: '2026-11-12', speed: 8.5, fc: 142, notes: '[GVO2:43.4] Z2' },
+      { dateISO: '2026-12-01', speed: 8.6, fc: 141, notes: '[GVO2:44.2] Z2' }
+    ];
+    const series = cloneRealm(sb.buildCardioVo2EvolutionSeries(hiit, z2, '12m', sb.appState.userProfile));
+    assert.equal(series.source, 'garmin', 'Must pick homogeneous Garmin source');
+    assert.equal(series.points.length, 4, 'Must exclude untagged ACSM run from Garmin curve');
+    assert.equal(series.points.every(p => p.isEstimated === false), true);
+    assert.ok(series.deltaEwma >= 0.5, `Expected EWMA gain >= 0.5, got ${series.deltaEwma}`);
+
+    const verdict = cloneRealm(sb.computeCardioVerdict(series, hiit, z2, sb.appState.userProfile));
+    assert.equal(verdict.status, 'up');
+    assert.equal(verdict.tone, 'emerald');
+    assert.equal(verdict.signals.length, 3);
+
+    // Fallback to ACSM when Garmin tags are absent
+    const hiitNoTag = [
+      { dateISO: '2026-11-05', speedTiro: 10.0, fcFinal: 170, dropBpm: 24, notes: '' },
+      { dateISO: '2026-11-19', speedTiro: 10.0, fcFinal: 170, dropBpm: 25, notes: '' }
+    ];
+    const estSeries = cloneRealm(sb.buildCardioVo2EvolutionSeries(hiitNoTag, [], '30d', sb.appState.userProfile));
+    assert.equal(estSeries.source, 'estimated');
+    const estVerdict = cloneRealm(sb.computeCardioVerdict(estSeries, hiitNoTag, [], sb.appState.userProfile));
+    assert.equal(estVerdict.status, 'stable');
+
+    // Cole vagal alert overrides to attention even with stable VO2
+    const hiitVagal = [
+      { dateISO: '2026-11-05', speedTiro: 10.5, fcFinal: 172, hrr60: 150, dropBpm: 22, protocolo: 'ativo', notes: '[GVO2:44.0]' },
+      { dateISO: '2026-11-19', speedTiro: 10.5, fcFinal: 172, hrr60: 162, dropBpm: 10, protocolo: 'ativo', notes: '[GVO2:44.2]' }
+    ];
+    const vagalSeries = cloneRealm(sb.buildCardioVo2EvolutionSeries(hiitVagal, [], '30d', sb.appState.userProfile));
+    const vagalVerdict = cloneRealm(sb.computeCardioVerdict(vagalSeries, hiitVagal, [], sb.appState.userProfile));
+    assert.equal(vagalVerdict.status, 'attention');
+    assert.equal(vagalVerdict.tone, 'amber');
+  });
+
+  test('EVO.3: Strength Relative Index (Base 100) is immune to leg-day vs arm-day zigzag', () => {
+    const { sb } = loadEvolutionSandbox();
+    const alternatingSessions = [
+      { dateISO: '2026-11-01', tonnage: 6000, peak1RM: 240, sets: [{ machine: 'Leg press', weight: 180, reps: 10 }] },
+      { dateISO: '2026-11-04', tonnage: 900, peak1RM: 40, sets: [{ machine: 'Arm curl', weight: 30, reps: 10 }] },
+      { dateISO: '2026-11-08', tonnage: 6300, peak1RM: 253, sets: [{ machine: 'Leg press', weight: 190, reps: 10 }] },
+      { dateISO: '2026-11-11', tonnage: 1050, peak1RM: 46.7, sets: [{ machine: 'Arm curl', weight: 35, reps: 10 }] }
+    ];
+    const series = cloneRealm(sb.buildStrengthEvolutionSeries(alternatingSessions, '', '30d'));
+    assert.equal(series.mode, 'general');
+    assert.equal(series.points.length, 4);
+    assert.equal(series.points[0].rawValue, 100, 'Day 1 leg baseline is 100');
+    assert.equal(series.points[1].rawValue, 100, 'Day 2 arm baseline is also 100 (zero false drop)');
+    assert.ok(series.points[2].rawValue > 104, 'Leg press gain pushes index above 104');
+    assert.ok(series.points[3].rawValue > 110, 'Arm curl gain pushes index above 110');
+    assert.equal(series.totalPRs, 2);
+
+    const verdict = cloneRealm(sb.computeStrengthVerdict(series, alternatingSessions, alternatingSessions, ''));
+    assert.equal(verdict.status, 'up');
+    assert.equal(verdict.tone, 'emerald');
+
+    // Machine drill-down
+    const legSeries = cloneRealm(sb.buildStrengthEvolutionSeries(alternatingSessions, 'Leg press', '30d'));
+    assert.equal(legSeries.mode, 'machine');
+    assert.equal(legSeries.points.length, 2);
+    assert.equal(legSeries.points[1].isPR, true);
+  });
+
+  test('EVO.4: Body Recomposition verdict classifies all 5 states cleanly on EWMA kg', () => {
+    const { sb } = loadEvolutionSandbox();
+    const mk = (rows) => {
+      const s = cloneRealm(sb.buildBodyRecompEvolutionSeries(rows, '30d'));
+      return cloneRealm(sb.computeBodyRecompVerdict(s, rows, sb.appState.userProfile));
+    };
+
+    // 1. Recomposition: muscle up, fat down
+    const recomp = mk([
+      { date: '2026-11-01', weight: 80.0, muscle: 30.0, fat: 30.0, visceral: 6 },
+      { date: '2026-11-15', weight: 79.5, muscle: 31.5, fat: 28.0, visceral: 6 },
+      { date: '2026-11-29', weight: 79.0, muscle: 33.0, fat: 26.0, visceral: 5 }
+    ]);
+    assert.equal(recomp.status, 'recomp');
+    assert.equal(recomp.tone, 'emerald');
+
+    // 2. Lean gain: muscle up, fat stable
+    const lean = mk([
+      { date: '2026-11-01', weight: 80.0, muscle: 30.0, fat: 25.0, visceral: 5 },
+      { date: '2026-11-15', weight: 80.8, muscle: 31.0, fat: 24.8, visceral: 5 },
+      { date: '2026-11-29', weight: 81.5, muscle: 32.0, fat: 24.6, visceral: 5 }
+    ]);
+    assert.equal(lean.status, 'lean_gain');
+
+    // 3. Cutting well: fat down, muscle preserved
+    const cut = mk([
+      { date: '2026-11-01', weight: 80.0, muscle: 30.0, fat: 30.0, visceral: 6 },
+      { date: '2026-11-15', weight: 79.0, muscle: 30.4, fat: 28.5, visceral: 6 },
+      { date: '2026-11-29', weight: 78.0, muscle: 30.8, fat: 27.0, visceral: 5 }
+    ]);
+    assert.equal(cut.status, 'cutting');
+
+    // 4. Stable (noise within +/-0.25 kg)
+    const stable = mk([
+      { date: '2026-11-01', weight: 80.0, muscle: 30.0, fat: 25.0, visceral: 5 },
+      { date: '2026-11-15', weight: 80.1, muscle: 30.0, fat: 25.1, visceral: 5 }
+    ]);
+    assert.equal(stable.status, 'stable');
+
+    // 5. Attention: fat rose > +0.35 kg
+    const attn = mk([
+      { date: '2026-11-01', weight: 80.0, muscle: 30.0, fat: 25.0, visceral: 7 },
+      { date: '2026-11-15', weight: 81.0, muscle: 29.6, fat: 26.2, visceral: 8 },
+      { date: '2026-11-29', weight: 82.0, muscle: 29.2, fat: 27.5, visceral: 9 }
+    ]);
+    assert.equal(attn.status, 'attention');
+    assert.equal(attn.tone, 'amber');
+  });
+
+  test('EVO.5: Cardio 4x4 lens fixes Leitura 1:1 Garmin VO2 coherence, (1a->ult.) badge, and 12m anti-collapse', () => {
+    const { sb, domMap, boundCharts } = loadEvolutionSandbox();
+    sb.dashboardData.hiitSessions = [
+      { dateISO: '2026-11-02', speedTiro: 10.0, fcFinal: 170, dropBpm: 23, notes: '[GVO2:44.0]' },
+      { dateISO: '2026-11-10', speedTiro: 11.2, fcFinal: 171, dropBpm: 24, notes: '[GVO2:44.2]' },
+      { dateISO: '2026-12-05', speedTiro: 10.4, fcFinal: 168, dropBpm: 22, notes: '[GVO2:44.5]' },
+      { dateISO: '2026-12-18', speedTiro: 10.6, fcFinal: 168, dropBpm: 21, notes: '[GVO2:44.6]' }
+    ];
+    sb.appState.dashboardPeriod = '12m';
+    sb.setDashboardCardioLens('4x4');
+
+    assert.equal(boundCharts.cardio.length, 4, '4x4 on 12m with 4 runs in 2 months must not collapse to 2 bars');
+    assert.equal(boundCharts.cardio[3].rows[2].label, 'VO2 Garmin', 'Leitura 1:1 must show VO2 Garmin when tag exists');
+    assert.ok(boundCharts.cardio[3].rows[2].value.includes('44,6'), 'Leitura 1:1 value must match Garmin 44,6');
+    assert.ok(domMap['dashCardioDeltaBadge'].textContent.includes('(1'), 'Delta badge must explicitly clarify first-to-last');
+  });
+
+  test('EVO.6: SVG builders render valid single-line (with FRIEND refs) and dual-trend SVGs + human cockpit summaries', () => {
+    const { sb } = loadEvolutionSandbox();
+    const singleSvg = sb.buildSingleLineEvolutionSVG(
+      [
+        { label: '01/11', rawValue: 43.2, ewmaValue: 43.2, isPR: false, isEstimated: false },
+        { label: '15/11', rawValue: 44.6, ewmaValue: 44.1, isPR: true, isEstimated: false }
+      ],
+      {
+        chartId: 'cardio',
+        lineColor: '#A4FF00',
+        refLines: [
+          { value: 35.3, label: 'Media', color: '#A1A1AA' },
+          { value: 40.9, label: 'Excelente', color: '#00F5EA' },
+          { value: 50.8, label: 'Top 10%', color: '#30D158' }
+        ]
+      }
+    );
+    assert.ok(singleSvg.includes('<svg'));
+    assert.ok(singleSvg.includes('data-evo-pr="true"'));
+    assert.ok(singleSvg.includes('data-evo-ref="Excelente"'));
+
+    const dualSvg = sb.buildDualTrendLinesSVG([
+      { label: '01/11', muscleKg: 23.0, fatKg: 25.0, ewmaMuscleKg: 23.0, ewmaFatKg: 25.0 },
+      { label: '15/11', muscleKg: 23.4, fatKg: 24.4, ewmaMuscleKg: 23.3, ewmaFatKg: 24.6 }
+    ], { chartId: 'bio' });
+    assert.ok(dualSvg.includes('<svg'));
+    assert.ok(dualSvg.includes('stroke="#30D158"'));
+    assert.ok(dualSvg.includes('stroke="#FF5C85"'));
+
+    const summaries = cloneRealm(sb.buildHumanCockpitSummaries({
+      readiness: { score: 86, tier: 'verde' },
+      heatmap: { days: Array.from({ length: 84 }, (_, i) => ({ workouts: i < 70 ? 1 : 0 })) },
+      radar: { totalSets: 24, maxCount: 10, weakest: { label: 'Posterior', sets: 2 } },
+      weeklyRings: { forcaCount: 2, forcaTarget: 3, hiitCount: 1, hiitTarget: 1, z2Minutes: 130, z2MinTarget: 150 },
+      load: { hasData: true, weekLoad: 1200, fourWeekAvg: 1150, deltaPctVs4w: 4.3, monotony: 1.2 }
+    }));
+    assert.ok(summaries.scoreLine.includes('treinar forte'));
+    assert.ok(summaries.heatmapLine.includes('10 de 12 semanas'));
+    assert.ok(summaries.radarLine.includes('Posterior'));
+    assert.ok(summaries.ringsLine.includes('1 treino de For'));
+    assert.ok(summaries.ringsLine.includes('20 min de Zona 2'));
+    assert.equal(summaries.loadSummary.badge, 'Equilibrada');
+    assert.equal(summaries.loadSummary.varietyLabel, 'Boa variedade');
+
+    const closedRings = cloneRealm(sb.buildHumanCockpitSummaries({
+      weeklyRings: { forcaCount: 3, forcaTarget: 3, hiitCount: 1, hiitTarget: 1, z2Minutes: 150, z2MinTarget: 150 }
+    }));
+    assert.ok(closedRings.ringsLine.includes('Semana fechada'));
+  });
+}

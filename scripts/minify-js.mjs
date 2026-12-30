@@ -16,6 +16,298 @@ const REGEX_PRECEDING_KEYWORDS = new Set([
 
 const CONTROL_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with']);
 
+const JS_RESERVED = new Set([
+  'await', 'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default', 'delete',
+  'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'for', 'function', 'if', 'import',
+  'in', 'instanceof', 'let', 'new', 'null', 'return', 'static', 'super', 'switch', 'this', 'throw',
+  'true', 'try', 'typeof', 'var', 'void', 'while', 'with', 'yield', 'arguments', 'eval', 'undefined', 'NaN', 'Infinity'
+]);
+
+const MANGLE_ALPHA = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/** @param {number} idx */
+function makeShortName(idx) {
+  if (idx < MANGLE_ALPHA.length) return MANGLE_ALPHA[idx];
+  const n = idx - MANGLE_ALPHA.length;
+  const a = MANGLE_ALPHA[Math.floor(n / 62) % MANGLE_ALPHA.length];
+  const b = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'[n % 62];
+  return `_${a}${b}`;
+}
+
+/**
+ * Lexer-exact, scope-safe local variable/parameter mangler for top-level functions.
+ * Never renames top-level globals, property accesses, object keys, shorthand props, or destructured bindings.
+ * @param {Array<{ kind: string, text: string }>} tokens
+ */
+function mangleTopLevelFunctionLocals(tokens) {
+  const n = tokens.length;
+  /** @param {number} idx */
+  const prevSig = (idx) => {
+    for (let k = idx - 1; k >= 0; k--) {
+      if (tokens[k].kind !== 'ws') return k;
+    }
+    return -1;
+  };
+  /** @param {number} idx */
+  const nextSig = (idx) => {
+    for (let k = idx + 1; k < n; k++) {
+      if (tokens[k].kind !== 'ws') return k;
+    }
+    return -1;
+  };
+
+  // Track top-level function declarations: function name(params) { body }
+  let depth = 0;
+  for (let i = 0; i < n; i++) {
+    const tk = tokens[i];
+    if (tk.kind === 'punc' && tk.text === '{') { depth++; continue; }
+    if (tk.kind === 'punc' && tk.text === '}') { depth = Math.max(0, depth - 1); continue; }
+    if (depth !== 0 || tk.kind !== 'id' || tk.text !== 'function') continue;
+
+    const nameIdx = nextSig(i);
+    if (nameIdx < 0 || tokens[nameIdx].kind !== 'id') continue;
+    const openParen = nextSig(nameIdx);
+    if (openParen < 0 || tokens[openParen].text !== '(') continue;
+
+    // Find matching ')' for params
+    let pDepth = 0, closeParen = -1;
+    for (let k = openParen; k < n; k++) {
+      if (tokens[k].kind === 'punc' && tokens[k].text === '(') pDepth++;
+      else if (tokens[k].kind === 'punc' && tokens[k].text === ')') {
+        pDepth--;
+        if (pDepth === 0) { closeParen = k; break; }
+      }
+    }
+    if (closeParen < 0) continue;
+    const openBody = nextSig(closeParen);
+    if (openBody < 0 || tokens[openBody].text !== '{') continue;
+
+    // Find matching '}' for body (accounting for template expressions)
+    let bDepth = 0, closeBody = -1;
+    for (let k = openBody; k < n; k++) {
+      if (tokens[k].kind === 'punc' && tokens[k].text === '{') bDepth++;
+      else if (tokens[k].kind === 'punc' && tokens[k].text === '}') {
+        bDepth--;
+        if (bDepth === 0) { closeBody = k; break; }
+      } else if (tokens[k].kind === 'tpl_open') {
+        bDepth++;
+      } else if (tokens[k].kind === 'tpl_close') {
+        bDepth--;
+      }
+    }
+    if (closeBody < 0) continue;
+
+    // Analyze tokens[openParen .. closeBody]
+    /** @type {Set<string>} */
+    const allIds = new Set();
+    /** @type {Map<string, number>} */
+    const declCount = new Map();
+    /** @type {Set<string>} */
+    const disqualified = new Set();
+    let hasEvalOrWith = false;
+
+    for (let k = openParen; k <= closeBody; k++) {
+      const t = tokens[k];
+      if (t.kind === 'id') {
+        allIds.add(t.text);
+        if (t.text === 'eval' || t.text === 'with') hasEvalOrWith = true;
+      }
+    }
+    if (hasEvalOrWith) { i = closeBody; continue; }
+
+    // 1. Collect simple parameter declarations at param depth 1
+    let pd = 0, bd = 0, sd = 0;
+    for (let k = openParen + 1; k < closeParen; k++) {
+      const t = tokens[k];
+      if (t.kind === 'punc') {
+        if (t.text === '(') pd++;
+        else if (t.text === ')') pd--;
+        else if (t.text === '{') bd++;
+        else if (t.text === '}') bd--;
+        else if (t.text === '[') sd++;
+        else if (t.text === ']') sd--;
+        continue;
+      }
+      if (t.kind === 'id' && !JS_RESERVED.has(t.text)) {
+        if (pd === 0 && bd === 0 && sd === 0) {
+          const p = prevSig(k);
+          const pt = p >= 0 ? tokens[p].text : '';
+          if (pt === '(' || pt === ',' || pt === '...') {
+            declCount.set(t.text, (declCount.get(t.text) || 0) + 1);
+          }
+        } else if (bd > 0 || sd > 0) {
+          disqualified.add(t.text);
+        }
+      }
+    }
+
+    // 2. Scan body for local declarations, nested bindings, and disqualifiers
+    /** @type {Array<'block' | 'obj'>} */
+    const braceStack = ['block'];
+    /** @type {Array<string>} */
+    const parenStack = [];
+    for (let k = openBody + 1; k < closeBody; k++) {
+      const t = tokens[k];
+      if (t.kind === 'tpl_open') { braceStack.push('block'); continue; }
+      if (t.kind === 'tpl_close') { braceStack.pop(); continue; }
+      if (t.kind === 'punc' && t.text === '(') {
+        const p = prevSig(k);
+        const pTxt = p >= 0 ? tokens[p].text : '';
+        parenStack.push(pTxt === 'catch' ? 'catch' : (pTxt === 'for' ? 'for' : 'expr'));
+        continue;
+      }
+      if (t.kind === 'punc' && t.text === ')') { parenStack.pop(); continue; }
+      if (t.kind === 'punc' && t.text === '{') {
+        const p = prevSig(k);
+        const pt = p >= 0 ? tokens[p].text : '';
+        const isBlock = pt === ')' || pt === 'else' || pt === 'do' || pt === 'try' || pt === 'finally' || pt === '=>' || pt === ';' || pt === '{' || pt === '}';
+        braceStack.push(isBlock ? 'block' : 'obj');
+        continue;
+      }
+      if (t.kind === 'punc' && t.text === '}') { braceStack.pop(); continue; }
+
+      if (t.kind !== 'id') continue;
+
+      const pIdx = prevSig(k);
+      const nIdx = nextSig(k);
+      const pTxt = pIdx >= 0 ? tokens[pIdx].text : '';
+      const nTxt = nIdx >= 0 ? tokens[nIdx].text : '';
+
+      // Declaration: const / let / var <id> (simple, non-destructured)
+      if ((pTxt === 'const' || pTxt === 'let' || pTxt === 'var') && !JS_RESERVED.has(t.text)) {
+        if (nTxt === '=' || nTxt === ';' || nTxt === ',' || nTxt === 'of' || nTxt === 'in') {
+          declCount.set(t.text, (declCount.get(t.text) || 0) + 1);
+          // Handle comma-separated simple declarations: let a = 0, b = 1;
+          if (nTxt === '=' || nTxt === ',') {
+            let scan = k + 1, sPd = 0, sBd = 0, sSd = 0;
+            while (scan < closeBody) {
+              const st = tokens[scan];
+              if (st.kind === 'punc') {
+                if (st.text === '(') sPd++; else if (st.text === ')') sPd--;
+                else if (st.text === '{') sBd++; else if (st.text === '}') sBd--;
+                else if (st.text === '[') sSd++; else if (st.text === ']') sSd--;
+                else if (sPd === 0 && sBd === 0 && sSd === 0 && st.text === ';') break;
+                else if (sPd === 0 && sBd === 0 && sSd === 0 && st.text === ',') {
+                  const nx = nextSig(scan);
+                  if (nx >= 0 && tokens[nx].kind === 'id' && !JS_RESERVED.has(tokens[nx].text)) {
+                    declCount.set(tokens[nx].text, (declCount.get(tokens[nx].text) || 0) + 1);
+                  } else if (nx >= 0 && (tokens[nx].text === '{' || tokens[nx].text === '[')) {
+                    break;
+                  }
+                }
+              } else if (st.kind === 'ws' && st.text === '\n' && sPd === 0 && sBd === 0 && sSd === 0) {
+                const pr = prevSig(scan);
+                const prT = pr >= 0 ? tokens[pr].text : '';
+                if (prT !== ',' && prT !== '=' && prT !== '+' && prT !== '-' && prT !== '?' && prT !== ':') break;
+              }
+              scan++;
+            }
+          }
+        }
+        continue;
+      }
+
+      // Disqualify any binding in destructuring, catch, inner function/arrow params
+      if (pTxt === 'function' || pTxt === 'class') {
+        disqualified.add(t.text);
+      }
+      if (parenStack.length > 0 && parenStack[parenStack.length - 1] === 'catch') {
+        disqualified.add(t.text);
+      }
+      if (nTxt === '=>') {
+        disqualified.add(t.text);
+      }
+      // Arrow params `(a, b) =>`: if preceded by ( or , and we later hit `)=>`, disqualify
+      if (pTxt === '(' || pTxt === ',' || pTxt === '...') {
+        if (nTxt === ',' || nTxt === ')') {
+          let look = k + 1, lpd = 1;
+          while (look < closeBody && lpd > 0) {
+            if (tokens[look].text === '(') lpd++;
+            else if (tokens[look].text === ')') lpd--;
+            look++;
+          }
+          const afterP = look <= closeBody ? nextSig(look - 1) : -1;
+          if (afterP >= 0 && tokens[afterP].text === '=>') {
+            disqualified.add(t.text);
+          }
+        }
+      }
+      // Object literal shorthand `{ foo }` or `{ a, foo }` or destructuring `{ foo } = ...`
+      const curBrace = braceStack[braceStack.length - 1];
+      if (curBrace === 'obj') {
+        if ((pTxt === '{' || pTxt === ',') && (nTxt === ',' || nTxt === '}' || nTxt === '=')) {
+          disqualified.add(t.text);
+        }
+      }
+      // Destructuring `const { a, b } =` or `[a, b] =`
+      if (pTxt === '[' || (pTxt === '{' && (prevSig(pIdx) >= 0 && ['const', 'let', 'var'].includes(tokens[prevSig(pIdx)].text)))) {
+        disqualified.add(t.text);
+      }
+    }
+
+    // 3. Build frequency map of safe renameable reference positions
+    /** @type {Map<string, Array<number>>} */
+    const refIndices = new Map();
+    /** @type {Array<'block' | 'obj'>} */
+    const bStack2 = ['block'];
+    for (let k = openParen; k <= closeBody; k++) {
+      const t = tokens[k];
+      if (k > openBody) {
+        if (t.kind === 'tpl_open') { bStack2.push('block'); continue; }
+        if (t.kind === 'tpl_close') { bStack2.pop(); continue; }
+        if (t.kind === 'punc' && t.text === '{') {
+          const p = prevSig(k);
+          const pt = p >= 0 ? tokens[p].text : '';
+          const isBlock = pt === ')' || pt === 'else' || pt === 'do' || pt === 'try' || pt === 'finally' || pt === '=>' || pt === ';' || pt === '{' || pt === '}';
+          bStack2.push(isBlock ? 'block' : 'obj');
+          continue;
+        }
+        if (t.kind === 'punc' && t.text === '}') { bStack2.pop(); continue; }
+      }
+      if (t.kind !== 'id') continue;
+      if (t.text.length <= 2 || declCount.get(t.text) !== 1 || disqualified.has(t.text) || JS_RESERVED.has(t.text)) continue;
+
+      const pIdx = prevSig(k);
+      const nIdx = nextSig(k);
+      const pTxt = pIdx >= 0 ? tokens[pIdx].text : '';
+      const nTxt = nIdx >= 0 ? tokens[nIdx].text : '';
+
+      // Never rename property access `.prop` or `?.prop`
+      if (pTxt === '.' || pTxt === '?.') continue;
+      // Never rename object literal key `{ prop: val }` or labeled statement
+      if (nTxt === ':' && bStack2[bStack2.length - 1] === 'obj' && (pTxt === '{' || pTxt === ',')) continue;
+
+      let arr = refIndices.get(t.text);
+      if (!arr) { arr = []; refIndices.set(t.text, arr); }
+      arr.push(k);
+    }
+
+    // 4. Assign shortest non-colliding names to highest-savings locals
+    const candidates = [...refIndices.entries()]
+      .filter(([, idxs]) => idxs.length >= 2)
+      .sort((a, b) => (b[1].length * (b[0].length - 1)) - (a[1].length * (a[0].length - 1)));
+
+    let genIdx = 0;
+    for (const [origName, idxs] of candidates) {
+      let shortName = '';
+      while (true) {
+        const cand = makeShortName(genIdx++);
+        if (!allIds.has(cand) && !JS_RESERVED.has(cand)) {
+          shortName = cand;
+          allIds.add(cand);
+          break;
+        }
+      }
+      if (shortName.length >= origName.length) continue;
+      for (const idx of idxs) {
+        tokens[idx].text = shortName;
+      }
+    }
+
+    i = closeBody;
+  }
+}
+
 /**
  * @param {string} ch
  */
@@ -38,7 +330,7 @@ function isIdentPart(ch) {
 export function compactJavaScript(source) {
   const src = String(source || '').replace(/\r\n/g, '\n');
   const len = src.length;
-  /** @type {Array<string>} */
+  /** @type {Array<{ kind: string, text: string }>} */
   const out = [];
   /** @type {Array<number>} */
   const templateBraceStack = [];
@@ -59,11 +351,12 @@ export function compactJavaScript(source) {
    * @param {boolean} nextExpectRegex
    * @param {string} nextWord
    * @param {string} nextChar
+   * @param {string} [kind='op']
    */
-  const emitToken = (text, nextExpectRegex, nextWord, nextChar) => {
+  const emitToken = (text, nextExpectRegex, nextWord, nextChar, kind = 'op') => {
     if (out.length > 0) {
-      if (text === '}' && out[out.length - 1] === ';') {
-        const beforeSemi = out.length >= 2 ? out[out.length - 2] : '';
+      if (text === '}' && out[out.length - 1].text === ';') {
+        const beforeSemi = out.length >= 2 ? out[out.length - 2].text : '';
         const prevCh = beforeSemi ? beforeSemi[beforeSemi.length - 1] : '';
         if (beforeSemi && prevCh !== ')' && prevCh !== ';' && prevCh !== ':' && beforeSemi !== 'else' && beforeSemi !== 'do') {
           out.pop();
@@ -80,10 +373,10 @@ export function compactJavaScript(source) {
           (text === '{' && lastSignificantChar === ')')
         );
         if (keepLineStart || (!';{,[(=:|&<>*%?'.includes(lastSignificantChar) && !noAsiBefore)) {
-          out.push('\n');
+          out.push({ kind: 'ws', text: '\n' });
         }
       } else if (pendingSpace) {
-        const prevChunk = out[out.length - 1];
+        const prevChunk = out[out.length - 1].text;
         const prevEnd = prevChunk ? prevChunk[prevChunk.length - 1] : '';
         const curStart = text[0] || '';
         const needsSpace =
@@ -91,12 +384,12 @@ export function compactJavaScript(source) {
           (prevEnd === '+' && curStart === '+') ||
           (prevEnd === '-' && curStart === '-') ||
           (prevEnd === '/' && curStart === '/');
-        if (needsSpace) out.push(' ');
+        if (needsSpace) out.push({ kind: 'ws', text: ' ' });
       }
     }
     pendingSpace = false;
     pendingNewline = false;
-    out.push(text);
+    out.push({ kind, text });
     expectRegex = nextExpectRegex;
     lastWord = nextWord;
     lastSignificantChar = nextChar;
@@ -211,7 +504,7 @@ export function compactJavaScript(source) {
         i += 1;
         if (c === quote) break;
       }
-      emitToken(buf, false, '', quote);
+      emitToken(buf, false, '', quote, 'str');
       continue;
     }
 
@@ -222,9 +515,9 @@ export function compactJavaScript(source) {
       if (chunk.openedExpr) {
         templateBraceStack.push(0);
         templateIsHtmlStack.push(chunk.isHtml);
-        emitToken(chunk.text, true, '', '{');
+        emitToken(chunk.text, true, '', '{', 'tpl_open');
       } else {
-        emitToken(chunk.text, false, '', '`');
+        emitToken(chunk.text, false, '', '`', 'str');
       }
       continue;
     }
@@ -251,7 +544,7 @@ export function compactJavaScript(source) {
         buf += src[i];
         i += 1;
       }
-      emitToken(buf, false, '', '/');
+      emitToken(buf, false, '', '/', 'regex');
       continue;
     }
 
@@ -262,7 +555,7 @@ export function compactJavaScript(source) {
       const word = src.slice(i, end);
       i = end;
       const canPrecedeRegex = REGEX_PRECEDING_KEYWORDS.has(word);
-      emitToken(word, canPrecedeRegex, word, word[word.length - 1]);
+      emitToken(word, canPrecedeRegex, word, word[word.length - 1], 'id');
       continue;
     }
 
@@ -278,7 +571,7 @@ export function compactJavaScript(source) {
       }
       const num = src.slice(i, end);
       i = end;
-      emitToken(num, false, '', num[num.length - 1]);
+      emitToken(num, false, '', num[num.length - 1], 'num');
       continue;
     }
 
@@ -288,7 +581,7 @@ export function compactJavaScript(source) {
         templateBraceStack[templateBraceStack.length - 1] += 1;
       }
       i += 1;
-      emitToken('{', true, '', '{');
+      emitToken('{', true, '', '{', 'punc');
       continue;
     }
     if (ch === '}') {
@@ -302,16 +595,16 @@ export function compactJavaScript(source) {
           if (chunk.openedExpr) {
             templateBraceStack.push(0);
             templateIsHtmlStack.push(chunk.isHtml);
-            emitToken(chunk.text, true, '', '{');
+            emitToken(chunk.text, true, '', '{', 'tpl_mid');
           } else {
-            emitToken(chunk.text, false, '', '`');
+            emitToken(chunk.text, false, '', '`', 'tpl_close');
           }
           continue;
         }
         templateBraceStack[templateBraceStack.length - 1] = depth - 1;
       }
       i += 1;
-      emitToken('}', true, '', '}');
+      emitToken('}', true, '', '}', 'punc');
       continue;
     }
 
@@ -319,13 +612,13 @@ export function compactJavaScript(source) {
     if (ch === '(') {
       parenIsControlStack.push(CONTROL_PAREN_KEYWORDS.has(lastWord));
       i += 1;
-      emitToken('(', true, '', '(');
+      emitToken('(', true, '', '(', 'punc');
       continue;
     }
     if (ch === ')') {
       const wasControl = parenIsControlStack.length > 0 ? Boolean(parenIsControlStack.pop()) : false;
       i += 1;
-      emitToken(')', wasControl, '', ')');
+      emitToken(')', wasControl, '', ')', 'punc');
       continue;
     }
 
@@ -334,28 +627,29 @@ export function compactJavaScript(source) {
     const two = src.slice(i, i + 2);
     if (three === '===' || three === '!==' || three === '>>>' || three === '**=' || three === '<<=' || three === '>>=' || three === '&&=' || three === '||=' || three === '??=' || three === '...') {
       i += 3;
-      emitToken(three, true, '', three[2]);
+      emitToken(three, true, '', three[2], 'op');
       continue;
     }
     if (two === '++' || two === '--') {
       const isPostfix = !expectRegex && lastSignificantChar !== '' && !pendingNewline;
       i += 2;
-      emitToken(two, !isPostfix, '', two[1]);
+      emitToken(two, !isPostfix, '', two[1], 'op');
       continue;
     }
     if (two === '=>' || two === '==' || two === '!=' || two === '<=' || two === '>=' || two === '&&' || two === '||' || two === '??' || two === '+=' || two === '-=' || two === '*=' || two === '/=' || two === '%=' || two === '&=' || two === '|=' || two === '^=' || two === '<<' || two === '>>' || two === '**' || two === '?.') {
       i += 2;
-      emitToken(two, two !== '?.', '', two[1]);
+      emitToken(two, two !== '?.', '', two[1], 'op');
       continue;
     }
 
     // Single-char punctuation
     i += 1;
     const nextExpectsRegex = ch !== ']' && ch !== '.';
-    emitToken(ch, nextExpectsRegex, '', ch);
+    emitToken(ch, nextExpectsRegex, '', ch, 'punc');
   }
 
-  return out.join('').trim();
+  mangleTopLevelFunctionLocals(out);
+  return out.map(t => t.text).join('').trim();
 }
 
 /**

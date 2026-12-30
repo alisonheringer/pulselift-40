@@ -708,11 +708,23 @@
           </div>
         </div>
 
-        <!-- Quick-Jump Anchors to Trend Charts -->
-        <div class="grid grid-cols-3 gap-1.5 pt-1 border-t border-white/10">
-          <button type="button" data-act="scrollToDashboardCard" data-arg="dashCardHipSection" class="py-2 px-2 rounded-lg bg-black/45 hover:bg-iosInput text-[11px] font-mono font-bold text-ringMoveText transition-ui">Hipertrofia</button>
-          <button type="button" data-act="scrollToDashboardCard" data-arg="dashCardCardioSection" class="py-2 px-2 rounded-lg bg-black/45 hover:bg-iosInput text-[11px] font-mono font-bold text-ringExercise transition-ui">4x4 &amp; Z2</button>
-          <button type="button" data-act="scrollToDashboardCard" data-arg="dashCardBioSection" class="py-2 px-2 rounded-lg bg-black/45 hover:bg-iosInput text-[11px] font-mono font-bold text-iosEmerald transition-ui">Impedância</button>
+        <!-- Resumo em 1 Olhar (Semáforo Clicável) -->
+        <div id="dashExecutiveStrip" class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-white/10">
+          <button type="button" id="dashExecPill-hip" data-act="scrollToDashboardCard" data-arg="dashCardHipSection" class="text-left p-2 rounded-xl bg-black/45 hover:bg-iosInput border border-white/10 transition-ui active:scale-[0.97] min-w-0">
+            <span class="text-[11px] font-bold text-ringMoveText block truncate">Força</span>
+            <span data-exec-badge class="text-[11px] font-mono font-bold text-zinc-300 block truncate">Carregando</span>
+            <span data-exec-sub class="text-[11px] font-mono text-zinc-400 block truncate">—</span>
+          </button>
+          <button type="button" id="dashExecPill-cardio" data-act="scrollToDashboardCard" data-arg="dashCardCardioSection" class="text-left p-2 rounded-xl bg-black/45 hover:bg-iosInput border border-white/10 transition-ui active:scale-[0.97] min-w-0">
+            <span class="text-[11px] font-bold text-ringExercise block truncate">Fôlego</span>
+            <span data-exec-badge class="text-[11px] font-mono font-bold text-zinc-300 block truncate">Carregando</span>
+            <span data-exec-sub class="text-[11px] font-mono text-zinc-400 block truncate">—</span>
+          </button>
+          <button type="button" id="dashExecPill-bio" data-act="scrollToDashboardCard" data-arg="dashCardBioSection" class="text-left p-2 rounded-xl bg-black/45 hover:bg-iosInput border border-white/10 transition-ui active:scale-[0.97] min-w-0">
+            <span class="text-[11px] font-bold text-iosEmerald block truncate">Corpo</span>
+            <span data-exec-badge class="text-[11px] font-mono font-bold text-zinc-300 block truncate">Carregando</span>
+            <span data-exec-sub class="text-[11px] font-mono text-zinc-400 block truncate">—</span>
+          </button>
         </div>
       </div>
 
@@ -760,8 +772,16 @@
               <span id="dashHipSubVal" class="text-[11px] font-mono text-zinc-400">1RM Pico: 113,3 kg</span>
             </div>
           </div>
-          <span id="dashHipDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-1 rounded-lg bg-white/5 text-zinc-300 border border-white/10 shrink-0">vs. 30d ant.</span>
+          <div class="flex flex-col items-end gap-1.5 shrink-0">
+            <div class="inline-flex bg-black/70 p-0.5 rounded-lg" role="tablist" aria-label="Lente do gráfico de hipertrofia">
+              <button type="button" role="tab" aria-selected="true" id="dashHipLens-evo" data-act="setDashboardHipLens" data-arg="evo" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringMoveText border border-white/15">Evolução</button>
+              <button type="button" role="tab" aria-selected="false" id="dashHipLens-tech" data-act="setDashboardHipLens" data-arg="tech" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">Técnico</button>
+            </div>
+            <span id="dashHipDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10 shrink-0">vs. 30d ant.</span>
+          </div>
         </div>
+
+        <div id="dashHipVerdictArea" class="space-y-2"></div>
 
         <!-- Seletor Drill-Down por Máquina -->
         <div id="dashHipMachinePills" class="machine-pill-strip flex items-center gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Filtrar gráfico por máquina"></div>
@@ -799,13 +819,15 @@
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
             <div class="inline-flex bg-black/70 p-0.5 rounded-lg" role="tablist" aria-label="Lente do gráfico de cardio">
-              <button type="button" role="tab" aria-selected="true" id="dashCardioLens-4x4" data-act="setDashboardCardioLens" data-arg="4x4" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringExercise border border-white/15">4x4</button>
+              <button type="button" role="tab" aria-selected="true" id="dashCardioLens-vo2" data-act="setDashboardCardioLens" data-arg="vo2" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15">Evolução</button>
+              <button type="button" role="tab" aria-selected="false" id="dashCardioLens-4x4" data-act="setDashboardCardioLens" data-arg="4x4" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">4x4</button>
               <button type="button" role="tab" aria-selected="false" id="dashCardioLens-z2" data-act="setDashboardCardioLens" data-arg="z2" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">Zona 2</button>
-              <button type="button" role="tab" aria-selected="false" id="dashCardioLens-vo2" data-act="setDashboardCardioLens" data-arg="vo2" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">VO2 &amp; Z2</button>
             </div>
             <span id="dashCardioDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
           </div>
         </div>
+
+        <div id="dashCardioVerdictArea" class="space-y-2"></div>
 
         <div id="dashZ2SurfacePills" class="hidden flex items-center justify-between gap-2 px-1 flex-wrap">
           <span class="text-[11px] font-mono text-zinc-400">Filtro de superfície Zona 2:</span>
@@ -848,12 +870,15 @@
           </div>
           <div class="flex flex-col items-end gap-1.5 shrink-0">
             <div class="inline-flex bg-black/70 p-0.5 rounded-lg" role="tablist" aria-label="Lente do gráfico de impedância">
-              <button type="button" role="tab" aria-selected="true" id="dashBioLens-pct" data-act="setDashboardBioLens" data-arg="pct" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald">% Comp.</button>
-              <button type="button" role="tab" aria-selected="false" id="dashBioLens-kg" data-act="setDashboardBioLens" data-arg="kg" class="px-3 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white">kg + EWMA</button>
+              <button type="button" role="tab" aria-selected="true" id="dashBioLens-evo" data-act="setDashboardBioLens" data-arg="evo" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-iosEmerald border border-white/15">Evolução</button>
+              <button type="button" role="tab" aria-selected="false" id="dashBioLens-pct" data-act="setDashboardBioLens" data-arg="pct" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">% Comp.</button>
+              <button type="button" role="tab" aria-selected="false" id="dashBioLens-kg" data-act="setDashboardBioLens" data-arg="kg" class="px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent">kg + EWMA</button>
             </div>
             <span id="dashBioDeltaBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-lg bg-white/5 text-zinc-300 border border-white/10">vs. 30d ant.</span>
           </div>
         </div>
+
+        <div id="dashBioVerdictArea" class="space-y-2"></div>
 
         <div id="dashBioTelemetryStrip" class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-black/45 rounded-xl p-2 text-center">
           <div>

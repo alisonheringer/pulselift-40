@@ -196,6 +196,7 @@ interface AppState {
   cardioMode: string;
   z2Surface: string;
   dashboardPeriod: string;
+  dashboardHipLens: string;
   dashboardCardioLens: string;
   dashboardZ2SurfaceFilter: string;
   dashboardBioLens: string;

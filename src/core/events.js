@@ -91,6 +91,9 @@ function dispatchDeclarativeClick(el) {
     case 'setDashboardPeriod':
       if (typeof setDashboardPeriod === 'function') setDashboardPeriod(arg);
       break;
+    case 'setDashboardHipLens':
+      if (typeof setDashboardHipLens === 'function') setDashboardHipLens(arg);
+      break;
     case 'setDashboardCardioLens':
       if (typeof setDashboardCardioLens === 'function') setDashboardCardioLens(arg);
       break;

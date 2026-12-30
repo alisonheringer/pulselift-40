@@ -43,15 +43,26 @@ function getDashboardRenderContext() {
 }
 
 /** @param {string} lensKey */
+function setDashboardHipLens(lensKey) {
+  appState.dashboardHipLens = lensKey === 'tech' ? 'tech' : 'evo';
+  const ctx = getDashboardRenderContext();
+  const hipCurr = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.currStart, ctx.currEnd);
+  const hipPrev = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
+  renderDashboardHypertrophyCard(ctx.periodKey, hipCurr, hipPrev, ctx.labelComp, ctx.setTxt);
+  const hipRoot = document.getElementById('dashChartHipertrofia')?.closest('section') || document.getElementById('view-dashboard');
+  if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
+}
+
+/** @param {string} lensKey */
 function setDashboardCardioLens(lensKey) {
-  appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : (lensKey === 'vo2' ? 'vo2' : '4x4');
+  appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : (lensKey === '4x4' ? '4x4' : 'vo2');
   const ctx = getDashboardRenderContext();
   const hiitCurr = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.currStart, ctx.currEnd);
   const hiitPrev = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
   const z2Curr = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.currStart, ctx.currEnd);
   const z2Prev = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
   renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
-  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('tab-dashboard');
+  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
@@ -64,18 +75,18 @@ function setDashboardZ2SurfaceFilter(filterKey) {
   const z2Curr = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.currStart, ctx.currEnd);
   const z2Prev = filterByDateWindow(dashboardData.z2Sessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
   renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
-  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('tab-dashboard');
+  const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
 /** @param {string} lensKey */
 function setDashboardBioLens(lensKey) {
-  appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : 'pct';
+  appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : (lensKey === 'pct' ? 'pct' : 'evo');
   const ctx = getDashboardRenderContext();
   const bioCurr = filterByDateWindow(dashboardData.bioHistory, 'date', ctx.currStart, ctx.currEnd);
   const bioPrev = filterByDateWindow(dashboardData.bioHistory, 'date', ctx.prevStart, ctx.prevEnd);
   renderDashboardBioCard(ctx.periodKey, bioCurr, bioPrev, ctx.labelComp, ctx.setTxt);
-  const bioRoot = document.getElementById('dashChartBio')?.closest('section') || document.getElementById('tab-dashboard');
+  const bioRoot = document.getElementById('dashChartBio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(bioRoot);
 }
 
@@ -282,6 +293,10 @@ function renderDashboardWeeklyRings() {
   }).join('');
 
   const ariaSummary = `Anéis semanais dos últimos 7 dias: Força ${summary.forcaCount} de ${summary.forcaTarget}, 4x4 ${summary.hiitCount} de ${summary.hiitTarget}, Zona 2 ${summary.z2Minutes} de ${summary.z2MinTarget} minutos`;
+  const ringsActionLine = typeof buildHumanCockpitSummaries === 'function'
+    ? buildHumanCockpitSummaries({ weeklyRings: summary }).ringsLine
+    : '';
+  const ringsActionCls = summary.closedCount >= 3 ? 'text-iosEmerald' : 'text-zinc-300';
 
   container.innerHTML = `
     <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5">
@@ -309,6 +324,7 @@ function renderDashboardWeeklyRings() {
           }).join('')}
         </div>
       </div>
+      ${ringsActionLine ? `<p class="text-[11px] font-medium ${ringsActionCls} border-t border-white/10 pt-2 leading-snug" data-rings-human-line>${escapeHtml(ringsActionLine)}</p>` : ''}
     </div>
   `;
 }
@@ -350,11 +366,14 @@ function renderDashboardVolumeAndSrpe() {
           const txtColor = isZero
             ? 'text-zinc-400'
             : (g.status === 'optimal' ? 'text-iosEmerald' : (g.status === 'high' ? 'text-ringMoveText' : 'text-iosAmber'));
+          const statusTag = isZero
+            ? 'Zerado'
+            : (g.status === 'optimal' ? 'Ideal' : (g.status === 'high' ? 'Alto' : 'Pouco'));
           return `
             <div class="space-y-1">
-              <div class="flex items-center justify-between text-[11px] font-mono">
+              <div class="flex items-center justify-between text-[11px] font-mono gap-2">
                 <span class="${isZero ? 'text-zinc-400' : 'text-zinc-200'} truncate">${escapeHtml(g.label)}</span>
-                <span class="${txtColor} font-bold tabular-nums">${isZero ? '0 (zerado)' : `${fmtSets(g.hardSets)} / 10–20`}</span>
+                <span class="${txtColor} font-bold tabular-nums shrink-0">${isZero ? '0 • Zerado' : `${fmtSets(g.hardSets)} • ${statusTag}`}</span>
               </div>
               <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
                 <div class="h-full ${barColor} rounded-full" style="width:${pct}%"></div>
@@ -378,7 +397,7 @@ function renderDashboardVolumeAndSrpe() {
             <span class="text-[11px] font-bold uppercase tracking-wider text-ringMoveText flex items-center gap-1">
               <i data-lucide="dumbbell" class="w-3.5 h-3.5"></i> Volume Semanal (28d)
             </span>
-            <p class="text-[11px] text-zinc-400">Média/sem • todos os eixos • meta 10–20</p>
+            <p class="text-[11px] text-zinc-400">Séries pesadas/sem (ideal: 10–20)</p>
           </div>
           <span class="text-xs font-mono font-extrabold text-white bg-white/5 px-2 py-1 rounded-lg border border-white/10 tabular-nums shrink-0">${fmtSets(vol.totalHardSets)}/sem</span>
         </div>
@@ -388,62 +407,10 @@ function renderDashboardVolumeAndSrpe() {
     `;
   }
 
-  const tile = (/** @type {string} */ cls, /** @type {string} */ label, /** @type {string} */ val) =>
-    `<div class="bg-black/45 rounded-xl p-2 ${cls}"><span class="text-[11px] uppercase text-zinc-400 block">${label}</span><strong class="text-sm font-mono font-bold text-white tabular-nums">${val}</strong></div>`;
-
   if (srpeEl && typeof computeSessionRpeLoad === 'function') {
-    const fmtUa = (/** @type {number} */ v) => `${v.toLocaleString('pt-BR')} UA`;
-    const load = computeSessionRpeLoad(dashboardData.sessions || [], anchorDate, {
-      includeEstimated: true,
-      hiitSessions: dashboardData.hiitSessions || [],
-      z2Sessions: dashboardData.z2Sessions || [],
-      profile: getUserProfile()
-    });
-    const deltaTxt = load.deltaPctVs4w !== null
-      ? `${load.deltaPctVs4w >= 0 ? '+' : ''}${load.deltaPctVs4w.toFixed(1).replace('.', ',')}% vs. 4 sem.`
-      : 'Aguardando 4 sem.';
-    const monoTxt = load.monotony !== null ? load.monotony.toFixed(2).replace('.', ',') : '—';
-    const strainTxt = load.strain !== null ? fmtUa(load.strain) : '—';
-    const sourceSub = load.estimatedIn28d > 0
-      ? (load.srpeIn28d > 0 ? 'sRPE + Garmin est. (7d/28d)' : 'Garmin TRIMP/Load est. (7d/28d)')
-      : 'sRPE × min • Foster (7d/28d)';
-
-    const readinessHist = Array.isArray(dashboardData.readinessHistory) ? dashboardData.readinessHistory : [];
-    const mr = (typeof computeMorningReadinessStatus === 'function' && readinessHist.length > 0)
-      ? computeMorningReadinessStatus(readinessHist)
-      : null;
-    const rhrTxt = mr && mr.todayRestingHr !== null
-      ? `${mr.todayRestingHr} bpm${mr.rhrBaselineMean !== null ? ` (méd ${mr.rhrBaselineMean.toFixed(0)})` : ''}`
-      : '—';
-    const sleepTxt = mr && mr.sleepHours !== null ? `${mr.sleepHours.toFixed(1).replace('.', ',')}h` : '—';
-    const mrTone = mr && mr.tone === 'red' ? 'text-ringMoveText' : (mr && mr.tone === 'amber' ? 'text-iosAmber' : 'text-iosEmerald');
-
-    srpeEl.innerHTML = `
-      <div class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5 h-full">
-        <div class="flex items-start justify-between gap-2 border-b border-white/10 pb-2">
-          <div>
-            <span class="text-[11px] font-bold uppercase tracking-wider text-ringStand flex items-center gap-1">
-              <i data-lucide="gauge" class="w-3.5 h-3.5"></i> Carga sRPE &amp; Prontidão
-            </span>
-            <p class="text-[11px] text-zinc-400">${sourceSub}</p>
-          </div>
-          <span class="text-[11px] font-mono font-bold text-zinc-300 bg-white/5 px-2 py-1 rounded-lg border border-white/10 shrink-0">${escapeHtml(deltaTxt)}</span>
-        </div>
-        <div class="grid grid-cols-2 gap-2">
-          ${tile('', 'Semana Atual', load.hasData ? fmtUa(load.weekLoad) : '—')}
-          ${tile('', 'Média 4 Sem.', load.hasData ? fmtUa(load.fourWeekAvg) : '—')}
-          ${tile('', 'Monotonia', monoTxt)}
-          ${tile('', 'Strain (7d)', strainTxt)}
-          ${tile('col-span-2 flex justify-between items-center', 'Carga 28d', load.hasData ? fmtUa(load.total28d) : '—')}
-          ${mr && mr.status !== 'sem_dados'
-            ? `<div class="col-span-2 bg-black/45 rounded-xl p-2 flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono">
-                <span class="${mrTone} font-bold">${escapeHtml(mr.label)}</span>
-                <span class="text-zinc-300 tabular-nums">RHR ${escapeHtml(rhrTxt)} • Sono ${escapeHtml(sleepTxt)}</span>
-              </div>`
-            : ''}
-        </div>
-      </div>
-    `;
+    if (typeof renderDashboardLoadHumanCard === 'function') {
+      renderDashboardLoadHumanCard(srpeEl, anchorDate);
+    }
   }
 }
 
@@ -489,9 +456,37 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     pillsEl.innerHTML = pills.join('');
   }
 
+  const hipLens = appState.dashboardHipLens === 'tech' ? 'tech' : 'evo';
+  const btnHipEvo = document.getElementById('dashHipLens-evo');
+  const btnHipTech = document.getElementById('dashHipLens-tech');
+  if (btnHipEvo) {
+    btnHipEvo.className = hipLens === 'evo'
+      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringMoveText border border-white/15'
+      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
+    btnHipEvo.setAttribute('aria-selected', hipLens === 'evo' ? 'true' : 'false');
+  }
+  if (btnHipTech) {
+    btnHipTech.className = hipLens === 'tech'
+      ? 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui bg-iosInput text-ringStand border border-white/15'
+      : 'px-2.5 py-2 rounded-md text-[11px] font-mono font-bold transition-ui text-zinc-400 hover:text-white border border-transparent';
+    btnHipTech.setAttribute('aria-selected', hipLens === 'tech' ? 'true' : 'false');
+  }
+
   const hipChartEl = document.getElementById('dashChartHipertrofia');
   const hipLegendEl = document.getElementById('dashHipLegend');
   const hipAlertsEl = document.getElementById('dashAlertsHipertrofia');
+  const hipVerdictEl = document.getElementById('dashHipVerdictArea');
+
+  // --- LENTE EVOLUÇÃO (PADRÃO "FOR DUMMIES": GERAL BASE 100 OU MÁQUINA ÚNICA) ---
+  if (hipLens === 'evo' && typeof renderDashboardHipEvolutionLens === 'function') {
+    renderDashboardHipEvolutionLens(periodKey, hipCurr, selectedMachine, setTxt);
+    return;
+  }
+
+  if (hipVerdictEl) {
+    hipVerdictEl.innerHTML = '';
+    hipVerdictEl.classList.add('hidden');
+  }
 
   // --- MODO DRILL-DOWN POR MÁQUINA ---
   if (selectedMachine) {
@@ -610,7 +605,11 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     return 0;
   };
 
-  const hipBuckets = bucketizeRecords(hipCurr, 'dateISO', periodKey).map(b => {
+  const hipSmart = typeof resolveSmartPeriodBuckets === 'function'
+    ? resolveSmartPeriodBuckets(hipCurr, 'dateISO', periodKey, labelComp)
+    : { buckets: bucketizeRecords(hipCurr, 'dateISO', periodKey), granularityLabel: '' };
+  if (hipSmart.granularityLabel) setTxt('dashHipAxisLabel', hipSmart.granularityLabel);
+  const hipBuckets = hipSmart.buckets.map(b => {
     const avgTon = b.records.reduce((acc, r) => acc + sessionTonnage(r), 0) / b.records.length;
     const maxRM = Math.max(...b.records.map(r => Number(r.peak1RM) || 0));
     return { label: b.label, tonnage: Math.round(avgTon), peak1RM: Number(maxRM.toFixed(1)) };
@@ -653,11 +652,11 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     if (firstTon > 0) {
       const pct = ((lastTon - firstTon) / firstTon) * 100;
       const sign = pct >= 0 ? '+' : '';
-      setTxt('dashHipDeltaBadge', `${sign}${pct.toFixed(1).replace('.', ',')}% no período`);
+      setTxt('dashHipDeltaBadge', `${sign}${pct.toFixed(1).replace('.', ',')}% (1ª→últ.)`);
     } else if (firstRM > 0) {
       const pctRM = ((lastRM - firstRM) / firstRM) * 100;
       const sign = pctRM >= 0 ? '+' : '';
-      setTxt('dashHipDeltaBadge', `${sign}${pctRM.toFixed(1).replace('.', ',')}% 1RM`);
+      setTxt('dashHipDeltaBadge', `${sign}${pctRM.toFixed(1).replace('.', ',')}% 1RM (1ª→últ.)`);
     } else {
       setTxt('dashHipDeltaBadge', `Base inicial (${labelComp})`);
     }
@@ -775,12 +774,17 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
 function renderDashboard() {
   const { periodKey, currStart, currEnd, prevStart, prevEnd, labelComp, setTxt } = getDashboardRenderContext();
 
-  const count30 = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('30d').currStart, getPeriodWindows('30d').currEnd).length;
-  const count6m = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('6m').currStart, getPeriodWindows('6m').currEnd).length;
-  const count12m = filterByDateWindow(dashboardData.bioHistory, 'date', getPeriodWindows('12m').currStart, getPeriodWindows('12m').currEnd).length;
-  setTxt('dashPeriodSub-30d', `${count30} leit.`);
-  setTxt('dashPeriodSub-6m', `${count6m} leit.`);
-  setTxt('dashPeriodSub-12m', `${count12m} leit.`);
+  /** @param {string} pKey */
+  const countWindowRecords = (pKey) => {
+    const w = getPeriodWindows(pKey);
+    return filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', w.currStart, w.currEnd).length
+      + filterByDateWindow(dashboardData.hiitSessions, 'dateISO', w.currStart, w.currEnd).length
+      + filterByDateWindow(dashboardData.z2Sessions, 'dateISO', w.currStart, w.currEnd).length
+      + filterByDateWindow(dashboardData.bioHistory, 'date', w.currStart, w.currEnd).length;
+  };
+  setTxt('dashPeriodSub-30d', `${countWindowRecords('30d')} reg.`);
+  setTxt('dashPeriodSub-6m', `${countWindowRecords('6m')} reg.`);
+  setTxt('dashPeriodSub-12m', `${countWindowRecords('12m')} reg.`);
 
   const totalAllRecords = (dashboardData.hypertrophySessions || []).length
     + (dashboardData.hiitSessions || []).length
@@ -800,6 +804,9 @@ function renderDashboard() {
   const bioCurr = filterByDateWindow(dashboardData.bioHistory, 'date', currStart, currEnd);
   const bioPrev = filterByDateWindow(dashboardData.bioHistory, 'date', prevStart, prevEnd);
 
+  if (typeof renderDashboardExecutiveStrip === 'function') {
+    renderDashboardExecutiveStrip(periodKey, hipCurr, hiitCurr, z2Curr, bioCurr);
+  }
   renderDashboardBentoCockpit(hipCurr);
   if (typeof renderDashboardLongevityCard === 'function') renderDashboardLongevityCard();
   renderDashboardVolumeAndSrpe();

@@ -503,10 +503,31 @@ async function run() {
       switchTab('dashboard', false);
       setDashboardPeriod('30d', false);
 
-      // Wave 3 Bento Cockpit assertions (Score ring, 84-day Heatmap, 6-axis Radar)
+      // Wave 3 Bento Cockpit assertions (Score ring, 84-day Heatmap, 6-axis Radar) + Evolution default lenses
       results.bentoScoreRendered = Boolean(document.querySelector('#dashBentoScore svg circle.ring-circle'));
       results.heatmapCellCount = document.querySelectorAll('#dashBentoHeatmap [data-heatmap-cell]').length;
       results.radarPolygonRendered = Boolean(document.querySelector('#dashBentoRadar svg polygon[fill="url(#pl40RadarGrad)"]'));
+      results.execStripRendered = Boolean(
+        document.querySelector('#dashExecPill-hip [data-exec-badge]')?.textContent
+        && document.querySelector('#dashExecPill-cardio [data-exec-badge]')?.textContent
+        && document.querySelector('#dashExecPill-bio [data-exec-badge]')?.textContent
+      );
+      results.evoDefaultLensesRendered = Boolean(
+        document.getElementById('dashHipLens-evo')?.getAttribute('aria-selected') === 'true'
+        && document.getElementById('dashCardioLens-vo2')?.getAttribute('aria-selected') === 'true'
+        && document.getElementById('dashBioLens-evo')?.getAttribute('aria-selected') === 'true'
+        && document.querySelector('#dashHipVerdictArea [data-evo-verdict]')
+        && document.querySelector('#dashCardioVerdictArea [data-evo-verdict]')
+        && document.querySelector('#dashBioVerdictArea [data-evo-verdict]')
+        && document.querySelector('#dashWeeklyRingsSection [data-rings-human-line]')
+        && document.querySelector('#dashSessionRpeLoad details[data-load-details]')
+      );
+      results.dashEvoOverflow = document.documentElement.scrollWidth <= window.innerWidth;
+
+      // Switch to Technical lenses to verify all dual-axis charts, tooltips, scrubbing & alerts
+      setDashboardHipLens('tech');
+      setDashboardCardioLens('4x4');
+      setDashboardBioLens('pct');
 
       const hipHit = document.querySelector('#dashChartHipertrofia .chart-hit-target[data-idx="2"]');
       const cardioHit = document.querySelector('#dashChartCardio .chart-hit-target[data-idx="1"]');
@@ -563,7 +584,9 @@ async function run() {
       setDashboardBioLens('kg');
       results.bioKgLensActive = Boolean(document.getElementById('dashBioMainVal')?.textContent.includes('kg') && document.getElementById('dashChartBio')?.innerHTML.includes('pl40GradBioEwma'));
       results.bioKgAlertsCount = document.getElementById('dashAlertsBio')?.children.length || 0;
-      setDashboardBioLens('pct');
+      setDashboardBioLens('evo');
+      setDashboardCardioLens('vo2');
+      setDashboardHipLens('evo');
 
       setDashboardPeriod('6m', false);
       setDashboardPeriod('12m', false);
@@ -687,6 +710,9 @@ async function run() {
     assert.equal(flowCheck.bentoScoreRendered, true, 'Bento Score Radial Ring must render');
     assert.equal(flowCheck.heatmapCellCount, 84, 'Bento Consistency Heatmap must render 84 days');
     assert.equal(flowCheck.radarPolygonRendered, true, 'Bento 6-Axis Biomechanical Radar must render');
+    assert.equal(flowCheck.execStripRendered, true, 'Top Executive 3-pill summary strip must render');
+    assert.equal(flowCheck.evoDefaultLensesRendered, true, 'All 3 Dashboard cards must open on Evolution lens with verdicts, human rings line and load details accordion');
+    assert.equal(flowCheck.dashEvoOverflow, true, 'Zero horizontal overflow on Dashboard Evolution view');
     assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
     assert.equal(flowCheck.cardioTooltipActive, true, 'Cardio SVG tooltip must open with 11,5 km/h');
     assert.equal(flowCheck.bioTooltipActive, true, 'Bio SVG tooltip must open with 10/11 and 30,1%');

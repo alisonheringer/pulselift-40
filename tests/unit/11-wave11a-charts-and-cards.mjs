@@ -310,7 +310,7 @@ export function register(test) {
     const dashSb = {
       window: { innerWidth: 1024 },
       document: { getElementById: () => null },
-      appState: { dashboardPeriod: '30d', dashboardCardioLens: '4x4', dashboardBioLens: 'pct', dashboardSelectedMachine: '' },
+      appState: { dashboardPeriod: '30d', dashboardHipLens: 'evo', dashboardCardioLens: 'vo2', dashboardBioLens: 'evo', dashboardSelectedMachine: '' },
       dashboardData: { hypertrophySessions: [], hiitSessions: [], z2Sessions: [], bioHistory: [] },
       safeCreateIcons: () => { calls.icons++; },
       renderDashboardCardioCard: () => { calls.cardio++; },
@@ -320,6 +320,11 @@ export function register(test) {
     vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${physioLoadSrc}\n${utilsSrc}\n${dashSrc}`, dashSb);
     dashSb.renderDashboard = () => { calls.full++; };
     dashSb.renderDashboardHypertrophyCard = () => { calls.hip++; };
+
+    dashSb.setDashboardHipLens('tech');
+    assert.equal(calls.hip, 1);
+    assert.equal(calls.full, 0, 'setDashboardHipLens must not trigger full renderDashboard');
+    assert.equal(calls.cardio, 0);
 
     dashSb.setDashboardCardioLens('z2');
     assert.equal(calls.cardio, 1);
@@ -331,7 +336,7 @@ export function register(test) {
     assert.equal(calls.full, 0, 'setDashboardBioLens must not trigger full renderDashboard');
 
     dashSb.setDashboardMachineFilter('Leg press');
-    assert.equal(calls.hip, 1);
+    assert.equal(calls.hip, 2);
     assert.equal(calls.full, 0, 'setDashboardMachineFilter must not trigger full renderDashboard');
   });
 }

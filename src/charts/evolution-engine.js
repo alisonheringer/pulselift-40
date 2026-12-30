@@ -59,12 +59,88 @@ function evoEwma_(samples, tau = 14) {
   return computeEWMA(samples.map(s => s.value), 0.35).map((v, i) => (v !== null ? v : samples[i].value));
 }
 
+/** @param {string} a @param {string} b */
+function daysBetweenISO_(a, b) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return 0;
+  return Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
+}
+
 /** @param {Array<string>} dates */
 function sessionsPerWeek_(dates) {
   const uniq = Array.from(new Set(dates.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)))).sort();
   if (uniq.length <= 1) return uniq.length;
   const spanW = Math.max(1, (new Date(uniq[uniq.length - 1] + 'T12:00:00').getTime() - new Date(uniq[0] + 'T12:00:00').getTime()) / (7 * 86400000));
   return Number((uniq.length / spanW).toFixed(1));
+}
+
+/**
+ * Pure context-event detector for Evolution curves (pauses >7d, pace shifts, vagal alerts, load spikes).
+ * @param {Array<{ dateISO: string, label: string, gapFromPrevDays?: number, tonnage?: number }>} points
+ * @param {{ domain: 'strength' | 'cardio', hiitSessions?: Array<HiitSession>, pauseThresholdDays?: number }} opts
+ */
+function detectEvolutionContextEvents(points, opts) {
+  const pts = Array.isArray(points) ? points : [];
+  const cfg = opts || { domain: 'strength' };
+  const pauseMin = Number(cfg.pauseThresholdDays) > 0 ? Number(cfg.pauseThresholdDays) : 8;
+  /** @type {Map<number, { index: number, dateISO: string, label: string, kind: 'pause' | 'pace' | 'vagal' | 'load_spike', tone: 'emerald' | 'amber' | 'blue', shortTag: string, detail: string, prio: number }>} */
+  const byIdx = new Map();
+  const put = (/** @type {number} */ idx, /** @type {'pause' | 'pace' | 'vagal' | 'load_spike'} */ kind, /** @type {'emerald' | 'amber' | 'blue'} */ tone, /** @type {string} */ shortTag, /** @type {string} */ detail, /** @type {number} */ prio) => {
+    const pt = pts[idx];
+    if (!pt) return;
+    const prev = byIdx.get(idx);
+    if (!prev || prio > prev.prio) byIdx.set(idx, { index: idx, dateISO: pt.dateISO, label: pt.label, kind, tone, shortTag, detail, prio });
+  };
+
+  pts.forEach((pt, i) => {
+    if (i > 0 && Number(pt.gapFromPrevDays) >= pauseMin) {
+      const d = Math.round(Number(pt.gapFromPrevDays));
+      put(i, 'pause', 'amber', `Pausa ${d}d`, `Retorno após pausa de ${d} dias sem treino`, 3);
+    }
+  });
+
+  if (cfg.domain === 'strength') {
+    let tonSum = 0, tonCnt = 0;
+    pts.forEach((pt, i) => {
+      const t = Number(pt.tonnage) || 0;
+      if (i >= 2 && tonCnt >= 2 && t > 0) {
+        const avg = tonSum / tonCnt;
+        const pct = avg > 0 ? Math.round(((t - avg) / avg) * 100) : 0;
+        if (pct >= 30) put(i, 'load_spike', 'amber', `Carga +${pct}%`, `Pico de volume (+${pct}% acima da média recente)`, 1);
+      }
+      if (t > 0) { tonSum += t; tonCnt++; }
+    });
+  } else if (cfg.domain === 'cardio' && Array.isArray(cfg.hiitSessions) && cfg.hiitSessions.length) {
+    const hiit = cfg.hiitSessions.filter(s => s && s.dateISO).slice().sort((a, b) => String(a.dateISO).localeCompare(String(b.dateISO)));
+    const matchPointIdx = (/** @type {string} */ iso) => {
+      let bestIdx = -1, bestDist = 4;
+      pts.forEach((p, idx) => {
+        const dist = Math.abs(daysBetweenISO_(iso, p.dateISO));
+        if (dist <= bestDist) { bestDist = dist; bestIdx = idx; }
+      });
+      return bestIdx;
+    };
+    let prevSpd = /** @type {number | null} */ (null);
+    hiit.forEach(s => {
+      const iso = String(s.dateISO).slice(0, 10);
+      const idx = matchPointIdx(iso);
+      const spd = Number(s.speedTiro);
+      if (idx >= 0) {
+        const hrr = typeof normalizeHrr60 === 'function' ? normalizeHrr60(s) : null;
+        if (hrr && hrr.isAlert && hrr.dropBpm !== null) {
+          put(idx, 'vagal', 'amber', `HRR ${Math.round(hrr.dropBpm)}`, `Coração cansado no 4x4 (queda ${Math.round(hrr.dropBpm)} bpm em 1 min)`, 4);
+        }
+        if (prevSpd !== null && Number.isFinite(spd) && spd > 0) {
+          const ds = Number((spd - prevSpd).toFixed(1));
+          if (Math.abs(ds) >= 0.5) {
+            put(idx, 'pace', ds > 0 ? 'emerald' : 'amber', `${fmtSgn_(ds)} km/h`, `Ritmo 4x4 mudou para ${fmtBr_(spd)} km/h (${fmtSgn_(ds)})`, 2);
+          }
+        }
+      }
+      if (Number.isFinite(spd) && spd > 0) prevSpd = spd;
+    });
+  }
+
+  return Array.from(byIdx.values()).sort((a, b) => a.index - b.index).map(({ prio, ...ev }) => { void prio; return ev; });
 }
 
 /**
@@ -104,11 +180,13 @@ function buildStrengthEvolutionSeries(hipCurr, selectedMachine, periodKey) {
     const ew = evoEwma_(raw.map(p => ({ dateISO: p.dateISO, value: p.peak1RM })));
     const points = raw.map((p, i) => ({
       dateISO: p.dateISO, label: p.label, rawValue: p.peak1RM, ewmaValue: Number((ew[i] ?? p.peak1RM).toFixed(1)),
-      weight: p.weight, reps: p.reps, tonnage: p.tonnage, isPR: p.isPR, prCount: p.isPR ? 1 : 0, machinesCount: 1, sessionsCount: 1, isEstimated: false
+      weight: p.weight, reps: p.reps, tonnage: p.tonnage, isPR: p.isPR, prCount: p.isPR ? 1 : 0, machinesCount: 1, sessionsCount: 1, isEstimated: false,
+      gapFromPrevDays: i > 0 ? daysBetweenISO_(raw[i - 1].dateISO, p.dateISO) : 0
     }));
+    const events = detectEvolutionContextEvents(points, { domain: 'strength' });
     const f = points[0]?.ewmaValue ?? null, l = points[points.length - 1]?.ewmaValue ?? null;
     return {
-      mode: 'machine', machine, points, granularityLabel: `Eixo X: Por Sessão (${points.length} reg.)`, degraded: false,
+      mode: 'machine', machine, points, events, granularityLabel: `Eixo X: Por Sessão (${points.length} reg.)`, degraded: false,
       firstValue: f, latestValue: l, peakValue: points.length ? Math.max(...points.map(p => p.rawValue)) : null,
       deltaKg: f !== null && l !== null ? Number((l - f).toFixed(1)) : null,
       deltaPct: f && l !== null ? Number((((l - f) / f) * 100).toFixed(1)) : null,
@@ -121,14 +199,15 @@ function buildStrengthEvolutionSeries(hipCurr, selectedMachine, periodKey) {
   const baseByM = {};
   /** @type {Record<string, number>} */
   const bestByM = {};
-  /** @type {Array<{ dateISO: string, label: string, rawValue: number, prCount: number, machinesCount: number, tonnage: number, sessionsCount: number }>} */
+  /** @type {Array<{ dateISO: string, firstISO: string, label: string, rawValue: number, prCount: number, machinesCount: number, tonnage: number, sessionsCount: number }>} */
   const rows = [];
   smart.buckets.forEach(b => {
     /** @type {Record<string, number>} */
     const bBest = {};
-    let tonSum = 0, lastISO = '';
+    let tonSum = 0, lastISO = '', firstISO = '';
     b.records.forEach(sess => {
       const iso = String(sess.dateISO || '').slice(0, 10);
+      if (iso && (!firstISO || iso < firstISO)) firstISO = iso;
       if (iso > lastISO) lastISO = iso;
       tonSum += Number(sess.tonnage) || 0;
       (Array.isArray(sess.sets) ? sess.sets : []).forEach(st => {
@@ -149,16 +228,18 @@ function buildStrengthEvolutionSeries(hipCurr, selectedMachine, periodKey) {
         if (rm > bestByM[k] + 0.05) { prs++; bestByM[k] = rm; }
       }
     });
-    rows.push({ dateISO: lastISO, label: b.label, rawValue: Number((rSum / keys.length).toFixed(1)), prCount: prs, machinesCount: keys.length, tonnage: Math.round(tonSum / Math.max(1, b.records.length)), sessionsCount: b.records.length });
+    rows.push({ dateISO: lastISO, firstISO: firstISO || lastISO, label: b.label, rawValue: Number((rSum / keys.length).toFixed(1)), prCount: prs, machinesCount: keys.length, tonnage: Math.round(tonSum / Math.max(1, b.records.length)), sessionsCount: b.records.length });
   });
 
   const ew = evoEwma_(rows.map(r => ({ dateISO: r.dateISO, value: r.rawValue })));
   const points = rows.map((p, i) => ({
-    ...p, ewmaValue: Number((ew[i] ?? p.rawValue).toFixed(1)), weight: null, reps: null, isPR: p.prCount > 0, isEstimated: false
+    ...p, ewmaValue: Number((ew[i] ?? p.rawValue).toFixed(1)), weight: null, reps: null, isPR: p.prCount > 0, isEstimated: false,
+    gapFromPrevDays: i > 0 ? daysBetweenISO_(rows[i - 1].dateISO, p.firstISO) : 0
   }));
+  const events = detectEvolutionContextEvents(points, { domain: 'strength' });
   const f = points[0]?.ewmaValue ?? null, l = points[points.length - 1]?.ewmaValue ?? null;
   return {
-    mode: 'general', machine: '', points, granularityLabel: smart.granularityLabel, degraded: smart.degraded,
+    mode: 'general', machine: '', points, events, granularityLabel: smart.granularityLabel, degraded: smart.degraded,
     firstValue: f, latestValue: l, peakValue: points.length ? Math.max(...points.map(p => p.rawValue)) : null,
     deltaKg: null, deltaPct: f && l !== null ? Number((l - f).toFixed(1)) : null,
     totalPRs: points.reduce((a, p) => a + p.prCount, 0), sessionsCount: sessions.length,
@@ -284,7 +365,7 @@ function buildCardioVo2EvolutionSeries(hiitCurr, z2Curr, periodKey, profileInput
     const avg = b.records.reduce((a, r) => a + r.vo2, 0) / b.records.length;
     const has4 = b.records.some(r => r.runType === '4x4'), hasZ = b.records.some(r => r.runType === 'Z2');
     return {
-      dateISO: b.records[b.records.length - 1].dateISO, label: b.label, rawValue: Number(avg.toFixed(1)),
+      firstISO: b.records[0].dateISO, dateISO: b.records[b.records.length - 1].dateISO, label: b.label, rawValue: Number(avg.toFixed(1)),
       count: b.records.length, typeTag: has4 && hasZ ? '4x4 + Z2' : (has4 ? '4x4' : 'Zona 2'), isEstimated: source === 'estimated'
     };
   });
@@ -293,14 +374,15 @@ function buildCardioVo2EvolutionSeries(hiitCurr, z2Curr, periodKey, profileInput
   const points = rows.map((r, i) => {
     const isPR = i > 0 && r.rawValue > best + 0.05;
     if (r.rawValue > best) best = r.rawValue;
-    return { ...r, ewmaValue: Number((ew[i] ?? r.rawValue).toFixed(1)), isPR };
+    return { ...r, ewmaValue: Number((ew[i] ?? r.rawValue).toFixed(1)), isPR, gapFromPrevDays: i > 0 ? daysBetweenISO_(rows[i - 1].dateISO, r.firstISO) : 0 };
   });
+  const events = detectEvolutionContextEvents(points, { domain: 'cardio', hiitSessions: hiit });
 
   const firstVo2 = points[0]?.rawValue ?? null, latestVo2 = points[points.length - 1]?.rawValue ?? null;
   const firstEw = points[0]?.ewmaValue ?? null, latestEw = points[points.length - 1]?.ewmaValue ?? null;
   const age = typeof computeAgeFromBirthYear === 'function' ? computeAgeFromBirthYear(profile.birthYear ?? 1986) : 40;
   return {
-    source, points, granularityLabel: smart.granularityLabel, degraded: smart.degraded,
+    source, points, events, granularityLabel: smart.granularityLabel, degraded: smart.degraded,
     garminCount: gArr.length, acsmCount: aArr.length, hiitCount: hiit.length, z2Count: z2.length,
     firstVo2, latestVo2, peakVo2: points.length ? Math.max(...points.map(p => p.rawValue)) : null,
     firstEwma: firstEw, latestEwma: latestEw,
@@ -500,4 +582,69 @@ function buildHumanCockpitSummaries(ctx) {
     loadSummary = { badge, tone, headline, ratioPct, varietyLabel, varietyTone };
   }
   return { scoreLine, heatmapLine, radarLine, ringsLine, loadSummary };
+}
+
+/**
+ * Translates Longevity 40+ benchmarks into plain-language traffic-light pills + overall verdict.
+ * @param {ReturnType<typeof computeLongevityBenchmarks>} bm
+ */
+function buildHumanLongevitySummary(bm) {
+  const s = bm.strength, c = bm.cardio, b = bm.body, f = bm.foundation;
+
+  let strPill = { key: 'strength', title: 'Força', badge: 'Sem dados', tone: 'blue', humanLine: 'Registre treinos de força para medir.' };
+  if (s.machinePeakIndexPct !== null) {
+    if (s.machinePeakIndexPct >= 95) strPill = { key: 'strength', title: 'Força', badge: 'No auge', tone: 'emerald', humanLine: 'Perto do seu melhor pico histórico nas máquinas.' };
+    else if (s.machinePeakIndexPct >= 85) strPill = { key: 'strength', title: 'Força', badge: 'Firme', tone: 'blue', humanLine: 'Bom nível — mantendo sua força funcional.' };
+    else strPill = { key: 'strength', title: 'Força', badge: 'Abaixo', tone: 'amber', humanLine: 'Abaixo do seu melhor pico — retome a progressão.' };
+  } else if (s.freeTrackedCount > 0) {
+    strPill = { key: 'strength', title: 'Força', badge: 'Ativa', tone: 'blue', humanLine: 'Progresso acompanhado nos exercícios livres.' };
+  }
+
+  let carPill = { key: 'cardio', title: 'Fôlego', badge: 'Sem dados', tone: 'blue', humanLine: 'Registre corridas com VO2 para medir.' };
+  const pct = c.friend && c.friend.available ? c.friend.percentile : null;
+  const z2Pct = c.z2Compliance ? c.z2Compliance.realZ2Pct : null;
+  if (c.vo2Max !== null) {
+    if (pct !== null && pct >= 75 && (z2Pct === null || z2Pct >= 70)) {
+      carPill = { key: 'cardio', title: 'Fôlego', badge: 'Excelente', tone: 'emerald', humanLine: `Top ${Math.max(1, 100 - pct)}% da idade com boa base aeróbica.` };
+    } else if (pct !== null && pct >= 50) {
+      carPill = { key: 'cardio', title: 'Fôlego', badge: z2Pct !== null && z2Pct < 70 ? 'Ajustar Z2' : 'Bom', tone: z2Pct !== null && z2Pct < 70 ? 'amber' : 'blue', humanLine: z2Pct !== null && z2Pct < 70 ? 'Bom VO2 — mantenha as rodagens mais leves na Z2.' : 'Acima da média da idade — siga firme.' };
+    } else {
+      carPill = { key: 'cardio', title: 'Fôlego', badge: 'Atenção', tone: 'amber', humanLine: 'Fôlego abaixo da meta — priorize 4x4 e Zona 2.' };
+    }
+  }
+
+  let bodPill = { key: 'body', title: 'Reserva Muscular', badge: 'Sem dados', tone: 'blue', humanLine: 'Registre uma pesagem completa para avaliar.' };
+  if (b.ffmi !== null) {
+    const tgtAth = b.ffmiClass ? b.ffmiClass.targetAthlete : 20;
+    const tier = b.ffmiClass ? b.ffmiClass.tier : '';
+    if (b.visceral !== null && b.visceral >= 10) {
+      bodPill = { key: 'body', title: 'Reserva Muscular', badge: 'Visceral alta', tone: 'amber', humanLine: `Gordura visceral em ${b.visceral} (meta < 10).` };
+    } else if (tier === 'strong' || tier === 'advanced' || b.ffmi >= tgtAth) {
+      bodPill = { key: 'body', title: 'Reserva Muscular', badge: 'Forte', tone: 'emerald', humanLine: 'Ótima reserva de músculo para longevidade 40+.' };
+    } else if (tier === 'average' || b.ffmi >= tgtAth - 2) {
+      bodPill = { key: 'body', title: 'Reserva Muscular', badge: 'Boa', tone: 'blue', humanLine: 'Reserva saudável — siga construindo massa magra.' };
+    } else {
+      bodPill = { key: 'body', title: 'Reserva Muscular', badge: 'Abaixo', tone: 'amber', humanLine: 'Reserva muscular baixa — foque em força e proteína.' };
+    }
+  }
+
+  const missTxt = f.missingPillars.length ? f.missingPillars.join(', ') : '';
+  const fndPill = f.status === 'complete'
+    ? { key: 'foundation', title: 'Base 28d', badge: 'Completa', tone: 'emerald', humanLine: 'Panturrilha, core e posterior protegidos.' }
+    : (f.status === 'partial'
+      ? { key: 'foundation', title: 'Base 28d', badge: 'Parcial', tone: 'blue', humanLine: `Falta reforçar: ${missTxt}.` }
+      : { key: 'foundation', title: 'Base 28d', badge: 'Atenção', tone: 'amber', humanLine: `Sem estímulo recente em: ${missTxt}.` });
+
+  const pillars = [strPill, carPill, bodPill, fndPill];
+  const active = pillars.filter(p => p.badge !== 'Sem dados');
+  const strong = active.filter(p => p.tone === 'emerald');
+  const warns = active.filter(p => p.tone === 'amber');
+  let overall = { badge: 'Coletando', tone: 'blue', headline: 'Registre força, cardio e corpo para ver sua longevidade 40+.' };
+  if (active.length) {
+    if (!warns.length && strong.length >= 3) overall = { badge: 'Longevidade Forte', tone: 'emerald', headline: `${strong.length} de 4 pilares no nível alvo para sua idade.` };
+    else if (warns.length >= 2) overall = { badge: 'Atenção', tone: 'amber', headline: `${warns.length} pilares pedem foco nos próximos treinos (${warns.map(w => w.title).join(' e ')}).` };
+    else if (warns.length === 1) overall = { badge: '1 Ponto de Foco', tone: 'amber', headline: `Foco principal agora: ${warns[0].title} — ${warns[0].humanLine}` };
+    else overall = { badge: 'No Caminho', tone: 'blue', headline: `${strong.length} pilar(es) no alvo e nenhum ponto crítico.` };
+  }
+  return { overall, pillars: { strength: strPill, cardio: carPill, body: bodPill, foundation: fndPill } };
 }

@@ -42,8 +42,8 @@ function getDashboardRenderContext() {
   return { periodKey, ...windows, setTxt };
 }
 
-/** @param {string} lensKey */
-function setDashboardHipLens(lensKey) {
+/** @param {string} lensKey @param {boolean} [shouldSync=true] */
+function setDashboardHipLens(lensKey, shouldSync = true) {
   appState.dashboardHipLens = lensKey === 'tech' ? 'tech' : 'evo';
   const ctx = getDashboardRenderContext();
   const hipCurr = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.currStart, ctx.currEnd);
@@ -51,10 +51,11 @@ function setDashboardHipLens(lensKey) {
   renderDashboardHypertrophyCard(ctx.periodKey, hipCurr, hipPrev, ctx.labelComp, ctx.setTxt);
   const hipRoot = document.getElementById('dashChartHipertrofia')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
+  if (shouldSync && typeof syncState === 'function') syncState();
 }
 
-/** @param {string} lensKey */
-function setDashboardCardioLens(lensKey) {
+/** @param {string} lensKey @param {boolean} [shouldSync=true] */
+function setDashboardCardioLens(lensKey, shouldSync = true) {
   appState.dashboardCardioLens = lensKey === 'z2' ? 'z2' : (lensKey === '4x4' ? '4x4' : 'vo2');
   const ctx = getDashboardRenderContext();
   const hiitCurr = filterByDateWindow(dashboardData.hiitSessions, 'dateISO', ctx.currStart, ctx.currEnd);
@@ -64,6 +65,7 @@ function setDashboardCardioLens(lensKey) {
   renderDashboardCardioCard(ctx.periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, ctx.labelComp, ctx.setTxt);
   const cardioRoot = document.getElementById('dashChartCardio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
+  if (shouldSync && typeof syncState === 'function') syncState();
 }
 
 /** @param {string} filterKey */
@@ -79,8 +81,8 @@ function setDashboardZ2SurfaceFilter(filterKey) {
   if (typeof safeCreateIcons === 'function') safeCreateIcons(cardioRoot);
 }
 
-/** @param {string} lensKey */
-function setDashboardBioLens(lensKey) {
+/** @param {string} lensKey @param {boolean} [shouldSync=true] */
+function setDashboardBioLens(lensKey, shouldSync = true) {
   appState.dashboardBioLens = lensKey === 'kg' ? 'kg' : (lensKey === 'pct' ? 'pct' : 'evo');
   const ctx = getDashboardRenderContext();
   const bioCurr = filterByDateWindow(dashboardData.bioHistory, 'date', ctx.currStart, ctx.currEnd);
@@ -88,6 +90,7 @@ function setDashboardBioLens(lensKey) {
   renderDashboardBioCard(ctx.periodKey, bioCurr, bioPrev, ctx.labelComp, ctx.setTxt);
   const bioRoot = document.getElementById('dashChartBio')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(bioRoot);
+  if (shouldSync && typeof syncState === 'function') syncState();
 }
 
 /** @param {string} machineName */

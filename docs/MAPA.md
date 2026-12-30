@@ -26,13 +26,13 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/fit-parser.js` | 550 | `parseGarminFitBuffer` (`L99`), `formatGarminStrengthNoteTag` (`L201`), `parseGarminStrengthNoteTag` (`L222`), `classifyGarminActivity` (`L285`) |
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
 | `src/core/utils.js` | 415 | `escapeHtml` (`L9`), `generateUUIDv4` (`L105`), `normalizeToISODate` (`L154`), `mergeByKey` (`L210`), `safeCreateIcons` (`L248`) |
-| `src/core/persistence.js` | 1065 | `saveCloudHistoryCache` (`L100`), `syncState` (`L162`), `enqueuePendingSync` (`L462`), `flushPendingSyncQueue` (`L519`), `buildConfigBackupPayload` (`L629`) |
+| `src/core/persistence.js` | 1086 | `saveCloudHistoryCache` (`L100`), `syncState` (`L162`), `enqueuePendingSync` (`L465`), `flushPendingSyncQueue` (`L522`), `buildConfigBackupPayload` (`L632`) |
 | `src/core/sync-config.js` | 523 | `syncPreferencesToCloud` (`L88`), `runRemoteSheetFormulaFix` (`L117`), `saveSheetsWebhookUrl` (`L401`), `renderDeadLetterQueueBox` (`L460`) |
 | `src/core/sync-payload.js` | 593 | `sanitizeSessionMeta` (`L41`), `openSessionFinishModal` (`L102`), `buildPayloadForTarget` (`L210`) |
 | `src/core/sync.js` | 790 | `applyNewLastWorkoutData` (`L46`), `applyHiitAutoSuggestion` (`L205`), `computeIncrementalSinceISO` (`L323`), `syncFromGoogleSheets` (`L434`), `submitToSheets` (`L527`) |
 | `src/core/history-crud.js` | 950 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L312`), `applyLocalHistoryUpdate` (`L623`), `applyLocalHistoryDelete` (`L575`), `sendCloudRowUpdate` (`L827`), `sendCloudRowDelete` (`L861`) |
 | `src/core/events.js` | 415 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L277`), `initEventDelegation` (`L366`) |
-| `src/core/bootstrap.js` | 573 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
+| `src/core/bootstrap.js` | 576 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
 | `src/ui/hypertrophy.js` | 1134 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L127`), `renderBisets` (`L776`), `updateSummaryMetrics` (`L1039`) |
 | `src/ui/cardio.js` | 385 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L211`) |
 | `src/ui/live-hr.js` | 590 | `connectBleHeartRate` (`L103`), `startAutoHrr60Capture` (`L134`), `finishLiveBleSessionAndAutoFill` (`L186`), `renderLiveHrPanel` (`L288`), `openMorningReadinessModal` (`L392`) |
@@ -41,8 +41,8 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
 | `src/charts/bento.js` | 439 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L107`), `computeBiomechanicalRadarData` (`L281`), `buildBiomechanicalRadarSVG` (`L330`) |
 | `src/charts/svg-engine.js` | 1110 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
-| `src/charts/dashboard.js` | 819 | `renderDashboardBentoCockpit` (`L248`), `renderDashboardHypertrophyCard` (`L424`), `renderDashboard` (`L774`) |
-| `src/charts/dashboard-cards.js` | 874 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
+| `src/charts/dashboard.js` | 822 | `renderDashboardBentoCockpit` (`L251`), `renderDashboardHypertrophyCard` (`L427`), `renderDashboard` (`L777`) |
+| `src/charts/dashboard-cards.js` | 775 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
@@ -64,7 +64,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
 | `scripts/generate-mapa.mjs` | 460 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
-| `tests/e2e-browser.mjs` | 1225 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
+| `tests/e2e-browser.mjs` | 1234 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/03-pwa-and-ui.mjs` | 321 | Suite unitaria ASCII puro (5 teste(s)) |
@@ -90,7 +90,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/23-v2-wave1-foundation-fixes.mjs` | 122 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/24-v2-wave2-intelligence-digest.mjs` | 197 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
-| `tests/unit/26-dashboard-evolution.mjs` | 321 | Suite unitaria ASCII puro (6 teste(s)) |
+| `tests/unit/26-dashboard-evolution.mjs` | 423 | Suite unitaria ASCII puro (9 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

@@ -521,13 +521,21 @@ async function run() {
         && document.querySelector('#dashBioVerdictArea [data-evo-verdict]')
         && document.querySelector('#dashWeeklyRingsSection [data-rings-human-line]')
         && document.querySelector('#dashSessionRpeLoad details[data-load-details]')
+        && document.querySelector('#dashLongevityBenchmarks [data-longevity-overall]')
+        && document.querySelectorAll('#dashLongevityBenchmarks [data-longevity-pill]').length === 4
       );
       results.dashEvoOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Switch to Technical lenses to verify all dual-axis charts, tooltips, scrubbing & alerts
+      // Switch to Technical lenses and verify persistence in localStorage snapshot
       setDashboardHipLens('tech');
       setDashboardCardioLens('4x4');
       setDashboardBioLens('pct');
+      const snapAfterLens = JSON.parse(localStorage.getItem(SNAPSHOT_STORAGE_KEY) || '{}');
+      results.lensesPersistedInSnapshot = Boolean(
+        snapAfterLens.dashboardHipLens === 'tech'
+        && snapAfterLens.dashboardCardioLens === '4x4'
+        && snapAfterLens.dashboardBioLens === 'pct'
+      );
 
       const hipHit = document.querySelector('#dashChartHipertrofia .chart-hit-target[data-idx="2"]');
       const cardioHit = document.querySelector('#dashChartCardio .chart-hit-target[data-idx="1"]');
@@ -711,7 +719,8 @@ async function run() {
     assert.equal(flowCheck.heatmapCellCount, 84, 'Bento Consistency Heatmap must render 84 days');
     assert.equal(flowCheck.radarPolygonRendered, true, 'Bento 6-Axis Biomechanical Radar must render');
     assert.equal(flowCheck.execStripRendered, true, 'Top Executive 3-pill summary strip must render');
-    assert.equal(flowCheck.evoDefaultLensesRendered, true, 'All 3 Dashboard cards must open on Evolution lens with verdicts, human rings line and load details accordion');
+    assert.equal(flowCheck.evoDefaultLensesRendered, true, 'All 3 Dashboard cards must open on Evolution lens with verdicts, human rings line, load details accordion and humanized Longevity 40+ pills');
+    assert.equal(flowCheck.lensesPersistedInSnapshot, true, 'Selected Dashboard lenses must persist in localStorage snapshot');
     assert.equal(flowCheck.dashEvoOverflow, true, 'Zero horizontal overflow on Dashboard Evolution view');
     assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
     assert.equal(flowCheck.cardioTooltipActive, true, 'Cardio SVG tooltip must open with 11,5 km/h');

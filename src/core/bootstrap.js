@@ -373,6 +373,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       appState.activeTab = snap.activeTab || 'hipertrofia';
       appState.cardioMode = snap.cardioMode || '4x4';
       appState.dashboardPeriod = snap.dashboardPeriod || '30d';
+      appState.dashboardHipLens = snap.dashboardHipLens === 'tech' ? 'tech' : 'evo';
+      appState.dashboardCardioLens = snap.dashboardCardioLens === 'z2' ? 'z2' : (snap.dashboardCardioLens === '4x4' ? '4x4' : 'vo2');
+      appState.dashboardBioLens = snap.dashboardBioLens === 'kg' ? 'kg' : (snap.dashboardBioLens === 'pct' ? 'pct' : 'evo');
       appState.collapsedBisets = snap.collapsedBisets || {};
       appState.bioDirty = Boolean(snap.bioDirty);
       appState.hiitDirty = Boolean(snap.hiitDirty);

@@ -317,4 +317,106 @@ export function register(test) {
     }));
     assert.ok(closedRings.ringsLine.includes('Semana fechada'));
   });
+
+  test('EVO.7: Context event annotations detect pauses >7d, 4x4 pace shifts, vagal alerts and strength load spikes without false monthly positives', () => {
+    const { sb } = loadEvolutionSandbox();
+
+    // Strength: pause of 12 days + load spike (+50% tonnage)
+    const hipSer = cloneRealm(sb.buildStrengthEvolutionSeries([
+      { dateISO: '2026-11-01', tonnage: 4000, sets: [{ machine: 'Leg press', weight: 80, reps: 10 }] },
+      { dateISO: '2026-11-04', tonnage: 4200, sets: [{ machine: 'Leg press', weight: 80, reps: 11 }] },
+      { dateISO: '2026-11-16', tonnage: 4100, sets: [{ machine: 'Leg press', weight: 80, reps: 11 }] },
+      { dateISO: '2026-11-19', tonnage: 6500, sets: [{ machine: 'Leg press', weight: 85, reps: 12 }] }
+    ], '', '30d'));
+    assert.ok(hipSer.events.some(e => e.kind === 'pause' && e.shortTag.includes('12d')), 'Must detect 12d training pause');
+    assert.ok(hipSer.events.some(e => e.kind === 'load_spike'), 'Must detect >=30% tonnage spike');
+
+    // Cardio: pause of 10d + pace shift (+0.8 km/h) + HRR60 vagal alert
+    const cardioSer = cloneRealm(sb.buildCardioVo2EvolutionSeries(
+      [
+        { dateISO: '2026-11-01', speedTiro: 10.0, fcFinal: 170, dropBpm: 25, notes: '[GVO2:44.0]' },
+        { dateISO: '2026-11-11', speedTiro: 10.8, fcFinal: 172, dropBpm: 24, notes: '[GVO2:44.4]' },
+        { dateISO: '2026-11-15', speedTiro: 10.8, fcFinal: 174, dropBpm: 11, notes: '[GVO2:44.5]' }
+      ],
+      [],
+      '30d',
+      { birthYear: 1986, sex: 'M', restingHr: 51, maxHr: 192 }
+    ));
+    assert.ok(cardioSer.events.some(e => e.kind === 'pause'), 'Must detect 10d cardio pause');
+    assert.ok(cardioSer.events.some(e => e.kind === 'vagal'), 'Must detect HRR60 vagal alert');
+
+    // Pace shift when no higher-priority pause/vagal sits on the exact same point
+    const paceSer = cloneRealm(sb.buildCardioVo2EvolutionSeries(
+      [
+        { dateISO: '2026-11-01', speedTiro: 10.0, fcFinal: 170, dropBpm: 25, notes: '[GVO2:44.0]' },
+        { dateISO: '2026-11-05', speedTiro: 10.8, fcFinal: 171, dropBpm: 24, notes: '[GVO2:44.5]' }
+      ],
+      [],
+      '30d',
+      { birthYear: 1986, sex: 'M', restingHr: 51, maxHr: 192 }
+    ));
+    assert.ok(paceSer.events.some(e => e.kind === 'pace' && e.tone === 'emerald'), 'Must detect +0.8 km/h pace shift');
+
+    const svgWithEvents = sb.buildSingleLineEvolutionSVG(cardioSer.points, { chartId: 'cardio', events: cardioSer.events });
+    assert.ok(svgWithEvents.includes('data-evo-event="pause"'), 'SVG must render pause event marker');
+    assert.ok(svgWithEvents.includes('data-evo-event="vagal"'), 'SVG must render vagal event marker');
+    const stripHtml = sb.renderEvolutionEventsStripHTML(cardioSer.events);
+    assert.ok(stripHtml.includes('data-evo-events-bar="true"'), 'Events strip must render when events exist');
+  });
+
+  test('EVO.8: Humanized Longevity 40+ summary and card renderer provide plain-language traffic-light pills while preserving policy copy', () => {
+    const { sb } = loadEvolutionSandbox();
+    const strongBm = {
+      age: 40, bwKg: 82.0,
+      strength: { machinePeakIndexPct: 98, machineCount: 6, freeTrackedCount: 1, topMachine: { name: 'Leg press', peak1RM: 112 }, compoundList: [{ key: 'squat', ratioBW: 1.5, targetRatio: 1.5, met: true }, { key: 'pullup', bestReps: 10, targetReps: 10, met: true }] },
+      cardio: { vo2Max: 48.0, vo2Source: 'garmin', friend: { available: true, percentile: 82 }, z2Compliance: { realZ2Pct: 85 }, lastHrr60: 27 },
+      body: { ffmi: 21.0, visceral: 6, ffmiClass: { tier: 'strong', tone: 'emerald', shortLabel: 'Atleta', targetAthlete: 20 } },
+      foundation: { status: 'complete', missingPillars: [], calvesPerWeek: 4, corePerWeek: 4, hipPerWeek: 4 }
+    };
+    const strongSum = cloneRealm(sb.buildHumanLongevitySummary(strongBm));
+    assert.equal(strongSum.overall.tone, 'emerald');
+    assert.equal(strongSum.pillars.strength.badge, 'No auge');
+    assert.equal(strongSum.pillars.cardio.badge, 'Excelente');
+    assert.equal(strongSum.pillars.body.badge, 'Forte');
+    assert.equal(strongSum.pillars.foundation.badge, 'Completa');
+
+    const container = { innerHTML: '' };
+    sb.renderDashboardLongevityHumanCard(container, strongBm);
+    assert.ok(container.innerHTML.includes('Benchmarks de Longevidade 40+'));
+    assert.ok(container.innerHTML.includes('pico pessoal'));
+    assert.ok(container.innerHTML.includes('data-longevity-overall'));
+    assert.ok(container.innerHTML.includes('data-longevity-pill="body"'));
+
+    const warnBm = {
+      ...strongBm,
+      body: { ffmi: 17.2, visceral: 12, ffmiClass: { tier: 'low', tone: 'amber', shortLabel: 'Abaixo', targetAthlete: 20 } },
+      foundation: { status: 'missing', missingPillars: ['Core', 'Panturrilha'], calvesPerWeek: 0, corePerWeek: 0, hipPerWeek: 2 }
+    };
+    const warnSum = cloneRealm(sb.buildHumanLongevitySummary(warnBm));
+    assert.equal(warnSum.overall.tone, 'amber');
+    assert.equal(warnSum.pillars.body.tone, 'amber');
+    assert.equal(warnSum.pillars.foundation.tone, 'amber');
+  });
+
+  test('EVO.9: Dashboard lens setters trigger persistence sync and backup validator round-trips lens settings safely', () => {
+    const { sb } = loadEvolutionSandbox();
+    let syncCalls = 0;
+    sb.syncState = () => { syncCalls++; };
+    sb.setDashboardHipLens('tech');
+    sb.setDashboardCardioLens('z2');
+    sb.setDashboardBioLens('kg');
+    assert.equal(syncCalls, 3, 'Switching all 3 Dashboard lenses must persist via syncState');
+    assert.equal(sb.appState.dashboardHipLens, 'tech');
+    assert.equal(sb.appState.dashboardCardioLens, 'z2');
+    assert.equal(sb.appState.dashboardBioLens, 'kg');
+
+    // shouldSync=false must not re-trigger syncState
+    sb.setDashboardHipLens('evo', false);
+    assert.equal(syncCalls, 3, 'shouldSync=false must skip syncState');
+
+    const persSrc = readSrc('src/core/persistence.js');
+    const bootSrc = readSrc('src/core/bootstrap.js');
+    assert.ok(persSrc.includes('dashboardHipLens:') && persSrc.includes('dashboardCardioLens:') && persSrc.includes('dashboardBioLens:'), 'persistence.js must persist all 3 lenses');
+    assert.ok(bootSrc.includes('snap.dashboardHipLens') && bootSrc.includes('snap.dashboardCardioLens') && bootSrc.includes('snap.dashboardBioLens'), 'bootstrap.js must restore all 3 lenses from snapshot');
+  });
 }

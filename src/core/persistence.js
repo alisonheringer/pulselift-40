@@ -183,6 +183,9 @@ function syncState(immediateDeep = false) {
     activePreset: appState.activePreset || 'suggested',
     cardioMode: appState.cardioMode || '4x4',
     dashboardPeriod: appState.dashboardPeriod || '30d',
+    dashboardHipLens: appState.dashboardHipLens === 'tech' ? 'tech' : 'evo',
+    dashboardCardioLens: appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === '4x4' ? '4x4' : 'vo2'),
+    dashboardBioLens: appState.dashboardBioLens === 'kg' ? 'kg' : (appState.dashboardBioLens === 'pct' ? 'pct' : 'evo'),
     collapsedBisets: appState.collapsedBisets || {},
     customBaseSets: appState.customBaseSets || DEFAULT_BASE_SETS,
     sets: appState.sets || [],
@@ -643,6 +646,9 @@ function buildConfigBackupPayload() {
       activePreset: appState.activePreset || 'suggested',
       cardioMode: appState.cardioMode || '4x4',
       dashboardPeriod: appState.dashboardPeriod || '30d',
+      dashboardHipLens: appState.dashboardHipLens === 'tech' ? 'tech' : 'evo',
+      dashboardCardioLens: appState.dashboardCardioLens === 'z2' ? 'z2' : (appState.dashboardCardioLens === '4x4' ? '4x4' : 'vo2'),
+      dashboardBioLens: appState.dashboardBioLens === 'kg' ? 'kg' : (appState.dashboardBioLens === 'pct' ? 'pct' : 'evo'),
       sheetsWebhookUrl: appState.sheetsWebhookUrl || ''
     },
     historyV3: {
@@ -905,6 +911,9 @@ function parseAndValidateConfigBackup(rawText) {
   const validPresets = ['base', 'last', 'suggested'];
   const validCardio = ['4x4', 'z2'];
   const validPeriods = ['30d', '6m', '12m'];
+  const validHipLenses = ['evo', 'tech'];
+  const validCardioLenses = ['vo2', '4x4', 'z2'];
+  const validBioLenses = ['evo', 'pct', 'kg'];
   const rawUrl = String(rawSettings.sheetsWebhookUrl || '').trim();
   const safeUrl = rawUrl.startsWith('https://') ? rawUrl : '';
 
@@ -922,6 +931,9 @@ function parseAndValidateConfigBackup(rawText) {
         activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
         cardioMode: validCardio.includes(rawSettings.cardioMode) ? rawSettings.cardioMode : null,
         dashboardPeriod: validPeriods.includes(rawSettings.dashboardPeriod) ? rawSettings.dashboardPeriod : null,
+        dashboardHipLens: validHipLenses.includes(rawSettings.dashboardHipLens) ? rawSettings.dashboardHipLens : null,
+        dashboardCardioLens: validCardioLenses.includes(rawSettings.dashboardCardioLens) ? rawSettings.dashboardCardioLens : null,
+        dashboardBioLens: validBioLenses.includes(rawSettings.dashboardBioLens) ? rawSettings.dashboardBioLens : null,
         sheetsWebhookUrl: safeUrl
       }
     }
@@ -986,6 +998,15 @@ function applyConfigBackupObject(data) {
     }
     if (data.settings.cardioMode && typeof switchCardioMode === 'function') {
       switchCardioMode(data.settings.cardioMode, false);
+    }
+    if (data.settings.dashboardHipLens) {
+      appState.dashboardHipLens = data.settings.dashboardHipLens;
+    }
+    if (data.settings.dashboardCardioLens) {
+      appState.dashboardCardioLens = data.settings.dashboardCardioLens;
+    }
+    if (data.settings.dashboardBioLens) {
+      appState.dashboardBioLens = data.settings.dashboardBioLens;
     }
     if (data.settings.dashboardPeriod && typeof setDashboardPeriod === 'function') {
       setDashboardPeriod(data.settings.dashboardPeriod, false);

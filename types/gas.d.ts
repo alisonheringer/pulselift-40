@@ -66,6 +66,8 @@ interface GasRange {
 
 interface GasSheet {
   getLastRow(): number;
+  getMaxColumns(): number;
+  insertColumnsAfter(afterPosition: number, howMany: number): GasSheet;
   getRange(a1Notation: string): GasRange;
   getRange(row: number, column: number, numRows?: number, numColumns?: number): GasRange;
   deleteRow(rowPosition: number): void;

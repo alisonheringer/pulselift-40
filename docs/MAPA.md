@@ -49,12 +49,12 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 2768 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L340`), `coerceRowForTable_` (`L442`), `doGet` (`L1442`), `handleSyncRead_` (`L1174`), `doPost` (`L1459`) |
+| `apps-script/Code.gs` | 2772 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L340`), `coerceRowForTable_` (`L442`), `doGet` (`L1442`), `handleSyncRead_` (`L1174`), `doPost` (`L1459`) |
 | `gas-src/01-schema-config.gs` | 404 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
 | `gas-src/02-storage-v3.gs` | 396 | Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico) |
 | `gas-src/03-sync-and-migration.gs` | 635 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
 | `gas-src/04-handlers.gs` | 540 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
-| `gas-src/05-dashboard-and-backup.gs` | 786 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal |
+| `gas-src/05-dashboard-and-backup.gs` | 790 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal |
 | `scripts/build.mjs` | 197 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L110`), `build` (`L112`) |
 | `scripts/build-gas.mjs` | 80 | `GAS_MODULES` (`L14`), `buildGas` (`L47`) |
 | `scripts/minify-js.mjs` | 374 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L357`) |
@@ -85,7 +85,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/19-garmin-fit-and-calibration.mjs` | 393 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/20-onda1-progression-srpe-bw.mjs` | 166 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/21-onda2-z2-deload-recomp.mjs` | 201 | Suite unitaria ASCII puro (3 teste(s)) |
-| `tests/unit/22-onda3-longevity-benchmarks-gas.mjs` | 211 | Suite unitaria ASCII puro (3 teste(s)) |
+| `tests/unit/22-onda3-longevity-benchmarks-gas.mjs` | 215 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

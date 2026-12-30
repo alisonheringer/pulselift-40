@@ -2069,6 +2069,10 @@ function fixSheetFormulasOnce() {
   if (shDash) {
     var dashLabels = { P5: 'MASSA MUSCULAR ESQ. (KG)', R5: 'EF ZONA 2 (M/BPM)', T5: 'PRS ATIVOS' };
     if (isV3) {
+      if (typeof shDash.getMaxColumns === 'function' && typeof shDash.insertColumnsAfter === 'function') {
+        var curCols = shDash.getMaxColumns();
+        if (curCols > 0 && curCols < 29) shDash.insertColumnsAfter(curCols, 29 - curCols);
+      }
       dashLabels.V5 = 'FFMI (KG/M2)';
       dashLabels.X5 = 'ZONA 2 REAL (%)';
       dashLabels.Z5 = 'HRR60 ULTIMO (BPM)';

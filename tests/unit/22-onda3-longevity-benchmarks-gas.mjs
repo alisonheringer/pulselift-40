@@ -153,11 +153,14 @@ export function register(test) {
     const gasSrc = readSrc('apps-script/Code.gs');
     const dashFormulas = {};
     const dashValues = {};
+    let maxCols = 21;
     const mockSS = {
       getSheetByName: (name) => {
         if (name === 'Hipertrofia') return { getName: () => 'Hipertrofia' };
         if (name === 'Dashboard') {
           return {
+            getMaxColumns: () => maxCols,
+            insertColumnsAfter: (_after, count) => { maxCols += count; },
             getRange: (a1) => ({
               setFormula: (f) => { dashFormulas[a1] = f; },
               setFormulas: () => {},
@@ -190,6 +193,7 @@ export function register(test) {
 
     const res = cloneRealm(sb.fixSheetFormulasOnce());
     assert.equal(res.status, 'ok');
+    assert.equal(maxCols, 29, 'fixSheetFormulasOnce must auto-expand Dashboard sheet from 21 to 29 columns before writing V5..AB6');
     assert.equal(dashValues.V5, 'FFMI (KG/M2)');
     assert.equal(dashValues.X5, 'ZONA 2 REAL (%)');
     assert.equal(dashValues.Z5, 'HRR60 ULTIMO (BPM)');

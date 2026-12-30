@@ -18,7 +18,7 @@ export function register(test) {
   });
 
   test('Wave 17.2: gas-src/*.gs modular sources assemble deterministic apps-script/Code.gs keeping apps-script/ pure', () => {
-    assert.equal(GAS_MODULES.length, 5, 'Expected 5 modular GAS source files in gas-src/');
+    assert.equal(GAS_MODULES.length, 6, 'Expected 6 modular GAS source files in gas-src/');
     for (const mod of GAS_MODULES) {
       const fullPath = path.join(GAS_SRC_DIR, mod);
       assert.ok(fs.existsSync(fullPath), `Missing gas-src/${mod}`);

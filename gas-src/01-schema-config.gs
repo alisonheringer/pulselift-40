@@ -210,11 +210,19 @@ function sanitizeUserPrefs_(raw) {
   var out = { version: 1, updatedAt: Math.round(updatedAt) };
 
   if (raw.userProfile && typeof raw.userProfile === 'object' && !Array.isArray(raw.userProfile)) {
+    var rawSex = String(raw.userProfile.sex || 'M').trim().toUpperCase();
+    var wf = Math.round(Number(raw.userProfile.weeklyForcaTarget));
+    var wh = Math.round(Number(raw.userProfile.weeklyHiitTarget));
+    var wz = Math.round(Number(raw.userProfile.weeklyZ2MinTarget));
     out.userProfile = {
       heightCm: Math.round(Number(raw.userProfile.heightCm) || 177),
       birthYear: Math.round(Number(raw.userProfile.birthYear) || 1986),
       restingHr: Math.round(Number(raw.userProfile.restingHr) || 51),
-      maxHr: Math.round(Number(raw.userProfile.maxHr) || 192)
+      maxHr: Math.round(Number(raw.userProfile.maxHr) || 192),
+      sex: rawSex === 'F' ? 'F' : 'M',
+      weeklyForcaTarget: (isFinite(wf) && wf >= 1 && wf <= 7) ? wf : 3,
+      weeklyHiitTarget: (isFinite(wh) && wh >= 0 && wh <= 7) ? wh : 1,
+      weeklyZ2MinTarget: (isFinite(wz) && wz >= 30 && wz <= 600) ? wz : 150
     };
   }
   if (raw.machineAxisOverrides && typeof raw.machineAxisOverrides === 'object' && !Array.isArray(raw.machineAxisOverrides)) {

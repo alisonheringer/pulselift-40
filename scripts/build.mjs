@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { compileUtilitiesCSS } from './css-compiler.mjs';
+import { applyUtilityAliases, compileUtilitiesCSS } from './css-compiler.mjs';
 import { compactHtmlMarkup, compactJavaScript } from './minify-js.mjs';
 import { syncSchema } from './sync-schema.mjs';
 
@@ -77,9 +77,9 @@ function compactCss(cssText) {
     .split('\n')
     .map(l => l.trim())
     .filter(Boolean)
-    .join('\n')
+    .join('')
     .replace(/\s*\{\s*/g, '{')
-    .replace(/\s*\}\s*/g, '}\n')
+    .replace(/\s*\}\s*/g, '}')
     .replace(/;\s*/g, ';')
     .replace(/;\}/g, '}')
     .trim();
@@ -129,7 +129,7 @@ function build() {
     throw new Error('src/ui/shell.html is missing <!-- __INJECT_MODALS__ --> placeholder');
   }
 
-  const compiledUtils = compileUtilitiesCSS(path.join(ROOT, 'src'));
+  const compiledUtils = compileUtilitiesCSS(path.join(ROOT, 'src'), { enableAliases: true });
   if (compiledUtils.unknown.length > 0) {
     throw new Error(`CSS compiler found unsupported utility classes: ${compiledUtils.unknown.join(', ')}`);
   }
@@ -146,13 +146,13 @@ function build() {
           () => `const DEFAULT_WEBHOOK_URL = ${JSON.stringify(buildWebhookUrl)};`
         );
       }
-      return compactJsModule(resolvedContent);
+      return applyUtilityAliases(compactJsModule(resolvedContent), compiledUtils.aliasMap);
     })
     .join('\n');
 
   const banner = '<!-- GENERATED FILE: dist/index.html - DO NOT EDIT MANUALLY. Run: npm run build -->\n';
-  let output = compactHtmlShell(shell.content)
-    .replace('<!-- __INJECT_MODALS__ -->', () => compactHtmlShell(modals.content))
+  let output = applyUtilityAliases(compactHtmlShell(shell.content), compiledUtils.aliasMap)
+    .replace('<!-- __INJECT_MODALS__ -->', () => applyUtilityAliases(compactHtmlShell(modals.content), compiledUtils.aliasMap))
     .replace('/* __INJECT_CSS__ */', () => bundledCss)
     .replace('/* __INJECT_JS__ */', () => bundledJs);
 

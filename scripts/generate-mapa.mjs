@@ -332,7 +332,11 @@ export function generateMapaMarkdown() {
     },
     {
       file: 'gas-src/05-dashboard-and-backup.gs',
-      desc: () => 'Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal'
+      desc: () => 'Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce`, backup semanal e digest'
+    },
+    {
+      file: 'gas-src/06-garmin-sync.gs',
+      desc: () => 'Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h)'
     },
     {
       file: 'scripts/build.mjs',

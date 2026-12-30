@@ -16,7 +16,8 @@ export const GAS_MODULES = [
   '02-storage-v3.gs',
   '03-sync-and-migration.gs',
   '04-handlers.gs',
-  '05-dashboard-and-backup.gs'
+  '05-dashboard-and-backup.gs',
+  '06-garmin-sync.gs'
 ];
 
 /**

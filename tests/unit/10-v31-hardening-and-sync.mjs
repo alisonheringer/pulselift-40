@@ -132,7 +132,7 @@ export function register(test) {
     assert.ok(dashFormulas.R6.includes('Zona2!D2:D*1000'));
     assert.ok(Array.isArray(batchMatrix) && batchMatrix.length === 12 && batchMatrix[0].length === 7, 'C11:I22 must be written via single batch setFormulas (12x7)');
     assert.equal(batchMatrix[0][0], '=COUNTIF(Hipertrofia!$E$2:$E, B11)');
-    assert.ok(batchMatrix[0][5].includes('D11*(1+E11/30)>=(D11+5)*(1+10/30)'), 'Progression target must use continuous e1RM equivalence');
+    assert.ok(batchMatrix[0][5].includes('IF(E11>=12'), 'Progression target must use strict 8-10-12 progression ceiling');
     assert.ok(batchMatrix[0][5].includes('kg x 8 reps'), 'Jump target must reset to 8 reps');
     assert.equal(dashValues.P5, 'MASSA MUSCULAR ESQ. (KG)');
   });

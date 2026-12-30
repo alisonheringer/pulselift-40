@@ -502,7 +502,7 @@ function buildPayloadForTarget(target, options = {}) {
 
     if (useV3) {
       const spec = SCHEMA_PL40.tables.impedancia;
-      const rowId = generateUUIDv4();
+      const rowId = `bio-${dateISO}`;
       const bioRow = [
         rowId,
         dateBR,

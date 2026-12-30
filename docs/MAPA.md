@@ -49,20 +49,21 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 2775 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L340`), `coerceRowForTable_` (`L442`), `doGet` (`L1442`), `handleSyncRead_` (`L1174`), `doPost` (`L1459`) |
-| `gas-src/01-schema-config.gs` | 404 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
+| `apps-script/Code.gs` | 2784 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L348`), `coerceRowForTable_` (`L450`), `doGet` (`L1450`), `handleSyncRead_` (`L1182`), `doPost` (`L1467`) |
+| `gas-src/01-schema-config.gs` | 412 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
 | `gas-src/02-storage-v3.gs` | 396 | Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico) |
 | `gas-src/03-sync-and-migration.gs` | 635 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
 | `gas-src/04-handlers.gs` | 540 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
-| `gas-src/05-dashboard-and-backup.gs` | 793 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal |
+| `gas-src/05-dashboard-and-backup.gs` | 212 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce`, backup semanal e digest |
+| `gas-src/06-garmin-sync.gs` | 581 | Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h) |
 | `scripts/build.mjs` | 197 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L110`), `build` (`L112`) |
-| `scripts/build-gas.mjs` | 80 | `GAS_MODULES` (`L14`), `buildGas` (`L47`) |
-| `scripts/minify-js.mjs` | 374 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L357`) |
-| `scripts/css-compiler.mjs` | 747 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L640`) |
+| `scripts/build-gas.mjs` | 81 | `GAS_MODULES` (`L14`), `buildGas` (`L48`) |
+| `scripts/minify-js.mjs` | 381 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L364`) |
+| `scripts/css-compiler.mjs` | 882 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L736`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
-| `scripts/generate-mapa.mjs` | 456 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
+| `scripts/generate-mapa.mjs` | 460 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
 | `tests/e2e-browser.mjs` | 1192 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
@@ -86,6 +87,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/20-onda1-progression-srpe-bw.mjs` | 166 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/21-onda2-z2-deload-recomp.mjs` | 201 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/22-onda3-longevity-benchmarks-gas.mjs` | 215 | Suite unitaria ASCII puro (3 teste(s)) |
+| `tests/unit/23-v2-wave1-foundation-fixes.mjs` | 122 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

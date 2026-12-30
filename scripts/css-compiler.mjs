@@ -637,7 +637,104 @@ img, svg, video, canvas {
   to { transform: rotate(360deg); }
 }`;
 
-export function compileUtilitiesCSS(srcDir) {
+const ALIAS_BASE62 = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+/**
+ * @param {number} idx
+ * @returns {string}
+ */
+function formatUtilityAlias(idx) {
+  let n = idx;
+  let s = '';
+  do {
+    s = ALIAS_BASE62[n % 62] + s;
+    n = Math.floor(n / 62);
+  } while (n > 0);
+  return 'u' + s;
+}
+
+/**
+ * Scans srcDir for literal class="..." token frequencies and classes touched by JS selectors/classList.
+ * @param {string} srcDir
+ * @returns {{ freq: Map<string, number>, preserved: Set<string> }}
+ */
+function collectStaticClassStats(srcDir) {
+  /** @type {Map<string, number>} */
+  const freq = new Map();
+  /** @type {Set<string>} */
+  const preserved = new Set([
+    'hidden', 'block', 'flex', 'grid', 'inline', 'relative', 'absolute', 'fixed', 'sticky',
+    'sm:hidden', 'md:hidden', 'lg:hidden', 'sm:block', 'md:block', 'lg:block',
+    'sm:flex', 'md:flex', 'lg:flex', 'sm:grid', 'md:grid', 'lg:grid'
+  ]);
+
+  /** @param {string} dir */
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full);
+      } else if (full.endsWith('.html') || full.endsWith('.js')) {
+        const text = fs.readFileSync(full, 'utf8');
+        for (const m of text.matchAll(/\bclass="([^"]+)"/g)) {
+          const segs = m[1].split(/\$\{[^}]*\}/g);
+          for (const seg of segs) {
+            for (const tok of seg.split(/\s+/)) {
+              if (tok && /^[a-zA-Z0-9_:./\[\]-]+$/.test(tok)) {
+                freq.set(tok, (freq.get(tok) || 0) + 1);
+              }
+            }
+          }
+        }
+        if (full.endsWith('.js')) {
+          for (const m of text.matchAll(/querySelector(?:All)?\(['"`]([^'"`]+)['"`]\)/g)) {
+            for (const c of m[1].matchAll(/\.([a-zA-Z0-9_-]+)/g)) preserved.add(c[1]);
+          }
+          for (const m of text.matchAll(/classList\.(?:add|remove|toggle|contains)\(([^)]+)\)/g)) {
+            for (const c of m[1].matchAll(/['"`]([^'"`]+)['"`]/g)) preserved.add(c[1]);
+          }
+        }
+      }
+    }
+  }
+
+  walk(srcDir);
+  return { freq, preserved };
+}
+
+/**
+ * Replaces utility tokens with deterministic short aliases ONLY inside literal class="..." attributes
+ * (never touching ${...} interpolations or non-class JS strings).
+ * @param {string} text
+ * @param {Map<string, string>} aliasMap
+ * @returns {string}
+ */
+export function applyUtilityAliases(text, aliasMap) {
+  if (!aliasMap || aliasMap.size === 0) return text;
+  return String(text || '').replace(/\bclass="([^"]+)"/g, (full, body) => {
+    const parts = body.split(/(\$\{[^}]*\})/g);
+    let changed = false;
+    const mapped = parts.map((/** @type {string} */ seg, /** @type {number} */ idx) => {
+      if (idx % 2 === 1) return seg; // preserve ${...} verbatim
+      return seg.replace(/[a-zA-Z0-9_:./\[\]-]+/g, (/** @type {string} */ tok) => {
+        const al = aliasMap.get(tok);
+        if (al) {
+          changed = true;
+          return al;
+        }
+        return tok;
+      });
+    });
+    return changed ? `class="${mapped.join('')}"` : full;
+  });
+}
+
+/**
+ * @param {string} srcDir
+ * @param {{ enableAliases?: boolean }} [options]
+ */
+export function compileUtilitiesCSS(srcDir, options = {}) {
+  const enableAliases = Boolean(options && options.enableAliases);
   const tokens = extractUsedClasses(srcDir);
   /** @type {Record<string, string[]>} */
   const buckets = {
@@ -677,6 +774,9 @@ export function compileUtilitiesCSS(srcDir) {
     'readiness-sheet'
   ]);
 
+  /** @type {Array<{ fullToken: string, compiled: { decl: string, suffix?: string }, bp: string | null, state: string | null }>} */
+  const entries = [];
+
   for (const fullToken of tokens) {
     if (customClasses.has(fullToken)) continue;
     const parts = fullToken.split(':');
@@ -698,26 +798,57 @@ export function compileUtilitiesCSS(srcDir) {
       if (BREAKPOINTS[v]) bp = v;
       else if (v === 'hover' || v === 'focus' || v === 'active' || v === 'selection') state = v;
     }
+    entries.push({ fullToken, compiled, bp, state });
+  }
 
-    const esc = '.' + escapeSelector(fullToken) + (compiled.suffix || '');
+  /** @type {Map<string, string>} */
+  const aliasMap = new Map();
+  if (enableAliases) {
+    const { freq, preserved } = collectStaticClassStats(srcDir);
+    const candidates = entries
+      .map(e => ({ tok: e.fullToken, count: freq.get(e.fullToken) || 0 }))
+      .filter(c => !preserved.has(c.tok) && c.count >= 2 && c.tok.length >= 5)
+      .sort((a, b) => (b.count * (b.tok.length - 3)) - (a.count * (a.tok.length - 3)));
+
+    let aliasIdx = 0;
+    for (const c of candidates) {
+      const al = formatUtilityAlias(aliasIdx);
+      const grossSave = c.count * (c.tok.length - al.length);
+      const cssCost = al.length + 3; // ".uX,"
+      if (grossSave > cssCost) {
+        aliasMap.set(c.tok, al);
+        aliasIdx += 1;
+      }
+    }
+  }
+
+  for (const { fullToken, compiled, bp, state } of entries) {
+    const suffix = compiled.suffix || '';
+    const origSel = '.' + escapeSelector(fullToken) + suffix;
+    const al = aliasMap.get(fullToken);
+    const buildSel = (/** @type {string} */ pseudo) => (
+      al ? `.${al}${suffix}${pseudo},${origSel}${pseudo}` : `${origSel}${pseudo}`
+    );
+
     let rule = '';
     if (state === 'hover') {
-      rule = `@media (hover: hover) and (pointer: fine) { ${esc}:hover { ${compiled.decl} } }`;
+      const hoverInner = `${buildSel(':hover')} { ${compiled.decl} }`;
+      rule = bp ? `@media (hover: hover) and (pointer: fine) { ${hoverInner} }` : hoverInner;
     } else if (state === 'focus') {
-      rule = `${esc}:focus { ${compiled.decl} }`;
+      rule = `${buildSel(':focus')} { ${compiled.decl} }`;
     } else if (state === 'active') {
-      rule = `${esc}:active { ${compiled.decl} }`;
+      rule = `${buildSel(':active')} { ${compiled.decl} }`;
     } else if (state === 'selection') {
-      rule = `${esc}::selection { ${compiled.decl} }`;
+      rule = `${buildSel('::selection')} { ${compiled.decl} }`;
     } else {
-      rule = `${esc} { ${compiled.decl} }`;
+      rule = `${buildSel('')} { ${compiled.decl} }`;
     }
 
     if (bp) {
       buckets[bp].push(rule);
     } else if (state) {
       buckets[state].push(rule);
-    } else if (baseUtility === 'hidden') {
+    } else if (fullToken === 'hidden') {
       buckets.baseHidden = buckets.baseHidden || [];
       buckets.baseHidden.push(rule);
     } else {
@@ -728,7 +859,9 @@ export function compileUtilitiesCSS(srcDir) {
   const out = [PREFLIGHT_CSS];
   if (buckets.base.length) out.push(buckets.base.join('\n'));
   if (buckets.baseHidden && buckets.baseHidden.length) out.push(buckets.baseHidden.join('\n'));
-  if (buckets.hover.length) out.push(buckets.hover.join('\n'));
+  if (buckets.hover.length) {
+    out.push(`@media (hover: hover) and (pointer: fine) {\n${buckets.hover.join('\n')}\n}`);
+  }
   if (buckets.focus.length) out.push(buckets.focus.join('\n'));
   if (buckets.active.length) out.push(buckets.active.join('\n'));
   if (buckets.selection.length) out.push(buckets.selection.join('\n'));
@@ -741,6 +874,8 @@ export function compileUtilitiesCSS(srcDir) {
   return {
     css: out.join('\n'),
     classCount: tokens.length,
+    aliasCount: aliasMap.size,
+    aliasMap,
     unknown
   };
 }

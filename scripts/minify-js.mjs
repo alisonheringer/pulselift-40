@@ -62,8 +62,15 @@ export function compactJavaScript(source) {
    */
   const emitToken = (text, nextExpectRegex, nextWord, nextChar) => {
     if (out.length > 0) {
+      if (text === '}' && out[out.length - 1] === ';') {
+        const beforeSemi = out.length >= 2 ? out[out.length - 2] : '';
+        const prevCh = beforeSemi ? beforeSemi[beforeSemi.length - 1] : '';
+        if (beforeSemi && prevCh !== ')' && prevCh !== ';' && prevCh !== ':' && beforeSemi !== 'else' && beforeSemi !== 'do') {
+          out.pop();
+        }
+      }
       if (pendingNewline) {
-        const keepLineStart = text === 'function' || text === 'async';
+        const keepLineStart = (text === 'function' || text === 'async') && lastSignificantChar !== ';' && lastSignificantChar !== '{';
         const isRestrictedKw = lastWord === 'return' || lastWord === 'throw' || lastWord === 'break' || lastWord === 'continue' || lastWord === 'yield';
         const noAsiBefore = !isRestrictedKw && (
           text === ')' || text === ']' || text === ',' || text === ';' ||

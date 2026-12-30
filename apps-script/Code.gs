@@ -213,11 +213,19 @@ function sanitizeUserPrefs_(raw) {
   var out = { version: 1, updatedAt: Math.round(updatedAt) };
 
   if (raw.userProfile && typeof raw.userProfile === 'object' && !Array.isArray(raw.userProfile)) {
+    var rawSex = String(raw.userProfile.sex || 'M').trim().toUpperCase();
+    var wf = Math.round(Number(raw.userProfile.weeklyForcaTarget));
+    var wh = Math.round(Number(raw.userProfile.weeklyHiitTarget));
+    var wz = Math.round(Number(raw.userProfile.weeklyZ2MinTarget));
     out.userProfile = {
       heightCm: Math.round(Number(raw.userProfile.heightCm) || 177),
       birthYear: Math.round(Number(raw.userProfile.birthYear) || 1986),
       restingHr: Math.round(Number(raw.userProfile.restingHr) || 51),
-      maxHr: Math.round(Number(raw.userProfile.maxHr) || 192)
+      maxHr: Math.round(Number(raw.userProfile.maxHr) || 192),
+      sex: rawSex === 'F' ? 'F' : 'M',
+      weeklyForcaTarget: (isFinite(wf) && wf >= 1 && wf <= 7) ? wf : 3,
+      weeklyHiitTarget: (isFinite(wh) && wh >= 0 && wh <= 7) ? wh : 1,
+      weeklyZ2MinTarget: (isFinite(wz) && wz >= 30 && wz <= 600) ? wz : 150
     };
   }
   if (raw.machineAxisOverrides && typeof raw.machineAxisOverrides === 'object' && !Array.isArray(raw.machineAxisOverrides)) {
@@ -2023,8 +2031,8 @@ function buildDashboardV3Formulas_() {
       '=IFERROR(MAXIFS(Hipertrofia!$G$2:$G, Hipertrofia!$E$2:$E, B' + row + ', Hipertrofia!$F$2:$F, D' + row + '), 0)',
       '=IFERROR(SUMIFS(Hipertrofia!$I$2:$I, Hipertrofia!$E$2:$E, B' + row + '), 0)',
       '=IFERROR(MAXIFS(Hipertrofia!$J$2:$J, Hipertrofia!$E$2:$E, B' + row + '), 0)',
-      '=IF(D' + row + '=0, "-", IF(D' + row + '*(1+E' + row + '/30)>=(D' + row + '+5)*(1+10/30), (D' + row + '+5)&" kg x 8 reps", D' + row + '&" kg x "&(E' + row + '+1)&" reps"))',
-      '=IF(D' + row + '=0, 0, IF(D' + row + '*(1+E' + row + '/30)>=(D' + row + '+5)*(1+10/30), ROUND((D' + row + '+5)*(1+10/30), 1), ROUND(D' + row + '*(1+(E' + row + '+1)/30), 1)))'
+      '=IF(D' + row + '=0, "-", IF(E' + row + '>=12, (D' + row + '+5)&" kg x 8 reps", D' + row + '&" kg x "&MIN(12, E' + row + '+2)&" reps"))',
+      '=IF(D' + row + '=0, 0, IF(E' + row + '>=12, ROUND((D' + row + '+5)*(1+8/30), 1), ROUND(D' + row + '*(1+MIN(12, E' + row + '+2)/30), 1)))'
     ]);
   }
   return { kpis: kpis, progMatrix: progMatrix };
@@ -2192,6 +2200,7 @@ function setupWeeklyBackupTrigger() {
   return 'Trigger semanal configurado (Domingos 03:00 BRT).';
 }
 
+// === GAS MODULE: gas-src/06-garmin-sync.gs ===
 var GAS_FIT_EPOCH_OFFSET_SEC_ = 631065600;
 var GAS_FIT_TYPES_ = {
   0x00: { s: 1, sg: false, fl: false, inv: 0xFF },

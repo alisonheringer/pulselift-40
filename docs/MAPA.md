@@ -17,10 +17,11 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/data/schema.js` | 231 | Contrato `SCHEMA_PL40` (espelhado em `Code.gs`), constantes e catalogo padrao (DEFAULT_MACHINE_CATALOG (`L87`)) |
 | `src/data/icons.js` | 51 | Mapa de SVGs Lucide inline usados no build Zero-CDN |
 | `src/styles/theme.css` | 409 | Tema OLED `#000`, mobile-native (`pointer: coarse`), `:hover` gated, `content-visibility` |
-| `src/ui/shell.html` | 952 | Hipertrofia (`L108`) · Cardio (`L258`) · Bio (`L490`) · Dashboard (`L647`) · Catalogo (`L870`) |
-| `src/ui/modals.html` | 396 | SheetsModal (`L2`) · ProtectModal (`L171`) · FinishModal (`L188`) · ReadinessSheet (`L277`) · MorningModal (`L326`) · HistoryModal (`L344`) |
-| `src/core/physiology.js` | 789 | `estimate1RM` (`L262`), `computeProgressionStep` (`L289`), `computeTimeAwareEWMA` (`L347`), `normalizeHrr60` (`L598`), `evaluateHiitSession` (`L639`), `computeZone2Efficiency` (`L716`) |
-| `src/core/physiology-load.js` | 814 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L141`), `computeWeeklyMuscleVolume` (`L512`), `computeSessionRpeLoad` (`L624`) |
+| `src/ui/shell.html` | 963 | Hipertrofia (`L108`) · Cardio (`L258`) · Bio (`L493`) · Dashboard (`L658`) · Catalogo (`L881`) |
+| `src/ui/modals.html` | 404 | SheetsModal (`L2`) · ProtectModal (`L171`) · FinishModal (`L188`) · ReadinessSheet (`L277`) · MorningModal (`L334`) · HistoryModal (`L352`) |
+| `src/core/physiology.js` | 802 | `estimate1RM` (`L262`), `computeProgressionStep` (`L289`), `computeTimeAwareEWMA` (`L347`), `normalizeHrr60` (`L602`), `evaluateHiitSession` (`L643`), `computeZone2Efficiency` (`L720`) |
+| `src/core/longevity.js` | 194 | `classifyFFMI` (`L9`), `evaluateNaturalRecomposition` (`L61`), `summarizeZone2Compliance` (`L157`) |
+| `src/core/physiology-load.js` | 838 | `detectMachineStagnation` (`L8`), `computeRelativeStrengthIndex` (`L77`), `computeMotorReadinessScore` (`L141`), `computeWeeklyMuscleVolume` (`L536`), `computeSessionRpeLoad` (`L648`) |
 | `src/core/hr-analytics.js` | 613 | `computeHrZoneSummary` (`L53`), `computeAutoHrr60` (`L208`), `computeRmssdFromRR` (`L251`), `lookupFriend2022Vo2Percentile` (`L304`), `computeWeeklyRingsSummary` (`L372`), `computeMorningReadinessStatus` (`L485`) |
 | `src/core/fit-parser.js` | 550 | `parseGarminFitBuffer` (`L99`), `formatGarminStrengthNoteTag` (`L201`), `parseGarminStrengthNoteTag` (`L222`), `classifyGarminActivity` (`L285`) |
 | `src/core/ble-hr.js` | 267 | `isWebBluetoothSupported` (`L15`), `parseHeartRateMeasurement` (`L32`), `createBleHrController` (`L110`) |
@@ -32,16 +33,16 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/history-crud.js` | 950 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L312`), `applyLocalHistoryUpdate` (`L623`), `applyLocalHistoryDelete` (`L575`), `sendCloudRowUpdate` (`L827`), `sendCloudRowDelete` (`L861`) |
 | `src/core/events.js` | 403 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L265`), `initEventDelegation` (`L354`) |
 | `src/core/bootstrap.js` | 573 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
-| `src/ui/hypertrophy.js` | 1005 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L127`), `renderBisets` (`L698`), `updateSummaryMetrics` (`L910`) |
-| `src/ui/cardio.js` | 310 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L210`) |
+| `src/ui/hypertrophy.js` | 1016 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L127`), `renderBisets` (`L709`), `updateSummaryMetrics` (`L921`) |
+| `src/ui/cardio.js` | 330 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L210`) |
 | `src/ui/live-hr.js` | 568 | `connectBleHeartRate` (`L89`), `startAutoHrr60Capture` (`L120`), `finishLiveBleSessionAndAutoFill` (`L172`), `renderLiveHrPanel` (`L274`), `openMorningReadinessModal` (`L370`) |
-| `src/ui/bio.js` | 401 | `collectCurrentPhysioInputs` (`L76`), `renderReadinessBottomSheetContent` (`L115`), `updateMotorReadinessUI` (`L188`), `updateBioAnalysis` (`L322`) |
+| `src/ui/bio.js` | 511 | `collectCurrentPhysioInputs` (`L76`), `renderReadinessBottomSheetContent` (`L137`), `updateMotorReadinessUI` (`L242`), `updateBioAnalysis` (`L380`) |
 | `src/ui/catalog.js` | 309 | `getMachineBestPR` (`L18`), `setMachineAxisTag` (`L54`), `renderCatalogList` (`L127`) |
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
 | `src/charts/bento.js` | 414 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L101`), `computeBiomechanicalRadarData` (`L269`), `buildBiomechanicalRadarSVG` (`L318`) |
 | `src/charts/svg-engine.js` | 1110 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
-| `src/charts/dashboard.js` | 758 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L409`), `renderDashboard` (`L722`) |
-| `src/charts/dashboard-cards.js` | 560 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L318`) |
+| `src/charts/dashboard.js` | 763 | `renderDashboardBentoCockpit` (`L237`), `renderDashboardHypertrophyCard` (`L409`), `renderDashboard` (`L727`) |
+| `src/charts/dashboard-cards.js` | 635 | `renderDashboardCardioCard` (`L13`), `renderDashboardBioCard` (`L362`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
@@ -54,15 +55,15 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `gas-src/03-sync-and-migration.gs` | 635 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
 | `gas-src/04-handlers.gs` | 540 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
 | `gas-src/05-dashboard-and-backup.gs` | 789 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce` e backup semanal |
-| `scripts/build.mjs` | 196 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L109`), `build` (`L111`) |
+| `scripts/build.mjs` | 197 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L110`), `build` (`L112`) |
 | `scripts/build-gas.mjs` | 80 | `GAS_MODULES` (`L14`), `buildGas` (`L47`) |
 | `scripts/minify-js.mjs` | 374 | `compactJavaScript` (`L38`), `compactHtmlMarkup` (`L357`) |
 | `scripts/css-compiler.mjs` | 747 | `compileUtilityDeclaration` (`L196`), `compileUtilitiesCSS` (`L640`) |
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
-| `scripts/generate-mapa.mjs` | 447 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
-| `tests/e2e-browser.mjs` | 1147 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
+| `scripts/generate-mapa.mjs` | 455 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
+| `tests/e2e-browser.mjs` | 1160 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/03-pwa-and-ui.mjs` | 321 | Suite unitaria ASCII puro (5 teste(s)) |
@@ -83,6 +84,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/18-wave17-ts7-strict-gas-minify.mjs` | 72 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/19-garmin-fit-and-calibration.mjs` | 393 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/20-onda1-progression-srpe-bw.mjs` | 166 | Suite unitaria ASCII puro (3 teste(s)) |
+| `tests/unit/21-onda2-z2-deload-recomp.mjs` | 201 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

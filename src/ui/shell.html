@@ -467,7 +467,10 @@
 
           <div id="z2DecisionCard" class="p-3 rounded-xl bg-white/5 space-y-1">
             <div class="flex items-center justify-between gap-2 flex-wrap">
-              <strong id="z2DecisionTitle" class="text-zinc-400 uppercase text-[11px] font-bold tracking-wider">Aguardando Dados de Zona 2</strong>
+              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                <strong id="z2DecisionTitle" class="text-zinc-400 uppercase text-[11px] font-bold tracking-wider">Aguardando Dados de Zona 2</strong>
+                <span id="z2ZoneStatusBadge" class="hidden text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border shrink-0"></span>
+              </div>
               <span id="z2EfBadge" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/40 text-ringStand border border-ringStand/30">v@FC-alvo: aguardando dados</span>
             </div>
             <p class="text-xs text-zinc-200">
@@ -533,6 +536,14 @@
               <span class="text-[11px] uppercase tracking-wider text-zinc-400 block">Razão M/F</span>
               <strong id="bioMfRatioVal" class="text-[11px] font-mono font-bold text-iosEmerald tabular-nums">—</strong>
             </div>
+          </div>
+          <!-- Semáforo de Recomposição Natural (Theil-Sen 28d/56d) + FFMI 40+ -->
+          <div id="bioRecompCard" class="border-t border-white/10 pt-2 space-y-1">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <strong id="bioRecompTitle" class="text-[11px] font-bold uppercase tracking-wider text-zinc-300">Semáforo de Recomposição Natural</strong>
+              <span id="bioRecompBadge" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 border border-white/15 shrink-0">Calibrando</span>
+            </div>
+            <p id="bioRecompText" class="text-xs text-zinc-300 leading-snug">Registre ao menos 2 pesagens em semanas distintas para avaliar a tendência natural via Theil–Sen.</p>
           </div>
         </div>
 

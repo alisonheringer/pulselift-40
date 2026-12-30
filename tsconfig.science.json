@@ -14,6 +14,7 @@
     "types/science-ambient.d.ts",
     "src/data/schema.js",
     "src/core/physiology.js",
+    "src/core/longevity.js",
     "src/core/physiology-load.js",
     "src/core/hr-analytics.js",
     "src/core/fit-parser.js",

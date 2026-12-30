@@ -111,8 +111,30 @@ function collectCurrentPhysioInputs() {
   };
 }
 
-/** @param {Record<string, any> | null | undefined} readiness */
-function renderReadinessBottomSheetContent(readiness) {
+function collectDeloadContext() {
+  const hipList = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.hypertrophySessions))
+    ? dashboardData.hypertrophySessions
+    : [];
+  const stagnatedMachines = typeof detectMachineStagnation === 'function'
+    ? detectMachineStagnation(hipList, 3, 14)
+    : [];
+  const morningHist = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.readinessHistory))
+    ? dashboardData.readinessHistory
+    : [];
+  const morningReadiness = (typeof computeMorningReadinessStatus === 'function' && morningHist.length > 0)
+    ? computeMorningReadinessStatus(morningHist)
+    : null;
+  const sessList = (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.sessions))
+    ? dashboardData.sessions
+    : [];
+  const srpeLoad = (typeof computeSessionRpeLoad === 'function' && sessList.length > 0)
+    ? computeSessionRpeLoad(sessList)
+    : null;
+  return { stagnatedMachines, morningReadiness, srpeLoad };
+}
+
+/** @param {Record<string, any> | null | undefined} readiness @param {Record<string, any> | null | undefined} [deloadRecInput] */
+function renderReadinessBottomSheetContent(readiness, deloadRecInput = null) {
   if (!readiness) return;
   const scoreEl = document.getElementById('readinessSheetScore');
   const tierEl = document.getElementById('readinessSheetTier');
@@ -183,6 +205,38 @@ function renderReadinessBottomSheetContent(readiness) {
     }).join('');
     safeCreateIcons(systemsEl);
   }
+
+  const deloadBox = document.getElementById('readinessSheetDeloadBox');
+  if (deloadBox && typeof computeDeloadRecommendation === 'function') {
+    const rec = deloadRecInput || computeDeloadRecommendation(readiness, collectDeloadContext());
+    if (!rec || !rec.active) {
+      deloadBox.classList.add('hidden');
+    } else {
+      const isRed = rec.tone === 'red';
+      deloadBox.className = isRed
+        ? 'p-2.5 rounded-xl bg-ringMove/15 border border-ringMove/40 space-y-1.5'
+        : 'p-2.5 rounded-xl bg-iosAmber/15 border border-iosAmber/40 space-y-1.5';
+      const deloadTitle = document.getElementById('readinessSheetDeloadTitle');
+      const deloadTriggers = document.getElementById('readinessSheetDeloadTriggers');
+      const deloadText = document.getElementById('readinessSheetDeloadText');
+      if (deloadTitle) {
+        deloadTitle.className = isRed
+          ? 'text-[11px] font-bold uppercase tracking-wider text-ringMoveText'
+          : 'text-[11px] font-bold uppercase tracking-wider text-iosAmber';
+        deloadTitle.textContent = rec.shortLabel || 'Deload Multi-Gatilho Ativo';
+      }
+      if (deloadTriggers) {
+        const list = Array.isArray(rec.triggers) ? rec.triggers : [];
+        deloadTriggers.innerHTML = list.map((/** @type {any} */ t) => {
+          const pillCls = t.severity === 'red'
+            ? 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-ringMove/20 text-ringMoveText border border-ringMove/40'
+            : 'px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-iosAmber/20 text-iosAmber border border-iosAmber/40';
+          return `<span class="${pillCls}">${escapeHtml(t.label)}</span>`;
+        }).join('');
+      }
+      if (deloadText) deloadText.textContent = rec.reason;
+    }
+  }
 }
 
 function updateMotorReadinessUI() {
@@ -239,11 +293,15 @@ function updateMotorReadinessUI() {
   }
 
   lastMotorReadiness = readiness;
+  const deloadCtx = collectDeloadContext();
+  const deloadRec = typeof computeDeloadRecommendation === 'function'
+    ? computeDeloadRecommendation(readiness, deloadCtx)
+    : null;
   const sheetDlg = getDialogEl('readinessBottomSheet');
   if (sheetDlg && (sheetDlg.open || sheetDlg.hasAttribute('open'))) {
-    renderReadinessBottomSheetContent(readiness);
+    renderReadinessBottomSheetContent(readiness, deloadRec);
   }
-  if (typeof updateDeloadBannerUI === 'function') updateDeloadBannerUI(readiness);
+  if (typeof updateDeloadBannerUI === 'function') updateDeloadBannerUI(readiness, deloadCtx);
   return readiness;
 }
 
@@ -393,6 +451,58 @@ function updateBioAnalysis() {
     }
     if (mfEl) {
       mfEl.textContent = bioTel.mfRatio !== null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—';
+    }
+
+    const recompCard = document.getElementById('bioRecompCard');
+    const recompTitle = document.getElementById('bioRecompTitle');
+    const recompBadge = document.getElementById('bioRecompBadge');
+    const recompText = document.getElementById('bioRecompText');
+    const recomp = bioTel.recomposition;
+    if (recompCard && recomp) {
+      /** @type {Record<string, { card: string, title: string, badge: string }>} */
+      const recompTone = {
+        emerald: {
+          card: 'border-t border-iosEmerald/30 pt-2 space-y-1',
+          title: 'text-[11px] font-bold uppercase tracking-wider text-iosEmerald',
+          badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0'
+        },
+        blue: {
+          card: 'border-t border-iosBlue/30 pt-2 space-y-1',
+          title: 'text-[11px] font-bold uppercase tracking-wider text-iosBlue',
+          badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosBlue/20 text-iosBlue border border-iosBlue/40 shrink-0'
+        },
+        amber: {
+          card: 'border-t border-iosAmber/30 pt-2 space-y-1',
+          title: 'text-[11px] font-bold uppercase tracking-wider text-iosAmber',
+          badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosAmber/20 text-iosAmber border border-iosAmber/40 shrink-0'
+        },
+        red: {
+          card: 'border-t border-ringMove/35 pt-2 space-y-1',
+          title: 'text-[11px] font-bold uppercase tracking-wider text-ringMoveText',
+          badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-ringMove/20 text-ringMoveText border border-ringMove/40 shrink-0'
+        },
+        neutral: {
+          card: 'border-t border-white/10 pt-2 space-y-1',
+          title: 'text-[11px] font-bold uppercase tracking-wider text-zinc-300',
+          badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-white/10 text-zinc-300 border border-white/15 shrink-0'
+        }
+      };
+      const rt = recompTone[recomp.tone] || recompTone.neutral;
+      recompCard.className = rt.card;
+      if (recompTitle) {
+        recompTitle.className = rt.title;
+        recompTitle.textContent = recomp.title;
+      }
+      if (recompBadge) {
+        recompBadge.className = rt.badge;
+        recompBadge.textContent = `${recomp.badge}${recomp.status !== 'insufficient' ? ` • ${recomp.windowDaysUsed}d` : ''}`;
+      }
+      if (recompText) {
+        const ffmiSnippet = bioTel.ffmi > 0 && bioTel.ffmiClass
+          ? ` FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')} (${bioTel.ffmiClass.label}).`
+          : '';
+        recompText.textContent = `${recomp.summary}${ffmiSnippet}`;
+      }
     }
   }
 

@@ -453,12 +453,17 @@ async function run() {
       results.z2PayloadCols = buildPayloadForTarget('z2', { schemaVersion: '2.1.0' }).rows[0].length;
       setZone2Surface('esteira', false);
       results.z2EsteiraRestored = !Boolean(document.getElementById('z2Notes')?.value.includes('[Rua]'));
+      document.getElementById('z2Fc').value = '170';
+      updateZ2Analysis();
+      const z2ThreshBadge = document.getElementById('z2ZoneStatusBadge');
+      results.z2ThresholdBadgeShown = Boolean(z2ThreshBadge && !z2ThreshBadge.classList.contains('hidden') && z2ThreshBadge.textContent.includes('Limiar'));
+      document.getElementById('z2Fc').value = '138';
       updateZ2Analysis();
       results.z2EfShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('km/h'));
       results.z2DriftShown = Boolean(document.getElementById('z2EfBadge')?.textContent.includes('3,7%'));
       results.z2Overflow = document.documentElement.scrollWidth <= window.innerWidth;
 
-      // Tab 3: Impedancia (populate real reading -> EWMA, FFMI, M/F)
+      // Tab 3: Impedancia (populate real reading -> EWMA, FFMI, M/F, Recomp Semaphore)
       switchTab('impedancia', false);
       document.getElementById('bioWeight').value = '77.4';
       document.getElementById('bioFat').value = '32.0';
@@ -467,6 +472,7 @@ async function run() {
       updateBioAnalysis();
       results.bioMuscleKg = document.getElementById('bioCalcMuscleKg')?.textContent;
       results.bioFfmiShown = Number((document.getElementById('bioFfmiVal')?.textContent || '0').replace(',', '.')) > 10;
+      results.bioRecompRendered = Boolean(document.getElementById('bioRecompText')?.textContent.includes('FFMI'));
       results.bioOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
       // Tab 4: Dashboard (30d, 6m, 12m) + interactive SVG tooltips + >=3 sessions & >=14d stagnation on 390x844
@@ -594,6 +600,10 @@ async function run() {
       const rdNow = updateMotorReadinessUI();
       results.sheetScoreValid = rdNow && typeof rdNow.score === 'number' && rdNow.score >= 0;
       results.deloadBannerShown = !document.getElementById('hypertrophyDeloadBanner')?.classList.contains('hidden');
+      openReadinessBottomSheet();
+      const sheetDeloadBox = document.getElementById('readinessSheetDeloadBox');
+      results.sheetDeloadMultiTriggerShown = Boolean(sheetDeloadBox && !sheetDeloadBox.classList.contains('hidden') && (document.getElementById('readinessSheetDeloadTriggers')?.children.length || 0) >= 1);
+      closeReadinessBottomSheet();
       appState.sets.forEach(s => { s.completed = false; });
       const beforeDeloadW = appState.sets[0]?.weight || 0;
       const beforeDeloadCount = appState.sets.length;
@@ -651,6 +661,7 @@ async function run() {
     assert.equal(flowCheck.sheetSystemsCount, 4, 'Readiness Bottom Sheet must render 4 physiological systems');
     assert.equal(flowCheck.sheetNoDataHonest, true, 'Readiness Bottom Sheet must show honest Sem dados on zero data');
     assert.equal(flowCheck.sheetScoreValid, true, 'Readiness Bottom Sheet must compute numeric 0-100 score when data exists');
+    assert.equal(flowCheck.sheetDeloadMultiTriggerShown, true, 'Readiness Bottom Sheet must display active multi-trigger deload box and pills');
     assert.equal(flowCheck.sheetClosed, true, 'Readiness Bottom Sheet must close cleanly');
     assert.equal(flowCheck.emptyInitialForms, true, 'Fresh cardio/bio forms without history must start empty (6.4)');
     assert.equal(flowCheck.hiitVo2Shown, true, '4x4 card must render operational VO2 badge');
@@ -658,11 +669,13 @@ async function run() {
     assert.equal(flowCheck.z2EsteiraRestored, true, 'Zona 2 Esteira pill must clear [Rua] tag');
     assert.equal(flowCheck.z2V3PayloadCols, 14, 'Zona 2 v3 payload must export 14 columns');
     assert.equal(flowCheck.z2PayloadCols, 7, 'Zona 2 v2 legacy payload must export 7 columns');
+    assert.equal(flowCheck.z2ThresholdBadgeShown, true, 'Zona 2 decision card must show Limiar badge when FC exceeds Z2 ceiling + 5 bpm');
     assert.equal(flowCheck.z2EfShown, true, 'Zona 2 decision card must display v@FC-alvo in km/h');
     assert.equal(flowCheck.z2DriftShown, true, 'Zona 2 decision card must display live real Drift % from half-HR inputs');
     assert.equal(flowCheck.z2Overflow, true, 'Zero overflow on Cardio/Zona 2');
     assert.ok(flowCheck.bioMuscleKg && flowCheck.bioMuscleKg.includes('kg'), 'Bio muscle kg rendered');
     assert.equal(flowCheck.bioFfmiShown, true, 'Bio summary strip must display FFMI');
+    assert.equal(flowCheck.bioRecompRendered, true, 'Bio tab must render Natural Recomposition Semaphore + FFMI 40+ text');
     assert.equal(flowCheck.bioOverflow, true, 'Zero overflow on Impedancia');
     assert.equal(flowCheck.dashOverflow, true, 'Zero overflow on Dashboard');
     assert.equal(flowCheck.bentoScoreRendered, true, 'Bento Score Radial Ring must render');

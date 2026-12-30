@@ -91,6 +91,14 @@ export function generateMapaMarkdown() {
       ].join(', ')
     },
     {
+      file: 'src/core/longevity.js',
+      desc: (l) => [
+        anchor(l, '`classifyFFMI`', 'function classifyFFMI('),
+        anchor(l, '`evaluateNaturalRecomposition`', 'function evaluateNaturalRecomposition('),
+        anchor(l, '`summarizeZone2Compliance`', 'function summarizeZone2Compliance(')
+      ].join(', ')
+    },
+    {
       file: 'src/core/physiology-load.js',
       desc: (l) => [
         anchor(l, '`detectMachineStagnation`', 'function detectMachineStagnation('),

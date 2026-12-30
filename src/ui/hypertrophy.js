@@ -264,12 +264,13 @@ function updatePresetButtonsUI(presetKey) {
   });
 }
 
-/** @param {Record<string, any> | null | undefined} readiness */
-function updateDeloadBannerUI(readiness) {
+/** @param {Record<string, any> | null | undefined} readiness @param {Record<string, any> | null | undefined} [context] */
+function updateDeloadBannerUI(readiness, context = null) {
   const banner = document.getElementById('hypertrophyDeloadBanner');
   const reasonEl = document.getElementById('hypertrophyDeloadReason');
   if (!banner || typeof computeDeloadRecommendation !== 'function') return;
-  const rec = computeDeloadRecommendation(readiness);
+  const ctx = context || (typeof collectDeloadContext === 'function' ? collectDeloadContext() : null);
+  const rec = computeDeloadRecommendation(readiness, ctx);
   if (!rec.active) {
     banner.classList.add('hidden');
     return;
@@ -277,14 +278,24 @@ function updateDeloadBannerUI(readiness) {
   banner.className = rec.tone === 'red'
     ? 'bg-ringMove/15 border border-ringMove/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2'
     : 'bg-iosAmber/15 border border-iosAmber/40 rounded-2xl px-3 py-2 flex items-center justify-between gap-2';
-  if (reasonEl) reasonEl.textContent = rec.reason;
+  const trigTags = Array.isArray(rec.triggers) && rec.triggers.length > 0
+    ? `[${rec.triggers.map((/** @type {any} */ t) => t.label).join(' + ')}] `
+    : '';
+  if (reasonEl) reasonEl.textContent = `${trigTags}${rec.reason}`;
 }
 
 function executeSmartDeload() {
   if (typeof computeDeloadSessionPlan !== 'function' && typeof computeDeloadSetTarget !== 'function') return;
   const prevSets = JSON.parse(JSON.stringify(appState.sets));
   const prevCollapsed = { ...(appState.collapsedBisets || {}) };
-  const readiness = (typeof lastMotorReadiness !== 'undefined' && lastMotorReadiness) ? lastMotorReadiness : null;
+  const rawReadiness = (typeof lastMotorReadiness !== 'undefined' && lastMotorReadiness) ? lastMotorReadiness : null;
+  const deloadCtx = typeof collectDeloadContext === 'function' ? collectDeloadContext() : null;
+  const deloadRec = typeof computeDeloadRecommendation === 'function'
+    ? computeDeloadRecommendation(rawReadiness, deloadCtx)
+    : null;
+  const readiness = (deloadRec && deloadRec.severity === 'protecao')
+    ? { ...(rawReadiness || {}), tier: 'protecao' }
+    : rawReadiness;
 
   let summaryMsg = 'Deload por volume aplicado (placas de 5 kg preservadas).';
   if (typeof computeDeloadSessionPlan === 'function') {

@@ -90,10 +90,16 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
     });
 
     const latestZ2 = z2Buckets.length > 0 ? z2Buckets[z2Buckets.length - 1] : null;
+    const z2Compliance = typeof summarizeZone2Compliance === 'function'
+      ? summarizeZone2Compliance(z2Source, getUserProfile())
+      : null;
+    const complianceSnippet = (z2Compliance && z2Compliance.validCount > 0 && z2Compliance.realZ2Pct !== null)
+      ? ` • Z2 real: ${z2Compliance.realZ2Pct}%`
+      : '';
     setTxt('dashCardioMainVal', latestZ2 && latestZ2.vTarget !== null
       ? `v@${latestZ2.targetHr}: ${latestZ2.vTarget.toFixed(2).replace('.', ',')} km/h${latestZ2.estimated ? ' (est.)' : ''}`
       : 'Sem registros Z2');
-    setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm • ${latestZ2.surfaceLabel}` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
+    setTxt('dashCardioSubVal', latestZ2 ? `${latestZ2.speed.toFixed(1).replace('.', ',')} km/h • FC ${latestZ2.fc} bpm • ${latestZ2.surfaceLabel}${complianceSnippet}` : `Alvo Karvonen: ${zones.z2Min}–${zones.z2Max} bpm`);
 
     const cleanZ2Buckets = z2Buckets.filter(b => b.countsForZ2Base);
     const deltaPool = cleanZ2Buckets.length >= 2 ? cleanZ2Buckets : z2Buckets;
@@ -138,10 +144,10 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
         fcSecondHalf: latestZ2.fcSecondHalf
       }, getUserProfile());
       /** @type {Record<string, string>} */
-      const toneMap = { emerald: 'emerald', cyan: 'emerald', amber: 'amber', blue: 'blue' };
+      const toneMap = { emerald: 'emerald', cyan: 'emerald', amber: 'amber', red: 'red', blue: 'blue' };
       z2Alerts.push({
         tone: toneMap[decision.tone] || 'blue',
-        icon: decision.inZone ? 'wind' : 'alert-triangle',
+        icon: decision.isThresholdEffort ? 'shield-alert' : (decision.inZone ? 'wind' : 'alert-triangle'),
         title: decision.title,
         text: decision.recommendation
       });
@@ -154,12 +160,30 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
       });
     }
 
-    z2Alerts.push({
-      tone: z2Curr.length >= z2Prev.length && z2Curr.length > 0 ? 'emerald' : 'blue',
-      icon: 'heart-handshake',
-      title: 'Frequência Zona 2 no Período',
-      text: `${z2Curr.length} sessão(ões) no período atual (${z2Prev.length} no período anterior ${labelComp}).`
-    });
+    if (z2Compliance && z2Compliance.validCount > 0) {
+      const compTone = z2Compliance.status === 'good'
+        ? 'emerald'
+        : (z2Compliance.status === 'threshold_heavy' ? 'red' : 'amber');
+      const compTitle = z2Compliance.thresholdCount > 0
+        ? `Aderência Zona 2 Real: ${z2Compliance.realZ2Pct}% • ${z2Compliance.thresholdCount} em Limiar`
+        : `Aderência Zona 2 Real: ${z2Compliance.realZ2Pct}% (${z2Compliance.inZoneCount}/${z2Compliance.validCount})`;
+      const compText = z2Compliance.thresholdCount > 0
+        ? `${z2Compliance.thresholdCount} de ${z2Compliance.validCount} corrida(s) ficaram acima de ${zones.z2Max + 5} bpm (Limiar). Desacelerar para ${zones.z2Min}–${zones.z2Max} bpm melhora a base aeróbica e sustenta ganhos de VO2máx.`
+        : `${z2Curr.length} sessão(ões) no período atual (${z2Prev.length} no período anterior ${labelComp}), todas dentro do alvo aeróbico real.`;
+      z2Alerts.push({
+        tone: compTone,
+        icon: z2Compliance.thresholdCount > 0 ? 'alert-triangle' : 'heart-handshake',
+        title: compTitle,
+        text: compText
+      });
+    } else {
+      z2Alerts.push({
+        tone: z2Curr.length >= z2Prev.length && z2Curr.length > 0 ? 'emerald' : 'blue',
+        icon: 'heart-handshake',
+        title: 'Frequência Zona 2 no Período',
+        text: `${z2Curr.length} sessão(ões) no período atual (${z2Prev.length} no período anterior ${labelComp}).`
+      });
+    }
     if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(z2Alerts);
     return;
   }
@@ -294,15 +318,35 @@ function renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev
       tone: 'amber',
       icon: 'wind',
       title: 'Janela de Base Aeróbica (Zona 2)',
-      text: `Nenhuma corrida de 5 km em Zona 2 neste período. Encaixe 1 sessão a 10,4 km/h (${zones.z2Min}–${zones.z2Max} bpm) em dia livre de musculação.`
+      text: `Nenhuma corrida de 5 km em Zona 2 neste período. Encaixe 1 sessão em ${zones.z2Min}–${zones.z2Max} bpm em dia livre de musculação.`
     });
   } else {
-    cardioAlerts.push({
-      tone: 'emerald',
-      icon: 'heart-handshake',
-      title: 'Equilíbrio 4x4 & Zona 2',
-      text: 'Rodagem de Zona 2 ativa sem interferência na recuperação muscular.'
-    });
+    const z2CurrComp = typeof summarizeZone2Compliance === 'function'
+      ? summarizeZone2Compliance(z2Curr, profileObj)
+      : null;
+    if (z2CurrComp && z2CurrComp.thresholdCount > 0 && z2CurrComp.inZoneCount === 0) {
+      cardioAlerts.push({
+        tone: 'red',
+        icon: 'alert-triangle',
+        title: `Acima da Zona 2 (Limiar) • ${z2CurrComp.thresholdCount}/${z2CurrComp.validCount} corridas`,
+        text: `Suas rodagens passaram de ${zones.z2Max + 5} bpm (esforço de Zona 3–4). Reduza o ritmo para ${zones.z2Min}–${zones.z2Max} bpm para treinar base mitocondrial e impulsionar o VO2máx.`
+      });
+    } else if (z2CurrComp && z2CurrComp.thresholdCount > 0) {
+      cardioAlerts.push({
+        tone: 'amber',
+        icon: 'wind',
+        title: `Zona 2 Real: ${z2CurrComp.realZ2Pct}% (${z2CurrComp.thresholdCount} em Limiar)`,
+        text: `${z2CurrComp.inZoneCount} de ${z2CurrComp.validCount} sessão(ões) ficaram dentro de ${zones.z2Min}–${zones.z2Max} bpm. Evite transformar dias leves em esforço de limiar.`
+      });
+    } else {
+      const pctSuffix = z2CurrComp && z2CurrComp.realZ2Pct !== null ? ` (${z2CurrComp.realZ2Pct}% na faixa ${zones.z2Min}–${zones.z2Max} bpm)` : '';
+      cardioAlerts.push({
+        tone: 'emerald',
+        icon: 'heart-handshake',
+        title: 'Equilíbrio 4x4 & Zona 2 Real',
+        text: `Rodagem de Zona 2 ativa sem interferência na recuperação muscular${pctSuffix}.`
+      });
+    }
   }
 
   if (cardioAlertsEl) cardioAlertsEl.innerHTML = renderAlertBoxesHTML(cardioAlerts);
@@ -412,22 +456,31 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
       bindDashboardChartInteractions(bioChartEl, 'bio', bioKgEntries, { readoutId: 'dashBioLiveReadout' });
     }
 
-    const slopeTxt = bioTel.muscleKgSlopePerWeek !== null
-      ? ` • Theil–Sen 8s: ${bioTel.muscleKgSlopePerWeek >= 0 ? '+' : ''}${bioTel.muscleKgSlopePerWeek.toFixed(2).replace('.', ',')} kg/sem`
-      : '';
+    const recomp = bioTel.recomposition;
+    const ffmiMeta = bioTel.ffmiClass;
+    const ffmiBadgeTxt = bioTel.ffmi > 0 && ffmiMeta
+      ? `FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')} (${ffmiMeta.label})`
+      : `FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')}`;
     const kgAlerts = [
+      recomp && recomp.status !== 'insufficient'
+        ? {
+          tone: recomp.tone === 'neutral' ? 'blue' : recomp.tone,
+          icon: recomp.tone === 'emerald' ? 'trending-up' : (recomp.tone === 'red' ? 'alert-octagon' : 'shield-alert'),
+          title: `${recomp.title} (${recomp.windowDaysUsed}d)`,
+          text: `${recomp.summary} EWMA 7d: ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg (${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg).`
+        }
+        : {
+          tone: bioTel.muscleKgTrendDelta >= 0 ? 'emerald' : (bioTel.muscleKgTrendDelta >= -0.2 ? 'blue' : 'amber'),
+          icon: bioTel.muscleKgTrendDelta >= 0 ? 'trending-up' : 'shield-alert',
+          title: `Tendência Real EWMA (7d vs 28d): ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`,
+          text: `EWMA temporal marca ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg de massa esquelética real (${ffmiBadgeTxt}).`
+        },
       {
-        tone: bioTel.muscleKgTrendDelta >= 0 ? 'emerald' : (bioTel.muscleKgTrendDelta >= -0.2 ? 'blue' : 'amber'),
-        icon: bioTel.muscleKgTrendDelta >= 0 ? 'trending-up' : 'shield-alert',
-        title: `Tendência Real EWMA (7d vs 28d): ${trendSign}${bioTel.muscleKgTrendDelta.toFixed(2).replace('.', ',')} kg`,
-        text: `EWMA temporal marca ${bioTel.ewmaMuscleKg.toFixed(2).replace('.', ',')} kg de massa esquelética real (FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')})${slopeTxt}.`
-      },
-      {
-        tone: (latestBio && Number(latestBio.visceral) >= 10) ? 'amber' : 'emerald',
+        tone: (latestBio && Number(latestBio.visceral) >= 10) ? 'amber' : (ffmiMeta && ffmiMeta.tone === 'amber' ? 'amber' : 'emerald'),
         icon: 'award',
-        title: 'Metabolismo Basal & Gordura Visceral',
+        title: `Reserva Muscular (${ffmiBadgeTxt}) & Visceral`,
         text: latestBio
-          ? `Visceral em Nível ${latestBio.visceral != null ? latestBio.visceral : '—'}, Taxa Metabólica (RM) em ${latestBio.rm != null ? Math.round(Number(latestBio.rm)) : '—'} kcal e Razão M/F ${bioTel.mfRatio != null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—'}.`
+          ? `Visceral em Nível ${latestBio.visceral != null ? latestBio.visceral : '—'}, RM ${latestBio.rm != null ? Math.round(Number(latestBio.rm)) : '—'} kcal e Razão M/F ${bioTel.mfRatio != null ? bioTel.mfRatio.toFixed(2).replace('.', ',') : '—'}.${ffmiMeta ? ` ${ffmiMeta.hint}` : ''}`
           : 'Aguardando leitura de bioimpedância para análise visceral e metabólica.'
       }
     ];
@@ -528,6 +581,15 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
         text: `Média muscular avançou +${diffMus.toFixed(1).replace('.', ',')} p.p. (${labelComp}), atingindo pico de ${latestBio && latestBio.muscle != null ? latestBio.muscle.toFixed(1).replace('.', ',') : '30,0'}%.`
       });
     }
+    if (bioTel.recomposition && bioTel.recomposition.status !== 'insufficient') {
+      const rcp = bioTel.recomposition;
+      bioAlerts[0] = {
+        tone: rcp.tone === 'neutral' ? 'blue' : rcp.tone,
+        icon: rcp.tone === 'emerald' ? 'trending-up' : (rcp.tone === 'red' ? 'alert-octagon' : 'shield-alert'),
+        title: `${rcp.title} (${rcp.windowDaysUsed}d)`,
+        text: `${rcp.summary}${bioTel.ffmi > 0 && bioTel.ffmiClass ? ` FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')} (${bioTel.ffmiClass.label}).` : ''}`
+      };
+    }
   } else {
     const totalBioCount = dashboardData.bioHistory.length;
     const firstBioIso = dashboardData.bioHistory[0]?.date || '';
@@ -539,18 +601,31 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
       sinceLabel = `${monthLabels[mIdx]}/${fp[0]}`;
     }
     setTxt('dashBioDeltaBadge', `${bioCurr.length} leituras (${labelComp})`);
-    bioAlerts.push({
-      tone: 'blue',
-      icon: 'info',
-      title: `Histórico Completo Carregado (${totalBioCount} Pesagens)`,
-      text: `Exibindo ${bioCurr.length} leitura(s) nesta janela. Toque em "Últimos 6 meses" ou "Últimos 12 meses" acima para visualizar todas as ${totalBioCount} pesagens desde ${sinceLabel}.`
-    });
+    if (bioTel.recomposition && bioTel.recomposition.status !== 'insufficient') {
+      const rcp = bioTel.recomposition;
+      bioAlerts.push({
+        tone: rcp.tone === 'neutral' ? 'blue' : rcp.tone,
+        icon: rcp.tone === 'emerald' ? 'trending-up' : (rcp.tone === 'red' ? 'alert-octagon' : 'shield-alert'),
+        title: `${rcp.title} (${rcp.windowDaysUsed}d)`,
+        text: rcp.summary
+      });
+    } else {
+      bioAlerts.push({
+        tone: 'blue',
+        icon: 'info',
+        title: `Histórico Completo Carregado (${totalBioCount} Pesagens)`,
+        text: `Exibindo ${bioCurr.length} leitura(s) nesta janela. Toque em "Últimos 6 meses" ou "Últimos 12 meses" acima para visualizar todas as ${totalBioCount} pesagens desde ${sinceLabel}.`
+      });
+    }
     if (latestBio && latestBio.weight != null && latestBio.muscle != null && latestBio.fat != null) {
+      const ffmiNote = bioTel.ffmi > 0 && bioTel.ffmiClass
+        ? ` • FFMI ${bioTel.ffmi.toFixed(1).replace('.', ',')} (${bioTel.ffmiClass.label})`
+        : '';
       bioAlerts.push({
         tone: 'emerald',
         icon: 'award',
         title: 'Status Atual da Bioimpedância',
-        text: `Última leitura em ${Number(latestBio.weight).toFixed(1).replace('.', ',')} kg com ${Number(latestBio.muscle).toFixed(1).replace('.', ',')}% de músculo e ${Number(latestBio.fat).toFixed(1).replace('.', ',')}% de gordura.`
+        text: `Última leitura em ${Number(latestBio.weight).toFixed(1).replace('.', ',')} kg com ${Number(latestBio.muscle).toFixed(1).replace('.', ',')}% de músculo e ${Number(latestBio.fat).toFixed(1).replace('.', ',')}% de gordura${ffmiNote}.`
       });
     }
   }

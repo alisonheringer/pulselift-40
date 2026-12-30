@@ -273,27 +273,37 @@ function updateZ2Analysis() {
       }
     }
 
-    /** @type {Record<string, { card: string, title: string }>} */
+    /** @type {Record<string, { card: string, title: string, badge: string }>} */
     const toneStyles = {
       emerald: {
         card: 'p-3 rounded-xl bg-iosEmerald/15 border border-iosEmerald/40 space-y-1',
-        title: 'text-iosEmerald uppercase text-[11px] font-bold tracking-wider'
+        title: 'text-iosEmerald uppercase text-[11px] font-bold tracking-wider',
+        badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosEmerald/20 text-iosEmerald border border-iosEmerald/40 shrink-0'
       },
       amber: {
         card: 'p-3 rounded-xl bg-iosAmber/15 border border-iosAmber/40 space-y-1',
-        title: 'text-iosAmber uppercase text-[11px] font-bold tracking-wider'
+        title: 'text-iosAmber uppercase text-[11px] font-bold tracking-wider',
+        badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosAmber/20 text-iosAmber border border-iosAmber/40 shrink-0'
+      },
+      red: {
+        card: 'p-3 rounded-xl bg-ringMove/15 border border-ringMove/40 space-y-1',
+        title: 'text-ringMoveText uppercase text-[11px] font-bold tracking-wider',
+        badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-ringMove/20 text-ringMoveText border border-ringMove/40 shrink-0'
       },
       blue: {
         card: 'p-3 rounded-xl bg-iosBlue/15 border border-iosBlue/40 space-y-1',
-        title: 'text-iosBlue uppercase text-[11px] font-bold tracking-wider'
+        title: 'text-iosBlue uppercase text-[11px] font-bold tracking-wider',
+        badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-iosBlue/20 text-iosBlue border border-iosBlue/40 shrink-0'
       },
       cyan: {
         card: 'p-3 rounded-xl bg-ringStand/15 border border-ringStand/40 space-y-1',
-        title: 'text-ringStand uppercase text-[11px] font-bold tracking-wider'
+        title: 'text-ringStand uppercase text-[11px] font-bold tracking-wider',
+        badge: 'text-[11px] font-mono font-bold px-2 py-0.5 rounded-full bg-ringStand/20 text-ringStand border border-ringStand/40 shrink-0'
       },
       neutral: {
         card: 'p-3 rounded-xl bg-white/5 border border-white/10 space-y-1',
-        title: 'text-zinc-400 uppercase text-[11px] font-bold tracking-wider'
+        title: 'text-zinc-400 uppercase text-[11px] font-bold tracking-wider',
+        badge: 'hidden'
       }
     };
     const st = toneStyles[z2Eval.tone] || toneStyles.neutral;
@@ -301,6 +311,16 @@ function updateZ2Analysis() {
     if (titleEl) {
       titleEl.className = st.title;
       titleEl.textContent = z2Eval.title;
+    }
+    const statusBadgeEl = document.getElementById('z2ZoneStatusBadge');
+    if (statusBadgeEl) {
+      if (z2Eval.status === 'incomplete' || !z2Eval.zoneBadge) {
+        statusBadgeEl.className = 'hidden';
+        statusBadgeEl.textContent = '';
+      } else {
+        statusBadgeEl.className = st.badge;
+        statusBadgeEl.textContent = z2Eval.zoneBadge;
+      }
     }
     if (textEl) textEl.textContent = z2Eval.recommendation;
   }

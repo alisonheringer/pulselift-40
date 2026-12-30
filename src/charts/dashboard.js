@@ -691,11 +691,16 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
       .join(', ');
     const extraCount = stagnatedMachines.length > 3 ? ` +${stagnatedMachines.length - 3}` : '';
     const firstHint = stagnatedMachines[0].actionHint;
+    const triggersDeload = stagnatedMachines.length >= 3;
     hipAlerts.push({
-      tone: 'amber',
+      tone: triggersDeload ? 'red' : 'amber',
       icon: 'alert-octagon',
-      title: `Estagnação Detectada (${stagnatedMachines.length} ${stagnatedMachines.length === 1 ? 'Máquina' : 'Máquinas'} • 3 Sessões)`,
-      text: `Sem ganho de carga ou reps há 3 sessões em: ${previewList}${extraCount}. Próximo passo: ${firstHint}.`
+      title: triggersDeload
+        ? `Estagnação Sistêmica (${stagnatedMachines.length} Máquinas) • Gatilho de Deload`
+        : `Estagnação Detectada (${stagnatedMachines.length} ${stagnatedMachines.length === 1 ? 'Máquina' : 'Máquinas'} • 3 Sessões)`,
+      text: triggersDeload
+        ? `Sem ganho > 2% em 14d em: ${previewList}${extraCount}. Gatilho de Deload Multi-Fatorial ativado — aplique 1 semana de deload por volume preservando placas de 5 kg.`
+        : `Sem ganho de carga ou reps há 3 sessões em: ${previewList}${extraCount}. Próximo passo: ${firstHint}.`
     });
   } else if (hipCurr.length >= 2) {
     const firstS = hipCurr[0];

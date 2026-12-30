@@ -564,6 +564,8 @@ function computeBioTelemetry(bioHistory, currentBio, profileInput) {
   }
 
   const ffmiObj = computeFFMI(latestW, latestFat, profile.heightCm);
+  const ffmiClass = typeof classifyFFMI === 'function' ? classifyFFMI(ffmiObj.ffmi, profile) : null;
+  const recomposition = typeof evaluateNaturalRecomposition === 'function' ? evaluateNaturalRecomposition(bioHistory, currentBio, latest ? latest.date : null) : null;
   return {
     sampleCount: series.length,
     latestDate: latest ? latest.date : '',
@@ -583,6 +585,8 @@ function computeBioTelemetry(bioHistory, currentBio, profileInput) {
     ffmi: ffmiObj.ffmi,
     normalizedFfmi: ffmiObj.normalizedFfmi,
     leanMassKg: ffmiObj.leanMassKg,
+    ffmiClass,
+    recomposition,
     mfRatio: computeMuscleToFatRatio(latestMus, latestFat),
     weightEwmaSeries,
     muscleKgEwmaSeries
@@ -735,30 +739,38 @@ function computeZone2Efficiency(speedKmh, fcMedia, driftOrOpts, profileInput) {
 
   let status = 'optimal';
   let tone = 'emerald';
+  let zoneClass = 'in_zone';
+  let zoneBadge = 'Zona 2 Real';
   let title = driftObj.available ? 'Base Aeróbica Boa (Drift < 5%)' : 'Zona 2 Mitocondrial Ideal';
   let recommendation = `v@${targetHr} bpm: ${vStr}${estSuffix}${driftSummary}. Ritmo limpo dentro de ${zones.z2Min}–${zones.z2Max} bpm.`;
+  let slowdownHint = '';
   let suggestedNextSpeed = Number.isFinite(speed) && speed > 0 ? speed : null;
   const isThresholdEffort = Number.isFinite(fc) && fc > (zones.z2Max + 5);
   const countsForZ2Base = Number.isFinite(fc) && fc > 0 && !isThresholdEffort;
 
   if (!Number.isFinite(fc) || fc <= 0 || !Number.isFinite(speed) || speed <= 0) {
-    status = 'incomplete'; tone = 'neutral'; title = 'Aguardando Dados de Zona 2';
+    status = 'incomplete'; tone = 'neutral'; zoneClass = 'incomplete'; zoneBadge = 'Sem Dados';
+    title = 'Aguardando Dados de Zona 2';
     recommendation = `Informe velocidade e FC média (alvo ${zones.z2Min}–${zones.z2Max} bpm).`;
   } else if (isThresholdEffort) {
-    status = 'above'; tone = 'amber';
+    status = 'above'; tone = 'red'; zoneClass = 'threshold'; zoneBadge = 'Acima da Zona 2 (Limiar)';
     suggestedNextSpeed = vTarget !== null ? Math.max(5.0, Number(vTarget.toFixed(1))) : Math.max(5.0, Number((speed - 0.8).toFixed(1)));
-    title = 'Esforço de Limiar / Zona 3–4 (Fora da Zona 2)';
-    recommendation = `FC média (${Math.round(fc)} bpm) excedeu o teto da Zona 2 (${zones.z2Max} bpm). Reduza para ~${suggestedNextSpeed.toFixed(1).replace('.', ',')} km/h (v@${targetHr}: ${vStr}${estSuffix}) para treinar base mitocondrial.`;
+    title = 'Acima da Zona 2 (Limiar / Z3–Z4)';
+    slowdownHint = `Desacelerar para ~${suggestedNextSpeed.toFixed(1).replace('.', ',')} km/h (${zones.z2Min}–${zones.z2Max} bpm) maximiza volume sistólico e biogênese mitocondrial para destravar o VO2máx.`;
+    recommendation = `FC média (${Math.round(fc)} bpm) excedeu o teto da Zona 2 (${zones.z2Max} bpm) em +${Math.round(fc - zones.z2Max)} bpm. ${slowdownHint}`;
   } else if (fc > zones.z2Max) {
-    status = 'above'; tone = 'amber'; suggestedNextSpeed = Math.max(5.0, Number((speed - 0.3).toFixed(1)));
-    title = 'Acima da Zona 2 Karvonen';
+    status = 'above'; tone = 'amber'; zoneClass = 'borderline'; zoneBadge = 'Zona 2 Alta (Atenção)';
+    suggestedNextSpeed = Math.max(5.0, Number((speed - 0.3).toFixed(1)));
+    title = 'Zona 2 Alta • Limite Superior Karvonen';
     recommendation = `FC média (${Math.round(fc)} bpm) passou do teto (${zones.z2Max} bpm). v@${targetHr}: ${vStr}${estSuffix}. Reduza para ${suggestedNextSpeed.toFixed(1).replace('.', ',')} km/h.`;
   } else if (fc < zones.z2Min) {
-    status = 'below'; tone = 'blue'; suggestedNextSpeed = Number((speed + 0.3).toFixed(1));
+    status = 'below'; tone = 'blue'; zoneClass = 'below'; zoneBadge = 'Abaixo da Zona 2';
+    suggestedNextSpeed = Number((speed + 0.3).toFixed(1));
     title = 'Abaixo do Alvo Aeróbico';
     recommendation = `FC média (${Math.round(fc)} bpm) abaixo do piso (${zones.z2Min} bpm). v@${targetHr}: ${vStr}${estSuffix}. Suba para ${suggestedNextSpeed.toFixed(1).replace('.', ',')} km/h na próxima rodagem.`;
   } else if (driftObj.available && driftObj.driftPct !== null && driftObj.driftPct >= 5) {
-    status = 'drift'; tone = 'amber'; title = 'Deriva Cardíaca Elevada (>= 5%)';
+    status = 'drift'; tone = 'amber'; zoneClass = 'drift'; zoneBadge = 'Deriva >= 5%';
+    title = 'Deriva Cardíaca Elevada (>= 5%)';
     recommendation = `Drift de ${driftObj.label} entre 1ª e 2ª metade (alvo < 5%). Consolide ${speed.toFixed(1).replace('.', ',')} km/h antes de elevar o ritmo.`;
   }
 
@@ -767,6 +779,7 @@ function computeZone2Efficiency(speedKmh, fcMedia, driftOrOpts, profileInput) {
     drift: driftObj.driftPct, driftPct: driftObj.driftPct, driftAvailable: driftObj.available, driftGoodBase: driftObj.goodBase, driftLabel: driftObj.label,
     z2Min: zones.z2Min, z2Max: zones.z2Max, inZone: Number.isFinite(fc) && fc >= zones.z2Min && fc <= zones.z2Max,
     isThresholdEffort, countsForZ2Base,
+    zoneClass, zoneBadge, slowdownHint,
     status, tone, title, recommendation, suggestedNextSpeed
   };
 }

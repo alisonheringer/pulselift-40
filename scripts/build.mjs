@@ -19,6 +19,7 @@ const JS_MODULES = [
   'src/data/schema.js',
   'src/data/icons.js',
   'src/core/physiology.js',
+  'src/core/longevity.js',
   'src/core/physiology-load.js',
   'src/core/hr-analytics.js',
   'src/core/fit-parser.js',

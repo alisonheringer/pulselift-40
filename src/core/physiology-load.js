@@ -474,31 +474,55 @@ function computeDeloadSessionPlan(sets, readiness) {
   };
 }
 
-/** @param {any} readiness */
-function computeDeloadRecommendation(readiness) {
-  if (!readiness || typeof readiness !== 'object' || readiness.score === null || readiness.score === undefined || readiness.tier === 'sem_dados') {
-    return { active: false, tone: 'neutral', reason: '', shortLabel: '', mode: 'volume', rirTarget: null, volumeReductionPct: 0 };
+/**
+ * Multi-trigger Deload Recommendation (Bell 2023 volume-based, preserving 5 kg plate loads).
+ * Evaluates: HRR60 alert, >= 3 stagnated machines, Morning readiness alert, Foster sRPE spike, and global Motor drop.
+ * @param {any} readiness
+ * @param {{ stagnatedMachines?: Array<any> | number | null, morningReadiness?: any, srpeLoad?: any } | null} [context]
+ */
+function computeDeloadRecommendation(readiness, context = null) {
+  const hasRd = Boolean(readiness && typeof readiness === 'object' && readiness.score !== null && readiness.score !== undefined && readiness.tier !== 'sem_dados');
+  const ctx = (context && typeof context === 'object') ? context : {};
+  /** @type {Array<{ key: string, label: string, detail: string, severity: 'amber' | 'red' }>} */
+  const triggers = [];
+
+  const thr = (hasRd && Number.isFinite(Number(readiness.vagalAlertThreshold))) ? Number(readiness.vagalAlertThreshold) : HRR60_ACTIVE_ALERT_BPM;
+  const lowVagal = hasRd && (Boolean(readiness.vagalAlert) || (readiness.vagalDropBpm != null && Number(readiness.vagalDropBpm) <= thr));
+  if (lowVagal) triggers.push({ key: 'hrr60', label: 'HRR60 Alerta', detail: `HRR60 em alerta (${readiness.vagalDropBpm} bpm <= ${thr})`, severity: 'red' });
+
+  const ctxStag = Array.isArray(ctx.stagnatedMachines) ? ctx.stagnatedMachines.length : (Number.isFinite(Number(ctx.stagnatedMachines)) ? Number(ctx.stagnatedMachines) : null);
+  const stagCount = ctxStag !== null ? ctxStag : (hasRd && Number.isFinite(Number(readiness.stagnatedCount)) ? Number(readiness.stagnatedCount) : 0);
+  if (stagCount >= 3) triggers.push({ key: 'stagnation', label: `${stagCount} Platôs`, detail: `${stagCount} máquinas estagnadas (>= 3 sessões / 14d)`, severity: stagCount >= 5 ? 'red' : 'amber' });
+
+  const morning = ctx.morningReadiness && typeof ctx.morningReadiness === 'object' ? ctx.morningReadiness : null;
+  if (morning && morning.status === 'atencao') triggers.push({ key: 'morning', label: 'Prontidão Matinal', detail: `Leitura matinal em atenção (${morning.summary || 'fadiga acumulada'})`, severity: 'red' });
+
+  const srpe = ctx.srpeLoad && typeof ctx.srpeLoad === 'object' ? ctx.srpeLoad : null;
+  if (srpe && srpe.hasData && Number(srpe.fourWeekAvg) > 0 && srpe.deltaPctVs4w != null) {
+    const dPct = Number(srpe.deltaPctVs4w);
+    const mono = (srpe.monotony != null && Number.isFinite(Number(srpe.monotony))) ? Number(srpe.monotony) : null;
+    if (dPct >= 50) triggers.push({ key: 'srpe_spike', label: `sRPE +${Math.round(dPct)}%`, detail: `Carga sRPE +${dPct.toFixed(0)}% vs 4 sem. (${srpe.weekLoad}/${srpe.fourWeekAvg} UA)`, severity: dPct >= 75 ? 'red' : 'amber' });
+    else if (mono !== null && mono >= 2.0 && dPct >= 25) triggers.push({ key: 'srpe_monotony', label: `Monotonia ${mono.toFixed(1).replace('.', ',')}`, detail: `Monotonia Foster (${mono.toFixed(2).replace('.', ',')}) + carga +${dPct.toFixed(0)}%`, severity: 'amber' });
   }
-  const alertThreshold = Number.isFinite(Number(readiness.vagalAlertThreshold)) ? Number(readiness.vagalAlertThreshold) : HRR60_ACTIVE_ALERT_BPM;
-  const lowVagal = Boolean(readiness.vagalAlert) || (readiness.vagalDropBpm !== null && readiness.vagalDropBpm !== undefined && Number(readiness.vagalDropBpm) <= alertThreshold);
-  if (!(readiness.tier === 'protecao' || lowVagal || Number(readiness.score) < 68)) {
-    return { active: false, tone: 'emerald', reason: '', shortLabel: '', mode: 'volume', rirTarget: null, volumeReductionPct: 0 };
+
+  const isMotorProt = hasRd && readiness.tier === 'protecao';
+  if (isMotorProt || (hasRd && Number(readiness.score) < 68 && triggers.length === 0)) {
+    triggers.push({ key: 'motor', label: `Motor ${readiness.score}/100`, detail: `Motor em ${readiness.label} (${readiness.score}/100)`, severity: isMotorProt ? 'red' : 'amber' });
   }
-  const isProtection = readiness.tier === 'protecao';
-  const tone = isProtection ? 'red' : 'amber';
-  const rirTarget = isProtection ? 4 : 3;
-  const volumeReductionPct = isProtection ? 45 : 38;
-  const reason = lowVagal
-    ? `HRR60 em alerta (${readiness.vagalDropBpm} bpm <= ${alertThreshold}): deload por volume (Bell 2023) reduz Sets/reps mantendo placas de 5 kg (RIR ${rirTarget}).`
-    : `Motor em ${readiness.label} (${readiness.score}/100): deload por volume opcional reduz ~${isProtection ? '40–45' : '35'}% dos Sets preservando placas de 5 kg (RIR ${rirTarget}).`;
+
+  if (triggers.length === 0) {
+    return { active: false, severity: 'none', tone: hasRd ? 'emerald' : 'neutral', triggers: [], triggerCount: 0, reason: '', shortLabel: '', mode: 'volume', rirTarget: null, volumeReductionPct: 0 };
+  }
+
+  const isProt = isMotorProt || triggers.length >= 2;
+  const tone = (isProt || triggers.some(t => t.severity === 'red')) ? 'red' : 'amber';
+  const rirTarget = isProt ? 4 : 3;
+  const volumeReductionPct = isProt ? 45 : 38;
   return {
-    active: true,
-    tone,
-    reason,
-    shortLabel: `Deload Vol. (RIR ${rirTarget})`,
-    mode: 'volume',
-    rirTarget,
-    volumeReductionPct
+    active: true, severity: isProt ? 'protecao' : 'deload', tone, triggers, triggerCount: triggers.length,
+    reason: `${triggers.map(t => t.detail).join(' • ')}: deload por volume (Bell 2023) reduz ~${isProt ? '40–45' : '35'}% dos Sets preservando placas de 5 kg (RIR ${rirTarget}).`,
+    shortLabel: triggers.length > 1 ? `Deload (${triggers.length} gatilhos • RIR ${rirTarget})` : `Deload Vol. (RIR ${rirTarget})`,
+    mode: 'volume', rirTarget, volumeReductionPct
   };
 }
 

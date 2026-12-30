@@ -753,6 +753,7 @@ function renderDashboard() {
   const bioPrev = filterByDateWindow(dashboardData.bioHistory, 'date', prevStart, prevEnd);
 
   renderDashboardBentoCockpit(hipCurr);
+  if (typeof renderDashboardLongevityCard === 'function') renderDashboardLongevityCard();
   renderDashboardVolumeAndSrpe();
   renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, setTxt);
   renderDashboardCardioCard(periodKey, hiitCurr, hiitPrev, z2Curr, z2Prev, labelComp, setTxt);

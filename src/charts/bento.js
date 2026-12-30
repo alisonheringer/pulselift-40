@@ -370,13 +370,18 @@ function buildBiomechanicalRadarSVG(radarData) {
   });
 
   const coreNote = rd.coreSets > 0 ? ` + ${rd.coreSets} Core` : '';
+  const calvesAxis = rd.axes.find(ax => ax.key === 'calves');
+  const calvesSets = calvesAxis ? calvesAxis.sets : 0;
   const insightText = rd.totalSets > 0 && rd.weakest
     ? `Foco sugerido: ${rd.weakest.label} (${rd.weakest.sets} sér.)`
     : 'Aguardando sessões de hipertrofia';
 
   const radarAria = rd.totalSets > 0 && rd.weakest && rd.strongest
-    ? `Radar muscular de ${rd.axes.length} grupos: ${rd.totalSets} séries totais, maior foco em ${rd.strongest.label} (${rd.strongest.sets}) e menor em ${rd.weakest.label} (${rd.weakest.sets})`
+    ? `Radar muscular de ${rd.axes.length} grupos: ${rd.totalSets} séries totais, maior foco em ${rd.strongest.label} (${rd.strongest.sets}) e menor em ${rd.weakest.label} (${rd.weakest.sets}), Core ${rd.coreSets} séries, Panturrilha ${calvesSets} séries`
     : `Radar muscular de ${rd.axes.length} grupos sem sessões registradas`;
+
+  const coreChipCls = rd.coreSets > 0 ? 'text-iosEmerald' : 'text-iosAmber';
+  const calvesChipCls = calvesSets > 0 ? 'text-iosEmerald' : 'text-iosAmber';
 
   return `
     <div class="bento-card bg-iosCard rounded-2xl p-3 border border-white/10 flex flex-col justify-between gap-1.5 h-full">
@@ -404,9 +409,15 @@ function buildBiomechanicalRadarSVG(radarData) {
         </svg>
       </div>
 
-      <div class="text-[11px] font-mono text-zinc-400 border-t border-white/5 pt-1.5 flex items-center justify-between gap-2">
-        <span class="truncate text-iosAmber">${escapeHtml(insightText)}</span>
-        <span class="text-zinc-400 shrink-0">${rd.strongest ? escapeHtml(rd.strongest.label) : '—'}</span>
+      <div class="text-[11px] font-mono text-zinc-400 border-t border-white/5 pt-1.5 space-y-1">
+        <div class="flex items-center justify-between gap-2">
+          <span class="truncate text-iosAmber">${escapeHtml(insightText)}</span>
+          <span class="text-zinc-400 shrink-0">${rd.strongest ? escapeHtml(rd.strongest.label) : '—'}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 text-[11px]">
+          <span data-radar-core-chip class="${coreChipCls} font-bold tabular-nums">Core: ${rd.coreSets} sér.</span>
+          <span data-radar-calves-chip class="${calvesChipCls} font-bold tabular-nums">Panturrilha: ${calvesSets} sér.</span>
+        </div>
       </div>
     </div>
   `;

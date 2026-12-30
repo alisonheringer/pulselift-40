@@ -45,6 +45,9 @@ function dispatchDeclarativeClick(el) {
     case 'addCustomBiset':
       if (typeof addCustomBiset === 'function') addCustomBiset();
       break;
+    case 'addCoreCalvesComplement':
+      if (typeof addCoreCalvesComplement === 'function') addCoreCalvesComplement();
+      break;
     case 'openSessionFinishModal':
       if (typeof openSessionFinishModal === 'function') openSessionFinishModal(arg);
       break;

@@ -95,7 +95,8 @@ export function generateMapaMarkdown() {
       desc: (l) => [
         anchor(l, '`classifyFFMI`', 'function classifyFFMI('),
         anchor(l, '`evaluateNaturalRecomposition`', 'function evaluateNaturalRecomposition('),
-        anchor(l, '`summarizeZone2Compliance`', 'function summarizeZone2Compliance(')
+        anchor(l, '`summarizeZone2Compliance`', 'function summarizeZone2Compliance('),
+        anchor(l, '`computeLongevityBenchmarks`', 'function computeLongevityBenchmarks(')
       ].join(', ')
     },
     {

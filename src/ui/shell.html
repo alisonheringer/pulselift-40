@@ -234,11 +234,15 @@
         <!-- Dynamically populated -->
       </div>
 
-      <!-- ADD CUSTOM SET BUTTON AT THE END (STARTS WITH 2 EXERCISES BY DEFAULT) -->
-      <div class="pt-0.5">
-        <button type="button" data-act="addCustomBiset" class="w-full py-3 px-3 rounded-xl bg-iosInput hover:bg-zinc-800 active:scale-[0.97] text-xs font-bold text-zinc-200 border border-white/15 flex items-center justify-center gap-1.5 transition-ui">
+      <!-- ADD CUSTOM SET + 1-TAP CORE/CALVES COMPLEMENT -->
+      <div class="pt-0.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <button type="button" data-act="addCustomBiset" class="w-full min-h-[44px] py-3 px-3 rounded-xl bg-iosInput hover:bg-zinc-800 active:scale-[0.97] text-xs font-bold text-zinc-200 border border-white/15 flex items-center justify-center gap-1.5 transition-ui">
           <i data-lucide="plus-circle" class="w-4 h-4 text-ringExercise"></i>
           Adicionar Novo Set Customizável
+        </button>
+        <button type="button" id="btnAddCoreCalves" data-act="addCoreCalvesComplement" class="w-full min-h-[44px] py-3 px-3 rounded-xl bg-iosInput hover:bg-zinc-800 active:scale-[0.97] text-xs font-bold text-ringStand border border-white/15 flex items-center justify-center gap-1.5 transition-ui">
+          <i data-lucide="target" class="w-4 h-4 text-ringStand"></i>
+          + Core &amp; Panturrilha
         </button>
       </div>
 
@@ -721,6 +725,9 @@
 
       <!-- ANÉIS SEMANAIS (ALVOS CONFIGURÁVEIS: FORÇA / 4x4 / ZONA 2) -->
       <div id="dashWeeklyRingsSection"></div>
+
+      <!-- BENCHMARKS DE LONGEVIDADE 40+ (FORÇA FUNCIONAL, VO2/Z2, FFMI/VISCERAL E BASE 28D) -->
+      <div id="dashLongevityBenchmarks"></div>
 
       <!-- VOLUME SEMANAL POR MÚSCULO (10-20 SÉRIES DURAS) + CARGA sRPE & MONOTONIA (FOSTER) -->
       <div id="dashVolumeSrpeSection" class="grid grid-cols-1 md:grid-cols-2 gap-3">

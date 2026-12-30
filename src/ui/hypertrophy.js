@@ -393,6 +393,62 @@ function addCustomBiset() {
   showToast(`Set ${nextSetNum} adicionado (iniciado com 2 exercícios).`);
 }
 
+function addCoreCalvesComplement() {
+  const prevLen = appState.sets.length;
+  const currentSetNums = getUniqueSetNumbers();
+  const nextSetNum = currentSetNums.length > 0 ? Math.max(...currentSetNums) + 1 : 1;
+
+  const calfName = 'Calf raise';
+  const coreName = 'Abdominal crunch';
+  if (!MACHINE_CATALOG.some(m => m.toLowerCase() === calfName.toLowerCase())) MACHINE_CATALOG.push(calfName);
+  if (!MACHINE_CATALOG.some(m => m.toLowerCase() === coreName.toLowerCase())) MACHINE_CATALOG.push(coreName);
+
+  const occCalf = appState.sets.filter(s => String(s.machine || '').toLowerCase() === calfName.toLowerCase()).length;
+  const occCore = appState.sets.filter(s => String(s.machine || '').toLowerCase() === coreName.toLowerCase()).length;
+  const refCalf = getMachineHistoricalRef(calfName, occCalf);
+  const refCore = getMachineHistoricalRef(coreName, occCore);
+
+  const snap5 = (/** @type {number} */ v, /** @type {number} */ fb) => Math.max(5, Math.round((Number(v) > 0 ? Number(v) : fb) / 5) * 5);
+  const clampR = (/** @type {number} */ r) => Math.max(8, Math.min(12, Math.round(Number(r) || 10)));
+  const useSugg = appState.activePreset === 'suggested';
+
+  const calfW = snap5(useSugg ? refCalf.suggW : refCalf.lastW, 50);
+  const calfR = clampR(useSugg ? refCalf.suggR : refCalf.lastR);
+  const coreW = snap5(useSugg ? refCore.suggW : refCore.lastW, 25);
+  const coreR = clampR(useSugg ? refCore.suggR : refCore.lastR);
+
+  appState.sets.push(
+    {
+      serie: appState.sets.length + 1, biset: nextSetNum, axis: 'Inferior', machine: calfName,
+      weight: calfW, reps: calfR, lastW: refCalf.lastW || calfW, lastR: refCalf.lastR || calfR,
+      badge: 'Base 40+', completed: false
+    },
+    {
+      serie: appState.sets.length + 2, biset: nextSetNum, axis: 'Core', machine: coreName,
+      weight: coreW, reps: coreR, lastW: refCore.lastW || coreW, lastR: refCore.lastR || coreR,
+      badge: 'Base 40+', completed: false
+    }
+  );
+
+  normalizeSetsOrder();
+  renderBisets();
+  updateSummaryMetrics();
+  syncState();
+  if (typeof showToast === 'function') {
+    showToast(`Set ${nextSetNum} (+ Core & Panturrilha) adicionado.`, {
+      actionLabel: 'Desfazer',
+      durationMs: 6000,
+      onAction: () => {
+        appState.sets.splice(prevLen);
+        normalizeSetsOrder();
+        renderBisets();
+        updateSummaryMetrics();
+        syncState();
+      }
+    });
+  }
+}
+
 /** @param {number | string} setNum */
 function addExerciseToSet(setNum) {
   const targetSetNum = Number(setNum);

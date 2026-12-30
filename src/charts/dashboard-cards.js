@@ -632,3 +632,122 @@ function renderDashboardBioCard(periodKey, bioCurr, bioPrev, labelComp, setTxt) 
 
   if (bioAlertsEl) bioAlertsEl.innerHTML = renderAlertBoxesHTML(bioAlerts);
 }
+
+function renderDashboardLongevityCard() {
+  const container = document.getElementById('dashLongevityBenchmarks');
+  if (!container || typeof computeLongevityBenchmarks !== 'function') return;
+
+  const bm = computeLongevityBenchmarks({
+    hypertrophySessions: dashboardData.hypertrophySessions || [],
+    hiitSessions: dashboardData.hiitSessions || [],
+    z2Sessions: dashboardData.z2Sessions || [],
+    bioHistory: dashboardData.bioHistory || [],
+    profile: getUserProfile(),
+    machineTypeOverrides: appState.machineTypeOverrides || {},
+    machineAxisOverrides: appState.machineAxisOverrides || {},
+    anchorDate: getReferenceAnchorDate()
+  });
+
+  const fmt1 = (/** @type {number} */ v) => Number(v).toFixed(1).replace('.', ',');
+  const fmt2 = (/** @type {number} */ v) => Number(v).toFixed(2).replace('.', ',');
+  const toneCls = (/** @type {string} */ t) => t === 'emerald' ? 'text-iosEmerald' : (t === 'red' ? 'text-ringMoveText' : (t === 'amber' ? 'text-iosAmber' : 'text-ringStand'));
+
+  // 1. Strength tile
+  const machVal = bm.strength.machinePeakIndexPct !== null
+    ? `${bm.strength.machinePeakIndexPct}% pico`
+    : (bm.strength.freeTrackedCount > 0 ? `${bm.strength.freeTrackedCount}/4 × BW` : '—');
+  const machTone = bm.strength.machinePeakIndexPct !== null && bm.strength.machinePeakIndexPct >= 95 ? 'text-iosEmerald' : 'text-white';
+  const machSub = bm.strength.topMachine
+    ? `Máq. (${bm.strength.machineCount}): topo ${escapeHtml(bm.strength.topMachine.name)} ${fmt1(bm.strength.topMachine.peak1RM)} kg`
+    : 'Máquinas usam pico pessoal (sem × BW)';
+
+  // 2. Cardio tile
+  const vo2Val = bm.cardio.vo2Max !== null
+    ? `${bm.cardio.vo2Source === 'estimated' ? '~' : ''}${fmt1(bm.cardio.vo2Max)}`
+    : '—';
+  const pctBadge = bm.cardio.friend && bm.cardio.friend.available ? `P${bm.cardio.friend.percentile} FRIEND` : 'Alvo P75+';
+  const z2PctTxt = bm.cardio.z2Compliance.realZ2Pct !== null ? `${bm.cardio.z2Compliance.realZ2Pct}% Z2 real` : 'Z2 sem dados';
+  const cardioTone = bm.cardio.friend && bm.cardio.friend.available && bm.cardio.friend.percentile !== null && bm.cardio.friend.percentile >= 75
+    && (bm.cardio.z2Compliance.realZ2Pct === null || bm.cardio.z2Compliance.realZ2Pct >= 70)
+    ? 'text-iosEmerald' : 'text-ringExercise';
+
+  // 3. Body reserve tile
+  const ffmiVal = bm.body.ffmi !== null ? fmt1(bm.body.ffmi) : '—';
+  const ffmiTone = toneCls(bm.body.ffmiClass ? bm.body.ffmiClass.tone : 'neutral');
+  const viscTxt = bm.body.visceral !== null ? `Visceral ${bm.body.visceral} (≤9)` : 'Visceral —';
+  const bodySub = `${escapeHtml(bm.body.ffmiClass ? bm.body.ffmiClass.shortLabel : '—')} • ${viscTxt}`;
+
+  // 4. Foundation 28d tile
+  const f = bm.foundation;
+  const foundVal = f.missingPillars.length === 0 ? '3/3 ativos' : `${3 - f.missingPillars.length}/3 ativos`;
+  const foundTone = f.status === 'complete' ? 'text-iosEmerald' : (f.status === 'partial' ? 'text-ringStand' : 'text-iosAmber');
+  const foundSub = `Pant. ${fmt1(f.calvesPerWeek)} • Core ${fmt1(f.corePerWeek)} • Post. ${fmt1(f.hipPerWeek)}/sem`;
+
+  const compChipsHtml = bm.strength.compoundList.map(c => {
+    const isPull = c.key === 'pullup';
+    const hasVal = isPull ? c.bestReps > 0 : c.ratioBW !== null;
+    const valStr = isPull
+      ? (c.bestReps > 0 ? `${c.bestReps}/${c.targetReps}r` : `meta ${c.targetReps}r`)
+      : (c.ratioBW !== null ? `${fmt2(c.ratioBW)}× / ${fmt2(c.targetRatio || 0)}×` : `meta ${fmt2(c.targetRatio || 0)}×`);
+    const shortName = c.key === 'squat' ? 'Agach.' : (c.key === 'deadlift' ? 'Terra/RDL' : (c.key === 'bench' ? 'Supino' : 'Barra Fixa'));
+    const cls = hasVal ? (c.met ? 'text-iosEmerald font-bold' : 'text-zinc-200 font-semibold') : 'text-zinc-400';
+    return `<span class="text-[11px] font-mono ${cls} tabular-nums">${shortName}: ${valStr}</span>`;
+  }).join('');
+
+  const bwLabel = bm.bwKg !== null ? `Ref. ${fmt1(bm.bwKg)} kg` : 'Sem peso';
+
+  container.innerHTML = `
+    <article class="bg-iosCard rounded-2xl p-3 border border-white/10 space-y-2.5" aria-labelledby="dashLongevityTitle">
+      <header class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <i data-lucide="award" class="w-4 h-4 text-iosEmerald shrink-0"></i>
+          <h3 id="dashLongevityTitle" class="text-[11px] font-bold uppercase tracking-wider text-iosEmerald truncate">Benchmarks de Longevidade 40+</h3>
+        </div>
+        <span class="text-[11px] font-mono text-zinc-400 tabular-nums shrink-0">${escapeHtml(bwLabel)} • ${bm.age}a</span>
+      </header>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+        <div class="bg-black/45 rounded-xl p-2.5 space-y-0.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold uppercase text-ringMoveText">Força Funcional</span>
+            <span class="text-[11px] font-mono text-zinc-400">${bm.strength.freeTrackedCount}/4 BW</span>
+          </div>
+          <div class="text-base font-extrabold font-mono tabular-nums ${machTone}">${escapeHtml(machVal)}</div>
+          <div class="text-[11px] text-zinc-400 truncate">${machSub}</div>
+        </div>
+
+        <div class="bg-black/45 rounded-xl p-2.5 space-y-0.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold uppercase text-ringExercise">VO2max &amp; Z2</span>
+            <span class="text-[11px] font-mono text-zinc-300 tabular-nums">${escapeHtml(pctBadge)}</span>
+          </div>
+          <div class="text-base font-extrabold font-mono tabular-nums ${cardioTone}">${escapeHtml(vo2Val)} <span class="text-[11px] font-normal text-zinc-400">ml/kg</span></div>
+          <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(z2PctTxt)}${bm.cardio.lastHrr60 !== null ? ` • HRR60 ${bm.cardio.lastHrr60}` : ''}</div>
+        </div>
+
+        <div class="bg-black/45 rounded-xl p-2.5 space-y-0.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold uppercase text-iosEmerald">Reserva FFMI</span>
+            <span class="text-[11px] font-mono text-zinc-400 tabular-nums">alvo ≥${fmt1(bm.body.ffmiClass ? bm.body.ffmiClass.targetAthlete : 20)}</span>
+          </div>
+          <div class="text-base font-extrabold font-mono tabular-nums ${ffmiTone}">${escapeHtml(ffmiVal)} <span class="text-[11px] font-normal text-zinc-400">kg/m²</span></div>
+          <div class="text-[11px] text-zinc-400 truncate">${bodySub}</div>
+        </div>
+
+        <div class="bg-black/45 rounded-xl p-2.5 space-y-0.5">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[11px] font-bold uppercase text-ringStand">Base 28d</span>
+            <span class="text-[11px] font-mono ${foundTone} font-bold">${f.missingPillars.length > 0 ? `Falta: ${escapeHtml(f.missingPillars.join(', '))}` : 'Coberta'}</span>
+          </div>
+          <div class="text-base font-extrabold font-mono tabular-nums ${foundTone}">${escapeHtml(foundVal)}</div>
+          <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(foundSub)}</div>
+        </div>
+      </div>
+
+      <footer class="border-t border-white/10 pt-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-3">${compChipsHtml}</div>
+        <span class="text-[11px] font-mono text-zinc-400">× BW aplica apenas a Peso Livre/BW • Máquinas = pico pessoal</span>
+      </footer>
+    </article>
+  `;
+}

@@ -1088,6 +1088,38 @@ async function run() {
     assert.equal(wave12Audit.restoredAll, true, '12.2 Clicking Desfazer must restore all session sets and linked Sessoes row');
     console.log('[PASS] E2E Onda 12 (Grouped hypertrophy session delete by sessionId + 6s Undo in #cloudHistoryModal)');
 
+    // 3g. Onda 3 Audit: Longevity 40+ Benchmarks card, Core/Calves Radar chips & 1-tap + Core & Panturrilha
+    const onda3Audit = await cdp.evalJS(`(() => {
+      switchTab('hipertrofia', false);
+      const beforeSets = appState.sets.length;
+      const coreBtn = document.getElementById('btnAddCoreCalves');
+      const btnH = coreBtn ? coreBtn.getBoundingClientRect().height : 0;
+      coreBtn?.click();
+      const addedTwo = appState.sets.length === beforeSets + 2;
+      const lastTwo = appState.sets.slice(-2);
+      const hasCalfAndCore = lastTwo.some(s => s.machine === 'Calf raise') && lastTwo.some(s => s.machine === 'Abdominal crunch');
+      const weightsMultipleOf5 = lastTwo.every(s => Number(s.weight) % 5 === 0 && Number(s.reps) >= 8 && Number(s.reps) <= 12);
+
+      switchTab('dashboard', false);
+      const benchText = document.getElementById('dashLongevityBenchmarks')?.textContent || '';
+      const hasLongevityTitle = benchText.includes('Benchmarks de Longevidade 40+');
+      const hasPolicyNote = benchText.includes('pico pessoal');
+      const hasRadarCoreChip = Boolean(document.querySelector('[data-radar-core-chip]'));
+      const hasRadarCalvesChip = Boolean(document.querySelector('[data-radar-calves-chip]'));
+      const mobileOverflow = document.documentElement.scrollWidth <= window.innerWidth;
+      return { btnH44: btnH >= 43.9, addedTwo, hasCalfAndCore, weightsMultipleOf5, hasLongevityTitle, hasPolicyNote, hasRadarCoreChip, hasRadarCalvesChip, mobileOverflow };
+    })()`);
+    assert.equal(onda3Audit.btnH44, true, 'Onda 3: #btnAddCoreCalves must be >= 44px tall');
+    assert.equal(onda3Audit.addedTwo, true, 'Onda 3: + Core & Panturrilha must append 1 bi-set (2 exercises)');
+    assert.equal(onda3Audit.hasCalfAndCore, true, 'Onda 3: appended bi-set must contain Calf raise + Abdominal crunch');
+    assert.equal(onda3Audit.weightsMultipleOf5, true, 'Onda 3: appended Core/Calves sets must respect 5 kg plates and 8-12 reps');
+    assert.equal(onda3Audit.hasLongevityTitle, true, 'Onda 3: #dashLongevityBenchmarks must render title');
+    assert.equal(onda3Audit.hasPolicyNote, true, 'Onda 3: #dashLongevityBenchmarks must explicitly separate machine personal peak from x BW');
+    assert.equal(onda3Audit.hasRadarCoreChip, true, 'Onda 3: Radar must render Core status chip');
+    assert.equal(onda3Audit.hasRadarCalvesChip, true, 'Onda 3: Radar must render Calves status chip');
+    assert.equal(onda3Audit.mobileOverflow, true, 'Onda 3: Dashboard mobile 390x844 must have zero horizontal overflow');
+    console.log('[PASS] E2E Onda 3 (Longevity 40+ Benchmarks card, Core/Calves Radar chips & 1-tap + Core & Panturrilha)');
+
     // 4. Desktop viewport 1280x800 check
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 1280,

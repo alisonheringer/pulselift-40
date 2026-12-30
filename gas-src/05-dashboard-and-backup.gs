@@ -30,7 +30,7 @@ function buildDashboardV3Formulas_() {
     T6: '=IFERROR(COUNTIF(G11:G22, ">0"), 0)',
     V6: '=IFERROR(ROUND((B6*(1-(D6/100)))/' + pm.heightSq + ', 2), 0)',
     X6: '=IFERROR(ROUND(100*COUNTIFS(Zona2!G2:G, ">=' + pm.z2Min + '", Zona2!G2:G, "<=' + pm.z2Max + '")/COUNTIF(Zona2!G2:G, ">0"), 0), 0)',
-    Z6: '=IFERROR(INDEX(FILTER(HIIT!I2:I, ISNUMBER(HIIT!I2:I), HIIT!I2:I>0), COUNTA(FILTER(HIIT!I2:I, ISNUMBER(HIIT!I2:I), HIIT!I2:I>0))), 0)',
+    Z6: '=IFERROR(INDEX(FILTER(HIIT!H2:H-HIIT!I2:I, ISNUMBER(HIIT!H2:H), ISNUMBER(HIIT!I2:I), HIIT!H2:H>0, HIIT!I2:I>0), COUNTA(FILTER(HIIT!I2:I, ISNUMBER(HIIT!H2:H), ISNUMBER(HIIT!I2:I), HIIT!H2:H>0, HIIT!I2:I>0))), 0)',
     AB6: '=IFERROR(INDEX(FILTER(HIIT!D2:D, ISNUMBER(HIIT!D2:D), HIIT!D2:D>0), COUNTA(FILTER(HIIT!D2:D, ISNUMBER(HIIT!D2:D), HIIT!D2:D>0))), 0)'
   };
   var progMatrix = [];
@@ -101,6 +101,9 @@ function fixSheetFormulasOnce() {
     if (isV3) {
       var v3Formulas = buildDashboardV3Formulas_();
       writeCellMap_(shDash, v3Formulas.kpis, false, 'Dashboard', updated);
+      var kpiFmts = { V6: '0.00" kg/m²"', X6: '0"%"', Z6: '0" bpm"', AB6: '0.0" km/h"' };
+      var fmtKeys = Object.keys(kpiFmts);
+      for (var fk = 0; fk < fmtKeys.length; fk++) { var fr = shDash.getRange(fmtKeys[fk]); if (typeof fr.setNumberFormat === 'function') fr.setNumberFormat(kpiFmts[fmtKeys[fk]]); }
       writeFormulaMatrix_(shDash, 'C11:I22', v3Formulas.progMatrix, updated);
     } else {
       var dashKpis = {

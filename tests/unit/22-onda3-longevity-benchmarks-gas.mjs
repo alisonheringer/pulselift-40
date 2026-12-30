@@ -203,8 +203,8 @@ export function register(test) {
     assert.ok(dashFormulas.V6.includes('B6*(1-(D6/100))') && dashFormulas.V6.includes('3.1329'), `Unexpected FFMI formula: ${dashFormulas.V6}`);
     // Real Z2 % uses Karvonen 60-70% for RHR=51, MaxHR=192 -> 136..150 bpm
     assert.ok(dashFormulas.X6.includes('COUNTIFS(Zona2!G2:G, ">=136", Zona2!G2:G, "<=150")'), `Unexpected Real Z2 formula: ${dashFormulas.X6}`);
-    // Latest HRR60 & 4x4 Speed from existing HIIT v3 columns (I and D)
-    assert.ok(dashFormulas.Z6.includes('HIIT!I2:I'), `Unexpected HRR60 formula: ${dashFormulas.Z6}`);
+    // Latest HRR60 drop (FC final H - HRR60 I) & 4x4 Speed (D) from existing HIIT v3 columns
+    assert.ok(dashFormulas.Z6.includes('HIIT!H2:H-HIIT!I2:I'), `Unexpected HRR60 drop formula: ${dashFormulas.Z6}`);
     assert.ok(dashFormulas.AB6.includes('HIIT!D2:D'), `Unexpected 4x4 speed formula: ${dashFormulas.AB6}`);
     // Zero SCHEMA_PL40 version/column drift
     assert.equal(sb.SCHEMA_PL40.version, '3.0.0');

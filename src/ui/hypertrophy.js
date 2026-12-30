@@ -9,10 +9,12 @@ function getMachineHistoricalPeak1RM(machineName) {
   const check = (st) => {
     if (!st) return;
     if (String(st.machine || '').trim().toLowerCase() !== targetKey) return;
-    const w = Number(st.weight) || 0;
+    const w = Math.max(0, Number(st.weight) || 0);
     const r = Number(st.reps) || 0;
-    if (w <= 0 || r <= 0) return;
-    const e1rm = estimate1RM(w, r, st.rir);
+    if (r <= 0) return;
+    const e1rm = typeof estimateExercise1RM === 'function'
+      ? estimateExercise1RM(machineName, w, r, st.rir)
+      : estimate1RM(w, r, st.rir);
     if (e1rm > peak) peak = e1rm;
   };
 
@@ -37,12 +39,15 @@ function getMachineHistoricalPeak1RM(machineName) {
 /** @param {Record<string, any> | null | undefined} setItem */
 function isSetHistoricalPR(setItem) {
   if (!setItem) return false;
-  const w = Number(setItem.weight) || 0;
+  const w = Math.max(0, Number(setItem.weight) || 0);
   const r = Number(setItem.reps) || 0;
-  if (w <= 0 || r <= 0) return false;
+  if (r <= 0) return false;
+  const current1RM = typeof estimateExercise1RM === 'function'
+    ? estimateExercise1RM(setItem.machine, w, r, setItem.rir)
+    : estimate1RM(w, r, setItem.rir);
+  if (current1RM <= 0) return false;
   const histPeak = getMachineHistoricalPeak1RM(setItem.machine);
   if (histPeak <= 0) return false;
-  const current1RM = estimate1RM(w, r, setItem.rir);
   return current1RM > (histPeak + 0.05);
 }
 
@@ -86,7 +91,9 @@ function refreshSetPRUI(idx, shouldCelebrate) {
   }
   if (shouldCelebrate && isPR) {
     triggerPRHaptic();
-    showToast(`Novo PR em ${s.machine}: ${s.weight}kg×${s.reps}!`);
+    const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(s.machine) : 'machine';
+    const loadTxt = eqType === 'bodyweight' ? (s.weight > 0 ? `BW+${s.weight}kg` : 'BW') : `${s.weight}kg`;
+    showToast(`Novo PR em ${s.machine}: ${loadTxt}×${s.reps}!`);
   }
 }
 
@@ -546,9 +553,14 @@ function buildBisetCardElement(bisetNum, group) {
   let rowsHTML = '';
   group.forEach((s) => {
     const isPR = isSetHistoricalPR(s);
+    const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(s.machine) : 'machine';
+    const isBodyweight = eqType === 'bodyweight';
     const safeMachineLabel = escapeHtml(s.machine);
     const progressionPill = s.badge
       ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringExercise/15 text-ringExercise border border-ringExercise/30">${escapeHtml(s.badge)}</span>`
+      : '';
+    const eqPill = isBodyweight
+      ? `<span class="text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/15 text-ringStand border border-ringStand/30">BW</span>`
       : '';
     const prPill = `<span id="setPrBadge-${s.index}" data-pr-badge class="${isPR ? '' : 'hidden '}text-[11px] leading-none font-mono font-bold px-1.5 py-0.5 rounded bg-ringStand/20 text-ringStand border border-ringStand/40">★ PR</span>`;
 
@@ -585,9 +597,10 @@ function buildBisetCardElement(bisetNum, group) {
           <div class="flex items-center gap-1.5 shrink-0">
             <div class="flex flex-col items-end justify-center gap-0.5">
               <span class="text-[11px] leading-tight font-mono text-zinc-300 bg-white/5 px-1.5 py-0.5 rounded">
-                Últ: ${Number(s.lastW) || 0}kg×${Number(s.lastR) || 0}
+                Últ: ${isBodyweight ? ((Number(s.lastW) || 0) > 0 ? `BW+${Number(s.lastW) || 0}kg` : 'BW') : `${Number(s.lastW) || 0}kg`}×${Number(s.lastR) || 0}
               </span>
               <div class="flex items-center gap-1">
+                ${eqPill}
                 ${prPill}
                 ${progressionPill}
               </div>
@@ -604,7 +617,7 @@ function buildBisetCardElement(bisetNum, group) {
             <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="-5" aria-label="Diminuir carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">-5</button>
             <div class="relative flex-1 min-w-0 flex items-center justify-center">
               <input id="weightInput-${s.index}" type="number" inputmode="numeric" step="5" value="${Number(s.weight) || 0}" aria-label="Carga em kg para ${safeMachineLabel}" data-chg="setExactWeight" data-arg="${s.index}" class="w-full min-h-[44px] bg-transparent text-center font-mono font-extrabold text-sm sm:text-base text-white focus:outline-none tabular-nums pb-3 pt-0.5" />
-              <span aria-hidden="true" class="pointer-events-none absolute bottom-1 inset-x-0 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none">kg</span>
+              <span aria-hidden="true" class="pointer-events-none absolute bottom-1 inset-x-0 text-center text-[11px] font-semibold uppercase tracking-wider text-zinc-400 leading-none">${isBodyweight ? '+kg' : 'kg'}</span>
             </div>
             <button type="button" data-act="adjustWeight" data-arg="${s.index}" data-arg2="5" aria-label="Aumentar carga de ${safeMachineLabel} em 5 kg" class="w-11 h-11 rounded-lg bg-iosInput hover:bg-zinc-700 active:scale-[0.97] transition-transform font-mono font-bold text-xs sm:text-sm text-zinc-200 tabular-nums flex items-center justify-center shrink-0 select-none">+5</button>
           </div>
@@ -906,8 +919,13 @@ function updateSummaryMetrics() {
   let peakMachine = '-';
 
   appState.sets.forEach(s => {
-    const vol = (Number(s.weight) || 0) * (Number(s.reps) || 0);
-    const rm = estimate1RM(Number(s.weight) || 0, Number(s.reps) || 0, s.rir);
+    const effW = typeof resolveEffectiveExerciseLoad === 'function'
+      ? resolveEffectiveExerciseLoad(s.machine, Number(s.weight) || 0)
+      : (Number(s.weight) || 0);
+    const vol = Math.round(effW * (Number(s.reps) || 0));
+    const rm = typeof estimateExercise1RM === 'function'
+      ? estimateExercise1RM(s.machine, Number(s.weight) || 0, Number(s.reps) || 0, s.rir)
+      : estimate1RM(Number(s.weight) || 0, Number(s.reps) || 0, s.rir);
     projectedTon += vol;
     totalReps += (Number(s.reps) || 0);
     if (s.completed) completedTon += vol;

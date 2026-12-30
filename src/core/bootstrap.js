@@ -343,6 +343,15 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
     }
 
+    const savedTypes = safeGetStorage(MACHINE_TYPE_STORAGE_KEY);
+    if (savedTypes) {
+      try {
+        appState.machineTypeOverrides = sanitizeMachineTypeOverrides(JSON.parse(savedTypes));
+      } catch (e) {
+        appState.machineTypeOverrides = {};
+      }
+    }
+
     const savedCatalog = safeGetStorage('pulselift40_catalog_v1');
     if (savedCatalog) {
       try {
@@ -378,6 +387,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       }
       if (!savedAxes && snap.machineAxisOverrides) {
         appState.machineAxisOverrides = sanitizeMachineAxisOverrides(snap.machineAxisOverrides);
+      }
+      if (!savedTypes && snap.machineTypeOverrides) {
+        appState.machineTypeOverrides = sanitizeMachineTypeOverrides(snap.machineTypeOverrides);
       }
       appState.sets = snap.sets.map((/** @type {any} */ s, /** @type {number} */ idx) => ({
         ...s,

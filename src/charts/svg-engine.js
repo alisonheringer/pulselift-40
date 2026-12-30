@@ -1070,10 +1070,11 @@ function buildMachineDrilldownSeries(sessions, machineName) {
     let totalTon = 0;
 
     matching.forEach(s => {
-      const w = Number(s.weight) || 0;
+      const w = Math.max(0, Number(s.weight) || 0);
       const r = Number(s.reps) || 0;
-      const rm = estimate1RM(w, r, s.rir);
-      totalTon += w * r;
+      const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(machineName, w) : w;
+      const rm = typeof estimateExercise1RM === 'function' ? estimateExercise1RM(machineName, w, r, s.rir) : estimate1RM(w, r, s.rir);
+      totalTon += effW * r;
       if (w > maxW || (w === maxW && r > bestRepsAtMaxW)) {
         maxW = w;
         bestRepsAtMaxW = r;

@@ -231,6 +231,17 @@ function sanitizeUserPrefs_(raw) {
     }
     out.machineAxisOverrides = cleanAxes;
   }
+  if (raw.machineTypeOverrides && typeof raw.machineTypeOverrides === 'object' && !Array.isArray(raw.machineTypeOverrides)) {
+    var validTypes = ['machine', 'free', 'bodyweight'];
+    var cleanTypes = {};
+    var typeKeys = Object.keys(raw.machineTypeOverrides).slice(0, 120);
+    for (var ti = 0; ti < typeKeys.length; ti++) {
+      var tk = String(typeKeys[ti] || '').trim().toLowerCase().slice(0, 80);
+      var tv = String(raw.machineTypeOverrides[typeKeys[ti]] || '').trim().toLowerCase();
+      if (tk && validTypes.indexOf(tv) >= 0) cleanTypes[tk] = tv;
+    }
+    out.machineTypeOverrides = cleanTypes;
+  }
   if (Array.isArray(raw.catalog)) {
     var cleanCat = [];
     for (var c = 0; c < raw.catalog.length && cleanCat.length < 120; c++) {

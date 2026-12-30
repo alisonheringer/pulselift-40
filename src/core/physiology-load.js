@@ -29,7 +29,7 @@ function detectMachineStagnation(hypertrophySessions, minConsecutive = 3, minDay
       const key = rawName.toLowerCase();
       const w = Number(s.weight) || 0;
       const r = Number(s.reps) || 0;
-      const rm = estimate1RM(w, r, (s.rir !== undefined && s.rir !== null) ? Number(s.rir) : 0);
+      const rm = estimateExercise1RM(rawName, w, r, (s.rir !== undefined && s.rir !== null) ? Number(s.rir) : 0);
       if (rm <= 0) return;
       const cur = bestInSession[key];
       if (!cur || rm > cur.e1rm || (rm === cur.e1rm && w > cur.weight)) {
@@ -60,7 +60,7 @@ function detectMachineStagnation(hypertrophySessions, minConsecutive = 3, minDay
     const last = timeline[timeline.length - 1];
     const spanDays = last.day - first.day;
     if (plateauSessions >= minConsecutive && spanDays >= minDays) {
-      const nextStep = computeProgressionStep(last.weight, last.reps);
+      const nextStep = computeProgressionStep(last.weight, last.reps, { equipmentType: classifyMachineEquipmentType(last.displayName) });
       stagnated.push({
         machine: last.displayName, sessionsCount: plateauSessions, spanDays,
         lastWeight: last.weight, lastReps: last.reps,
@@ -79,9 +79,10 @@ function computeRelativeStrengthIndex(currentSets, hypertrophySessions, fallback
   const bestHistoryByMachine = {};
   const registerSets = (/** @type {Array<any>} */ setsArr) => {
     (setsArr || []).forEach(s => {
-      const key = String(s && s.machine || '').trim().toLowerCase();
+      const rawName = String(s && s.machine || '').trim();
+      const key = rawName.toLowerCase();
       if (!key) return;
-      const rm = estimate1RM(Number(s.weight) || 0, Number(s.reps) || 0, s.rir);
+      const rm = estimateExercise1RM(rawName, Number(s.weight) || 0, Number(s.reps) || 0, s.rir);
       if (rm > 0 && (!bestHistoryByMachine[key] || rm > bestHistoryByMachine[key])) bestHistoryByMachine[key] = rm;
     });
   };
@@ -98,7 +99,7 @@ function computeRelativeStrengthIndex(currentSets, hypertrophySessions, fallback
   (currentSets || []).forEach(s => {
     const rawName = String(s && s.machine || '').trim();
     const key = rawName.toLowerCase();
-    const rm = estimate1RM(Number(s && s.weight) || 0, Number(s && s.reps) || 0, s && s.rir);
+    const rm = estimateExercise1RM(rawName, Number(s && s.weight) || 0, Number(s && s.reps) || 0, s && s.rir);
     if (rm > peak1RM) { peak1RM = rm; peakMachine = rawName || '-'; }
     if (key && rm > 0 && (!currentBestByMachine[key] || rm > currentBestByMachine[key])) currentBestByMachine[key] = rm;
   });

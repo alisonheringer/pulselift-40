@@ -5,6 +5,38 @@ let activeFinishModalTarget = '';
 /** @type {number | null} */
 let activeFinishModalSrpe = null;
 
+const SESSION_FEEL_OPTIONS = [
+  { srpe: 4, label: 'Leve', subtitle: 'Solto / regenerativo' },
+  { srpe: 6, label: 'Firme', subtitle: 'Ritmo controlado' },
+  { srpe: 8, label: 'Forte • Ideal', subtitle: 'Esforço limpo perto do limite' },
+  { srpe: 9, label: 'Muito Duro', subtitle: 'Exigiu bastante • dia pesado' },
+  { srpe: 10, label: 'Exaustivo', subtitle: 'No limite máximo' }
+];
+
+/** @param {number | null} srpe @returns {string} */
+function getSessionFeelLabel(srpe) {
+  if (srpe === null || srpe === undefined || !Number.isFinite(Number(srpe))) return '';
+  const match = SESSION_FEEL_OPTIONS.find(o => o.srpe === Number(srpe));
+  return match ? match.label : `sRPE ${Number(srpe)}/10`;
+}
+
+function syncFinishModalSrpeButtonsUI() {
+  SESSION_FEEL_OPTIONS.forEach(opt => {
+    const btn = document.getElementById(`finishFeelBtn-${opt.srpe}`);
+    if (!btn) return;
+    btn.setAttribute('aria-pressed', activeFinishModalSrpe === opt.srpe ? 'true' : 'false');
+  });
+  for (let i = 0; i <= 10; i++) {
+    const btn = document.getElementById(`finishSrpeBtn-${i}`);
+    if (!btn) continue;
+    const selected = activeFinishModalSrpe === i;
+    btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    btn.className = selected
+      ? 'h-11 rounded-xl font-mono font-extrabold text-xs bg-ringStand/25 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
+      : 'h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui';
+  }
+}
+
 /** @param {Record<string, any> | null | undefined} meta */
 function sanitizeSessionMeta(meta) {
   if (!meta || typeof meta !== 'object') {
@@ -32,13 +64,17 @@ function updateFinishModalLoadPreview() {
     srpe: activeFinishModalSrpe
   });
   if (meta.load !== null) {
-    previewEl.textContent = `Carga sRPE: ${meta.load.toLocaleString('pt-BR')} UA (${meta.srpe} × ${meta.durationMin} min)`;
+    const feelTxt = getSessionFeelLabel(meta.srpe);
+    const prefix = feelTxt && !feelTxt.startsWith('sRPE ') ? `${feelTxt} • ` : '';
+    previewEl.textContent = `${prefix}Carga sRPE: ${meta.load.toLocaleString('pt-BR')} UA (${meta.srpe} × ${meta.durationMin} min)`;
   } else if (meta.srpe !== null) {
-    previewEl.textContent = `sRPE ${meta.srpe}/10 • Informe duração para calcular carga`;
+    const feelTxt = getSessionFeelLabel(meta.srpe);
+    const prefix = feelTxt && !feelTxt.startsWith('sRPE ') ? `${feelTxt} (sRPE ${meta.srpe}/10)` : `sRPE ${meta.srpe}/10`;
+    previewEl.textContent = `${prefix} • Informe duração para calcular carga`;
   } else if (meta.durationMin !== null) {
-    previewEl.textContent = `Duração ${meta.durationMin} min • sRPE opcional`;
+    previewEl.textContent = `Duração ${meta.durationMin} min • Sensação opcional`;
   } else {
-    previewEl.textContent = 'Opcional: toque no sRPE e duração ou confirme direto';
+    previewEl.textContent = 'Opcional: toque em como se sentiu ou confirme direto';
   }
 }
 
@@ -47,15 +83,7 @@ function selectSessionFinishSrpe(val) {
   const num = Number(val);
   if (!Number.isFinite(num) || num < 0 || num > 10) return;
   activeFinishModalSrpe = (activeFinishModalSrpe === num) ? null : num;
-  for (let i = 0; i <= 10; i++) {
-    const btn = document.getElementById(`finishSrpeBtn-${i}`);
-    if (!btn) continue;
-    const selected = activeFinishModalSrpe === i;
-    btn.setAttribute('aria-pressed', selected ? 'true' : 'false');
-    btn.className = selected
-      ? 'h-11 rounded-xl font-mono font-extrabold text-xs bg-ringStand/25 text-ringStand border border-ringStand/60 active:scale-[0.97] transition-ui'
-      : 'h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui';
-  }
+  syncFinishModalSrpeButtonsUI();
   updateFinishModalLoadPreview();
 }
 
@@ -125,12 +153,10 @@ function openSessionFinishModal(target) {
   if (durEl) durEl.value = defaultDur;
   if (notesEl) notesEl.value = defaultNotes;
 
-  for (let i = 0; i <= 10; i++) {
-    const btn = document.getElementById(`finishSrpeBtn-${i}`);
-    if (!btn) continue;
-    btn.setAttribute('aria-pressed', 'false');
-    btn.className = 'h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui';
-  }
+  const exactDetails = /** @type {HTMLDetailsElement | null} */ (document.getElementById('finishSrpeExactDetails'));
+  if (exactDetails) exactDetails.open = false;
+
+  syncFinishModalSrpeButtonsUI();
   updateFinishModalLoadPreview();
 
   const modal = getDialogEl('sessionFinishModal');
@@ -198,13 +224,16 @@ function buildPayloadForTarget(target, options = {}) {
       const spec = SCHEMA_PL40.tables.hipertrofia;
       const sessionId = generateUUIDv4();
       const hipRows = completedSets.map((s, idx) => {
-        const w = Number(s.weight) || 0;
+        const w = Math.max(0, Number(s.weight) || 0);
         const r = Number(s.reps) || 0;
         const rirVal = (s.rir !== null && s.rir !== undefined && Number.isFinite(Number(s.rir)))
           ? Number(s.rir)
           : '';
-        const ton = w * r;
-        const rm = Number(estimate1RM(w, r, rirVal === '' ? 0 : rirVal).toFixed(1));
+        const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(s.machine, w) : w;
+        const ton = Math.round(effW * r);
+        const rm = typeof estimateExercise1RM === 'function'
+          ? Number(estimateExercise1RM(s.machine, w, r, rirVal === '' ? 0 : rirVal).toFixed(1))
+          : Number(estimate1RM(w, r, rirVal === '' ? 0 : rirVal).toFixed(1));
         return [
           generateUUIDv4(),
           dateBR,
@@ -243,10 +272,13 @@ function buildPayloadForTarget(target, options = {}) {
 
     const v2Spec = SCHEMA_PL40.legacyV2.tables.hipertrofia;
     const rows = completedSets.map((s, idx) => {
-      const w = Number(s.weight) || 0;
+      const w = Math.max(0, Number(s.weight) || 0);
       const r = Number(s.reps) || 0;
-      const ton = w * r;
-      const rm = Number(estimate1RM(w, r, s.rir).toFixed(1));
+      const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(s.machine, w) : w;
+      const ton = Math.round(effW * r);
+      const rm = typeof estimateExercise1RM === 'function'
+        ? Number(estimateExercise1RM(s.machine, w, r, s.rir).toFixed(1))
+        : Number(estimate1RM(w, r, s.rir).toFixed(1));
       return [
         dateBR,
         `Série ${idx + 1} (Set ${s.biset})`,

@@ -57,14 +57,18 @@ function buildRowArrayForTableV3(tableKey, rec) {
   const dateBR = formatIsoDateToBR(r.dateISO || r.date || getLocalISODate());
 
   if (tableKey === 'hipertrofia') {
+    const machine = String(r.machine || '').trim();
     const w = Math.max(0, Number(r.weight) || 0);
     const reps = Math.max(1, Math.round(Number(r.reps) || 1));
     const rir = (r.rir !== null && r.rir !== undefined && r.rir !== '' && Number.isFinite(Number(r.rir)))
       ? Number(r.rir)
       : '';
-    const ton = Math.round(w * reps * 10) / 10;
-    const e1rm = typeof estimate1RM === 'function' ? Number(estimate1RM(w, reps, rir === '' ? null : rir).toFixed(1)) : w;
-    return [id, dateBR, String(r.sessionId || ''), String(r.order || 'Série 1'), String(r.machine || '').trim(), w, reps, rir, ton, e1rm];
+    const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(machine, w) : w;
+    const ton = Math.round(effW * reps * 10) / 10;
+    const e1rm = typeof estimateExercise1RM === 'function'
+      ? Number(estimateExercise1RM(machine, w, reps, rir === '' ? null : rir).toFixed(1))
+      : (typeof estimate1RM === 'function' ? Number(estimate1RM(w, reps, rir === '' ? null : rir).toFixed(1)) : w);
+    return [id, dateBR, String(r.sessionId || ''), String(r.order || 'Série 1'), machine, w, reps, rir, ton, e1rm];
   }
 
   if (tableKey === 'sessoes') {
@@ -678,15 +682,18 @@ function applyLocalHistoryUpdate(tableKey, id, patch) {
           existingTarget.tonnage = existingTarget.sets.reduce((acc, s) => acc + ((Number(s.weight) || 0) * (Number(s.reps) || 0)), 0);
         }
       } else {
-        const w = Number(found.weight) || 0;
+        const w = Math.max(0, Number(found.weight) || 0);
         const r = Number(found.reps) || 0;
-        const estRm = typeof estimate1RM === 'function' ? Number(estimate1RM(w, r, found.rir).toFixed(1)) : w;
+        const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(found.machine, w) : w;
+        const estRm = typeof estimateExercise1RM === 'function'
+          ? Number(estimateExercise1RM(found.machine, w, r, found.rir).toFixed(1))
+          : (typeof estimate1RM === 'function' ? Number(estimate1RM(w, r, found.rir).toFixed(1)) : w);
         nextSessions.push({
           dateISO: found.dateISO,
           date: formatIsoDateToBR(found.dateISO),
           sessionId: found.sessionId || '',
           sets: [found],
-          tonnage: w * r,
+          tonnage: Math.round(effW * r),
           reps: r,
           setsCount: 1,
           peak1RM: estRm,

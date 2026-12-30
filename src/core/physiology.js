@@ -18,6 +18,9 @@ const DEFAULT_USER_PROFILE = {
 const HRR60_ACTIVE_ALERT_BPM = 12; // Cole et al., NEJM 1999 (active recovery <= 12 bpm)
 const HRR60_PASSIVE_ALERT_BPM = 18;
 const READINESS_HALF_LIFE_DAYS = 14;
+const PROGRESSION_REP_FLOOR = 8;
+const PROGRESSION_REP_IDEAL = 10;
+const PROGRESSION_REP_CEILING = 12;
 
 /** @param {string} name @returns {string} */
 function normalizeCatalogLookupKey_(name) {
@@ -44,6 +47,105 @@ function classifyMachineAxis(machineName, overridesInput) {
   return Object.prototype.hasOwnProperty.call(EXPLICIT_MACHINE_AXIS_MAP, normKey)
     ? EXPLICIT_MACHINE_AXIS_MAP[normKey]
     : null;
+}
+
+/**
+ * Classifies exercise equipment type: 'machine' (default) | 'free' | 'bodyweight'.
+ * @param {string} machineName
+ * @param {Record<string, string> | null} [overridesInput]
+ * @returns {'machine' | 'free' | 'bodyweight'}
+ */
+function classifyMachineEquipmentType(machineName, overridesInput) {
+  const trimmedKey = String(machineName || '').trim().toLowerCase();
+  if (!trimmedKey) return 'machine';
+  let overrides = overridesInput || null;
+  if (!overrides) {
+    try {
+      if (typeof appState !== 'undefined' && appState && appState.machineTypeOverrides) {
+        overrides = appState.machineTypeOverrides;
+      }
+    } catch (e) {}
+  }
+  if (overrides) {
+    const custom = overrides[trimmedKey];
+    if (custom === 'machine' || custom === 'free' || custom === 'bodyweight') return custom;
+  }
+  const normKey = normalizeCatalogLookupKey_(machineName);
+  if (!normKey) return 'machine';
+  if (typeof EXPLICIT_MACHINE_EQUIPMENT_MAP !== 'undefined' && Object.prototype.hasOwnProperty.call(EXPLICIT_MACHINE_EQUIPMENT_MAP, normKey)) {
+    const mapped = EXPLICIT_MACHINE_EQUIPMENT_MAP[normKey];
+    if (mapped === 'free' || mapped === 'bodyweight') return mapped;
+  }
+  return 'machine';
+}
+
+/** @param {string} typeKey @returns {string} */
+function getMachineEquipmentLabel(typeKey) {
+  if (typeKey === 'free') return 'Peso Livre';
+  if (typeKey === 'bodyweight') return 'Peso Corporal';
+  return 'Máquina';
+}
+
+/**
+ * Returns latest body weight (EWMA when >= 2 valid points, else latest bio weight) in kg.
+ * @param {Array<any> | null} [bioHistoryInput]
+ * @returns {number | null}
+ */
+function getLatestBodyWeightKg(bioHistoryInput) {
+  /** @type {Array<any>} */
+  let history = Array.isArray(bioHistoryInput) ? bioHistoryInput : [];
+  if (!Array.isArray(bioHistoryInput)) {
+    try {
+      if (typeof dashboardData !== 'undefined' && dashboardData && Array.isArray(dashboardData.bioHistory)) {
+        history = dashboardData.bioHistory;
+      }
+    } catch (e) {}
+  }
+  if (!Array.isArray(history) || history.length === 0) return null;
+
+  /** @type {Array<{ dateISO: string, weight: number }>} */
+  const valid = [];
+  for (let i = 0; i < history.length; i++) {
+    const item = history[i];
+    if (!item) continue;
+    const w = Number(item.weight);
+    if (!Number.isFinite(w) || w <= 25 || w > 250) continue;
+    const iso = String(item.dateISO || item.date || '').trim();
+    valid.push({ dateISO: iso, weight: w });
+  }
+  if (valid.length === 0) return null;
+  if (valid.length === 1) return Number(valid[0].weight.toFixed(1));
+
+  const dated = valid.filter(v => parseISODateToUtcDays(v.dateISO) !== null);
+  if (dated.length >= 2) {
+    dated.sort((a, b) => a.dateISO.localeCompare(b.dateISO));
+    const ewma = computeTimeAwareEWMA(dated.map(d => ({ dateISO: d.dateISO, value: d.weight })), 14);
+    const lastPt = ewma.length > 0 ? ewma[ewma.length - 1] : null;
+    if (lastPt && Number.isFinite(lastPt.ewma)) return Number(lastPt.ewma.toFixed(1));
+  }
+  return Number(valid[valid.length - 1].weight.toFixed(1));
+}
+
+/**
+ * Resolves effective load in kg for 1RM/tonnage (adds body weight for 'bodyweight' exercises).
+ * @param {string} machineName
+ * @param {number} rawWeight
+ * @param {{ equipmentType?: string, equipmentOverrides?: Record<string, string> | null, bodyWeightKg?: number | null, bioHistory?: Array<any> | null }} [opts]
+ * @returns {number}
+ */
+function resolveEffectiveExerciseLoad(machineName, rawWeight, opts) {
+  const cfg = (opts && typeof opts === 'object') ? opts : {};
+  const extra = Math.max(0, Number(rawWeight) || 0);
+  const eqType = cfg.equipmentType || classifyMachineEquipmentType(machineName, cfg.equipmentOverrides || null);
+  if (eqType === 'bodyweight') {
+    const bw = (cfg.bodyWeightKg !== undefined && cfg.bodyWeightKg !== null && Number.isFinite(Number(cfg.bodyWeightKg)) && Number(cfg.bodyWeightKg) > 0)
+      ? Number(cfg.bodyWeightKg)
+      : getLatestBodyWeightKg(cfg.bioHistory || null);
+    if (bw !== null && bw > 0) {
+      return Number((bw + extra).toFixed(1));
+    }
+  }
+  return extra;
 }
 
 /** @param {number} val @param {number} min @param {number} max @returns {number} */
@@ -166,34 +268,54 @@ function estimate1RM(w, r, rir = 0) {
 }
 
 /**
- * 6.2 Continuous progression by e1RM equivalence (strict 5 kg plate increments).
- * @param {number} w @param {number} r @param {{ rir?: number, targetReps?: number, targetRir?: number }} [opts]
+ * Equipment-aware Epley 1RM helper (supports bodyweight exercises with w = 0 via Bio EWMA weight).
+ * @param {string} machineName
+ * @param {number} rawWeight
+ * @param {number} r
+ * @param {number | null} [rir=0]
+ * @param {{ equipmentType?: string, equipmentOverrides?: Record<string, string> | null, bodyWeightKg?: number | null, bioHistory?: Array<any> | null }} [opts]
+ * @returns {number}
+ */
+function estimateExercise1RM(machineName, rawWeight, r, rir = 0, opts) {
+  const effW = resolveEffectiveExerciseLoad(machineName, rawWeight, opts);
+  return estimate1RM(effW, r, rir);
+}
+
+/**
+ * 6.2 Strict double progression capped at 12 reps (floor 8, ideal 10, ceiling 12; strict 5 kg steps).
+ * @param {number} w @param {number} r @param {{ rir?: number | null, targetReps?: number, targetRir?: number, maxReps?: number, isBodyweight?: boolean, equipmentType?: string }} [opts]
  * @returns {{ weight: number, reps: number, badge: string }}
  */
 function computeProgressionStep(w, r, opts) {
   const cfg = (opts && typeof opts === 'object') ? opts : {};
   const weight = Math.max(0, Math.round(Number(w) || 0));
   const reps = Math.max(0, Math.round(Number(r) || 0));
-  const targetReps = (cfg.targetReps !== undefined && Number.isFinite(Number(cfg.targetReps))) ? Math.max(1, Math.round(Number(cfg.targetReps))) : 8;
-  const targetRir = (cfg.targetRir !== undefined && Number.isFinite(Number(cfg.targetRir))) ? Math.max(0, Number(cfg.targetRir)) : 2;
-  const rir = (cfg.rir !== undefined && Number.isFinite(Number(cfg.rir))) ? Math.max(0, Number(cfg.rir)) : 0;
+  const targetReps = (cfg.targetReps !== undefined && Number.isFinite(Number(cfg.targetReps)))
+    ? Math.max(1, Math.round(Number(cfg.targetReps)))
+    : 8;
+  const maxReps = (cfg.maxReps !== undefined && Number.isFinite(Number(cfg.maxReps)))
+    ? Math.max(targetReps, Math.round(Number(cfg.maxReps)))
+    : 12;
+  const allowZeroWeightJump = Boolean(cfg.isBodyweight || cfg.equipmentType === 'bodyweight');
 
-  const nextWeight = weight + 5;
-  if (weight > 0 && reps > 0 && estimate1RM(weight, reps, rir) >= estimate1RM(nextWeight, targetReps, targetRir) - 1e-9) {
-    return { weight: nextWeight, reps: targetReps, badge: '+5 kg' };
+  if ((weight > 0 || allowZeroWeightJump) && reps >= maxReps) {
+    return { weight: weight + 5, reps: targetReps, badge: '+5 kg' };
   }
-  return { weight, reps: reps + 1, badge: '+1 rep' };
+  const nextReps = Math.min(maxReps, reps + 1);
+  return { weight, reps: nextReps, badge: '+1 rep' };
 }
 
-/** @param {number} weightKg @param {{ rir?: number, targetReps?: number, targetRir?: number }} [opts] @returns {number} */
+/** @param {number} weightKg @param {{ rir?: number | null, targetReps?: number, targetRir?: number, maxReps?: number }} [opts] @returns {number} */
 function getDoubleProgressionRepTarget(weightKg, opts) {
   const cfg = (opts && typeof opts === 'object') ? opts : {};
-  const w = Math.max(5, Math.round(Number(weightKg) || 0));
-  const targetReps = (cfg.targetReps !== undefined && Number.isFinite(Number(cfg.targetReps))) ? Math.max(1, Math.round(Number(cfg.targetReps))) : 8;
-  const targetRir = (cfg.targetRir !== undefined && Number.isFinite(Number(cfg.targetRir))) ? Math.max(0, Number(cfg.targetRir)) : 2;
-  const rir = (cfg.rir !== undefined && Number.isFinite(Number(cfg.rir))) ? Math.max(0, Number(cfg.rir)) : 0;
-  const reqE1RM = estimate1RM(w + 5, targetReps, targetRir);
-  return Math.max(targetReps, Math.ceil(30 * (reqE1RM / w - 1) - rir - 1e-9));
+  const targetReps = (cfg.targetReps !== undefined && Number.isFinite(Number(cfg.targetReps)))
+    ? Math.max(1, Math.round(Number(cfg.targetReps)))
+    : 8;
+  const maxReps = (cfg.maxReps !== undefined && Number.isFinite(Number(cfg.maxReps)))
+    ? Math.max(targetReps, Math.round(Number(cfg.maxReps)))
+    : 12;
+  void weightKg;
+  return maxReps;
 }
 
 /** @param {Array<number | string | null | undefined>} values @param {number} [alpha=0.25] @returns {Array<number | null>} */

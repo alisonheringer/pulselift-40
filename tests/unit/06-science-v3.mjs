@@ -19,8 +19,8 @@ function makePhysioSandbox(extraScripts = [], extraGlobals = {}) {
 }
 
 export function register(test) {
-  // 6.1 & 6.2: Canonical estimate1RM + continuous e1RM progression (reference table + defaults)
-  test('Science 6.1-6.2: canonical estimate1RM(w, r, rir) and continuous 5kg e1RM progression table', () => {
+  // 6.1 & 6.2: Canonical estimate1RM + strict 8-10-12 double progression (5kg plate steps)
+  test('Science 6.1-6.2: canonical estimate1RM(w, r, rir) and strict 8-10-12 progression cap', () => {
     const sb = makePhysioSandbox();
 
     // 6.1 Epley with RIR
@@ -29,33 +29,36 @@ export function register(test) {
     assert.equal(sb.estimate1RM(0, 10, 0), 0);
     assert.equal(sb.estimate1RM(50, 0, 2), 0);
 
-    // 6.2 Reference acceptance table (rir = 0, targetReps = 8, targetRir = 0):
-    // 15 kg -> 21 reps, 40 kg -> 13 reps, 60 kg -> 12 reps, 100 kg -> 10 reps
-    const table = [
-      { w: 15, minReps: 21 },
-      { w: 40, minReps: 13 },
-      { w: 60, minReps: 12 },
-      { w: 100, minReps: 10 }
-    ];
-    for (const row of table) {
-      const below = cloneRealm(sb.computeProgressionStep(row.w, row.minReps - 1, { rir: 0, targetReps: 8, targetRir: 0 }));
-      assert.equal(below.weight, row.w, `${row.w}kg x ${row.minReps - 1} must NOT jump yet`);
-      assert.equal(below.reps, row.minReps);
+    // 6.2 Practical ceiling is strictly 12 reps across all weights (light and heavy)
+    const weights = [15, 30, 40, 60, 100];
+    for (const w of weights) {
+      assert.equal(sb.getDoubleProgressionRepTarget(w), 12, `${w}kg ceiling must be 12 reps`);
+
+      const below = cloneRealm(sb.computeProgressionStep(w, 11));
+      assert.equal(below.weight, w, `${w}kg x 11 must stay at same load`);
+      assert.equal(below.reps, 12);
       assert.equal(below.badge, '+1 rep');
 
-      const atThreshold = cloneRealm(sb.computeProgressionStep(row.w, row.minReps, { rir: 0, targetReps: 8, targetRir: 0 }));
-      assert.equal(atThreshold.weight, row.w + 5, `${row.w}kg x ${row.minReps} must jump strictly +5 kg`);
-      assert.equal(atThreshold.reps, 8);
-      assert.equal(atThreshold.badge, '+5 kg');
+      const atCeiling = cloneRealm(sb.computeProgressionStep(w, 12));
+      assert.equal(atCeiling.weight, w + 5, `${w}kg x 12 must jump strictly +5 kg`);
+      assert.equal(atCeiling.reps, 8);
+      assert.equal(atCeiling.badge, '+5 kg');
+
+      const aboveCeiling = cloneRealm(sb.computeProgressionStep(w, 14));
+      assert.equal(aboveCeiling.weight, w + 5, `${w}kg x 14 must jump strictly +5 kg`);
+      assert.equal(aboveCeiling.reps, 8);
+      assert.equal(aboveCeiling.badge, '+5 kg');
     }
 
-    // Default targetReps=8, targetRir=2: with rir=2 on current set, 60kg x 12 -> 65kg x 8
-    const withRir2 = cloneRealm(sb.computeProgressionStep(60, 12, { rir: 2 }));
-    assert.deepEqual(withRir2, { weight: 65, reps: 8, badge: '+5 kg' });
-    const withRir0Default = cloneRealm(sb.computeProgressionStep(60, 13));
-    assert.deepEqual(withRir0Default, { weight: 60, reps: 14, badge: '+1 rep' });
-    const withRir0Jump = cloneRealm(sb.computeProgressionStep(60, 14));
-    assert.deepEqual(withRir0Jump, { weight: 65, reps: 8, badge: '+5 kg' });
+    // Bodyweight jump from 0 kg extra load at 12 reps -> +5 kg x 8
+    assert.deepEqual(
+      cloneRealm(sb.computeProgressionStep(0, 12, { equipmentType: 'bodyweight' })),
+      { weight: 5, reps: 8, badge: '+5 kg' }
+    );
+    assert.deepEqual(
+      cloneRealm(sb.computeProgressionStep(0, 10, { equipmentType: 'bodyweight' })),
+      { weight: 0, reps: 11, badge: '+1 rep' }
+    );
   });
 
   // 6.3, 6.4 & 6.11: Profile-tied HIIT, empty form validation, unambiguous HRR60 (Cole 1999)

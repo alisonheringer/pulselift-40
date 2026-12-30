@@ -209,6 +209,7 @@ interface AppState {
   lastCloudSyncISO: string;
   userProfile: UserProfile;
   machineAxisOverrides: Record<string, string>;
+  machineTypeOverrides: Record<string, string>;
   liveBleTelemetry: BleLiveTelemetry;
   bioDirty: boolean;
   hiitDirty: boolean;

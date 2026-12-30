@@ -25,6 +25,7 @@ function buildCloudPrefsPayload(updatedAtTs) {
     updatedAt: ts,
     userProfile: sanitizeUserProfile(appState.userProfile || DEFAULT_USER_PROFILE),
     machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides || {}),
+    machineTypeOverrides: sanitizeMachineTypeOverrides(appState.machineTypeOverrides || {}),
     customBaseSets: Array.isArray(appState.customBaseSets) ? appState.customBaseSets : [],
     catalog: Array.isArray(MACHINE_CATALOG) ? MACHINE_CATALOG.slice(0, 120) : []
   };
@@ -44,6 +45,10 @@ function applyCloudPreferencesIfNewer(cloudPrefs) {
   if (cloudPrefs.machineAxisOverrides && typeof cloudPrefs.machineAxisOverrides === 'object') {
     appState.machineAxisOverrides = sanitizeMachineAxisOverrides(cloudPrefs.machineAxisOverrides);
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(appState.machineAxisOverrides));
+  }
+  if (cloudPrefs.machineTypeOverrides && typeof cloudPrefs.machineTypeOverrides === 'object') {
+    appState.machineTypeOverrides = sanitizeMachineTypeOverrides(cloudPrefs.machineTypeOverrides);
+    safeSetStorage(MACHINE_TYPE_STORAGE_KEY, JSON.stringify(appState.machineTypeOverrides));
   }
   if (Array.isArray(cloudPrefs.catalog) && cloudPrefs.catalog.length > 0) {
     const cleanCat = [...new Set(cloudPrefs.catalog.map((/** @type {any} */ x) => String(x || '').trim().slice(0, 80)).filter(Boolean))];

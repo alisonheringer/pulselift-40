@@ -208,25 +208,57 @@
         </div>
       </div>
 
-      <div class="space-y-1.5">
+      <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300">sRPE da Sessão (0–10)</span>
-          <span class="text-[11px] font-mono text-zinc-400">0–2 Leve • 5–6 Mod • 7–8 Pesado • 9–10 Máx</span>
+          <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-300">Como você se sentiu no treino?</span>
+          <span class="text-[11px] font-mono text-zinc-400">1 toque • sRPE</span>
         </div>
-        <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE da sessão de 0 a 10">
-          <button type="button" id="finishSrpeBtn-0" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="0" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
-          <button type="button" id="finishSrpeBtn-1" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="1" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
-          <button type="button" id="finishSrpeBtn-2" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="2" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">2</button>
-          <button type="button" id="finishSrpeBtn-3" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="3" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">3</button>
-          <button type="button" id="finishSrpeBtn-4" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="4" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">4</button>
-          <button type="button" id="finishSrpeBtn-5" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="5" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">5</button>
-          <button type="button" id="finishSrpeBtn-6" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="6" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">6</button>
-          <button type="button" id="finishSrpeBtn-7" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="7" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">7</button>
-          <button type="button" id="finishSrpeBtn-8" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="8" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">8</button>
-          <button type="button" id="finishSrpeBtn-9" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="9" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">9</button>
-          <button type="button" id="finishSrpeBtn-10" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="10" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">10</button>
+        <div class="space-y-1.5" role="group" aria-label="Sensação geral do treino (mapeada para sRPE 0 a 10)">
+          <button type="button" id="finishFeelBtn-4" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="4" class="finish-feel-btn">
+            <span class="min-w-0"><span class="text-xs font-bold text-white block leading-tight">Leve</span><span class="text-[11px] text-zinc-400 block leading-tight">Solto / regenerativo</span></span>
+            <span class="feel-score text-[11px] font-mono font-bold text-zinc-400 shrink-0 tabular-nums">4/10</span>
+          </button>
+          <button type="button" id="finishFeelBtn-6" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="6" class="finish-feel-btn">
+            <span class="min-w-0"><span class="text-xs font-bold text-white block leading-tight">Firme</span><span class="text-[11px] text-zinc-400 block leading-tight">Ritmo controlado</span></span>
+            <span class="feel-score text-[11px] font-mono font-bold text-zinc-400 shrink-0 tabular-nums">6/10</span>
+          </button>
+          <button type="button" id="finishFeelBtn-8" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="8" class="finish-feel-btn">
+            <span class="min-w-0"><span class="text-xs font-bold text-white block leading-tight">Forte • Ideal</span><span class="text-[11px] text-zinc-400 block leading-tight">Esforço limpo perto do limite</span></span>
+            <span class="feel-score text-[11px] font-mono font-bold text-zinc-400 shrink-0 tabular-nums">8/10</span>
+          </button>
+          <button type="button" id="finishFeelBtn-9" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="9" class="finish-feel-btn">
+            <span class="min-w-0"><span class="text-xs font-bold text-white block leading-tight">Muito Duro</span><span class="text-[11px] text-zinc-400 block leading-tight">Exigiu bastante • dia pesado</span></span>
+            <span class="feel-score text-[11px] font-mono font-bold text-zinc-400 shrink-0 tabular-nums">9/10</span>
+          </button>
+          <button type="button" id="finishFeelBtn-10" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="10" class="finish-feel-btn">
+            <span class="min-w-0"><span class="text-xs font-bold text-white block leading-tight">Exaustivo</span><span class="text-[11px] text-zinc-400 block leading-tight">No limite máximo</span></span>
+            <span class="feel-score text-[11px] font-mono font-bold text-zinc-400 shrink-0 tabular-nums">10/10</span>
+          </button>
         </div>
-        <p id="finishSrpeLoadPreview" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: toque no sRPE e duração ou confirme direto</p>
+
+        <details id="finishSrpeExactDetails" class="rounded-xl bg-black/35 border border-white/10">
+          <summary class="min-h-[44px] px-3 flex items-center justify-between gap-2 text-[11px] font-semibold text-zinc-300 cursor-pointer select-none">
+            <span>Ajuste fino da nota (0–10)</span>
+            <span class="text-[11px] font-mono text-zinc-400">opcional</span>
+          </summary>
+          <div class="px-2.5 pb-2.5 pt-1">
+            <div class="grid grid-cols-6 gap-1.5" role="group" aria-label="Selecionar sRPE exato da sessão de 0 a 10">
+              <button type="button" id="finishSrpeBtn-0" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="0" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">0</button>
+              <button type="button" id="finishSrpeBtn-1" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="1" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">1</button>
+              <button type="button" id="finishSrpeBtn-2" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="2" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">2</button>
+              <button type="button" id="finishSrpeBtn-3" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="3" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">3</button>
+              <button type="button" id="finishSrpeBtn-4" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="4" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">4</button>
+              <button type="button" id="finishSrpeBtn-5" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="5" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">5</button>
+              <button type="button" id="finishSrpeBtn-6" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="6" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">6</button>
+              <button type="button" id="finishSrpeBtn-7" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="7" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">7</button>
+              <button type="button" id="finishSrpeBtn-8" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="8" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">8</button>
+              <button type="button" id="finishSrpeBtn-9" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="9" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">9</button>
+              <button type="button" id="finishSrpeBtn-10" aria-pressed="false" data-act="selectSessionFinishSrpe" data-arg="10" class="h-11 rounded-xl font-mono font-bold text-xs bg-iosInput text-zinc-200 border border-white/10 hover:bg-zinc-700 active:scale-[0.97] transition-ui">10</button>
+            </div>
+          </div>
+        </details>
+
+        <p id="finishSrpeLoadPreview" aria-live="polite" class="text-[11px] font-mono text-zinc-400">Opcional: toque em como se sentiu ou confirme direto</p>
       </div>
 
       <div class="space-y-1">

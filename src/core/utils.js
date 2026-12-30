@@ -134,7 +134,8 @@ function buildRequestId() {
 function computeSuggestedSetsFromLast(lastSets) {
   if (!Array.isArray(lastSets) || lastSets.length === 0) return [];
   return lastSets.map((s, idx) => {
-    const step = computeProgressionStep(s.weight, s.reps, { rir: s.rir });
+    const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(s.machine) : 'machine';
+    const step = computeProgressionStep(s.weight, s.reps, { rir: s.rir, equipmentType: eqType });
     return {
       serie: s.serie || (idx + 1),
       biset: s.biset || Math.ceil((idx + 1) / 2),
@@ -296,7 +297,8 @@ function getMachineHistoricalRef(machineName, occurrenceIndex = 0) {
   );
   if (matches.length > 0) {
     const chosen = matches[Math.min(occurrenceIndex, matches.length - 1)];
-    const step = computeProgressionStep(chosen.weight, chosen.reps);
+    const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(chosen.machine) : 'machine';
+    const step = computeProgressionStep(chosen.weight, chosen.reps, { equipmentType: eqType });
     return {
       lastW: chosen.weight,
       lastR: chosen.reps,

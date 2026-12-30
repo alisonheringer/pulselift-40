@@ -503,13 +503,16 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
     const machineAlerts = [];
     if (series.length > 0) {
       const latest = series[series.length - 1];
-      const nextStep = computeProgressionStep(latest.weight, latest.reps);
+      const eqType = typeof classifyMachineEquipmentType === 'function' ? classifyMachineEquipmentType(selectedMachine) : 'machine';
+      const nextStep = computeProgressionStep(latest.weight, latest.reps, { equipmentType: eqType });
       const repTarget = getDoubleProgressionRepTarget(latest.weight);
+      const latestLoadTxt = eqType === 'bodyweight' ? (latest.weight > 0 ? `BW+${latest.weight} kg` : 'BW') : `${latest.weight} kg`;
+      const nextLoadTxt = eqType === 'bodyweight' ? (nextStep.weight > 0 ? `BW+${nextStep.weight} kg` : 'BW') : `${nextStep.weight} kg`;
       machineAlerts.push({
         tone: 'emerald',
         icon: 'trophy',
         title: `Próximo Alvo • ${selectedMachine}`,
-        text: `Última marca: ${latest.weight} kg × ${latest.reps} reps (meta de consolidação: ${repTarget} reps). Sugestão próxima sessão: ${nextStep.weight} kg × ${nextStep.reps} reps (${nextStep.badge}).`
+        text: `Última marca: ${latestLoadTxt} × ${latest.reps} reps (teto prático: ${repTarget} reps). Sugestão próxima sessão: ${nextLoadTxt} × ${nextStep.reps} reps (${nextStep.badge}).`
       });
     }
     const stagAll = typeof detectMachineStagnation === 'function'

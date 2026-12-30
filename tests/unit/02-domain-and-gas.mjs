@@ -47,11 +47,12 @@ export function register(test) {
     };
     vm.runInNewContext(`${schemaSrc}\n${physioSrc}\n${utilsSrc}\n${persistSrc}\n${syncPayloadSrc}\n${syncSrc}`, sandbox);
 
-    // 6.2 Continuous e1RM progression (defaults: targetReps=8, targetRir=2, rir=0; strict 5kg steps)
-    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 15)), { weight: 45, reps: 8, badge: '+5 kg' });
-    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 14)), { weight: 40, reps: 15, badge: '+1 rep' });
-    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(60, 12, { rir: 0, targetRir: 0 })), { weight: 65, reps: 8, badge: '+5 kg' });
-    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(100, 10, { rir: 0, targetRir: 0 })), { weight: 105, reps: 8, badge: '+5 kg' });
+    // 6.2 Strict 8-10-12 double progression (ceiling 12 reps, floor 8 reps, strict 5kg steps)
+    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 12)), { weight: 45, reps: 8, badge: '+5 kg' });
+    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(40, 11)), { weight: 40, reps: 12, badge: '+1 rep' });
+    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(60, 12)), { weight: 65, reps: 8, badge: '+5 kg' });
+    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(100, 10)), { weight: 100, reps: 11, badge: '+1 rep' });
+    assert.deepEqual(cloneRealm(sandbox.computeProgressionStep(100, 12)), { weight: 105, reps: 8, badge: '+5 kg' });
 
     const lateNight = new Date(2026, 10, 27, 23, 30, 0);
     assert.equal(sandbox.getLocalISODate(lateNight), '2026-11-27');

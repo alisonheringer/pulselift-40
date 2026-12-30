@@ -117,6 +117,39 @@ const CATALOG_AXIS_OPTIONS = [
   { key: 'core', label: 'Core', fullName: 'Core / Estabilização' }
 ];
 
+const CATALOG_EQUIPMENT_OPTIONS = [
+  { key: 'machine', label: 'Máquina', shortLabel: 'Máq.' },
+  { key: 'free', label: 'Peso Livre', shortLabel: 'Livre' },
+  { key: 'bodyweight', label: 'Peso Corporal', shortLabel: 'BW' }
+];
+
+const EXPLICIT_MACHINE_EQUIPMENT_MAP = (() => {
+  /** @type {Record<string, string[]>} */
+  const groups = {
+    bodyweight: [
+      'barra fixa', 'pull-up', 'pull up', 'chin-up', 'chin up',
+      'paralela', 'paralelas', 'mergulho', 'dip', 'dips',
+      'flexao', 'push-up', 'push up', 'prancha', 'plank'
+    ],
+    free: [
+      'agachamento', 'agachamento livre', 'squat',
+      'supino', 'supino reto', 'supino inclinado', 'bench press',
+      'levantamento terra', 'terra', 'deadlift',
+      'romanian deadlift (rdl)', 'romanian deadlift', 'rdl', 'stiff',
+      'desenvolvimento militar', 'overhead press',
+      'remada curvada', 'remada cavalinho', 'serrote',
+      'rosca direta', 'rosca alternada', 'rosca martelo',
+      'afundo', 'bulgaro', 'agachamento bulgaro', 'passada', 'hip thrust'
+    ]
+  };
+  /** @type {Record<string, string>} */
+  const map = {};
+  Object.keys(groups).forEach(typeKey => {
+    groups[typeKey].forEach(name => { map[name] = typeKey; });
+  });
+  return map;
+})();
+
 const EXPLICIT_MACHINE_AXIS_MAP = (() => {
   /** @type {Record<string, string[]>} */
   const groups = {

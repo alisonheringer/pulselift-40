@@ -18,6 +18,8 @@ const SYNC_BACKOFF_MAX_MS = 15 * 60 * 1000;
 
 const MACHINE_AXIS_STORAGE_KEY = 'pulselift40_machine_axes_v1';
 const VALID_MACHINE_AXIS_KEYS = ['push_h', 'push_v', 'pull_v', 'pull_h', 'arms', 'quad', 'hip', 'calves', 'core'];
+const MACHINE_TYPE_STORAGE_KEY = 'pulselift40_machine_types_v1';
+const VALID_MACHINE_TYPE_KEYS = ['machine', 'free', 'bodyweight'];
 
 /**
  * @param {any} raw
@@ -31,6 +33,24 @@ function sanitizeMachineAxisOverrides(raw) {
     const key = String(k || '').trim().toLowerCase().slice(0, 80);
     const val = String(raw[k] || '').trim().toLowerCase();
     if (key && VALID_MACHINE_AXIS_KEYS.includes(val)) {
+      clean[key] = val;
+    }
+  });
+  return clean;
+}
+
+/**
+ * @param {any} raw
+ * @returns {Record<string, string>}
+ */
+function sanitizeMachineTypeOverrides(raw) {
+  /** @type {Record<string, string>} */
+  const clean = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return clean;
+  Object.keys(raw).slice(0, 120).forEach(k => {
+    const key = String(k || '').trim().toLowerCase().slice(0, 80);
+    const val = String(raw[k] || '').trim().toLowerCase();
+    if (key && VALID_MACHINE_TYPE_KEYS.includes(val)) {
       clean[key] = val;
     }
   });
@@ -57,6 +77,7 @@ let appState = {
   lastCloudSyncISO: '',
   userProfile: { ...DEFAULT_USER_PROFILE },
   machineAxisOverrides: {},
+  machineTypeOverrides: {},
   liveBleTelemetry: { hiit: null, z2: null },
   bioDirty: false,
   hiitDirty: false,
@@ -167,6 +188,7 @@ function syncState(immediateDeep = false) {
     catalog: MACHINE_CATALOG,
     userProfile: getUserProfile(),
     machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides),
+    machineTypeOverrides: sanitizeMachineTypeOverrides(appState.machineTypeOverrides),
     bioDirty: Boolean(appState.bioDirty),
     hiitDirty: Boolean(appState.hiitDirty),
     forms: collectFormValues()
@@ -615,6 +637,7 @@ function buildConfigBackupPayload() {
     customBaseSets: JSON.parse(JSON.stringify(appState.customBaseSets || DEFAULT_BASE_SETS)),
     userProfile: getUserProfile(),
     machineAxisOverrides: sanitizeMachineAxisOverrides(appState.machineAxisOverrides),
+    machineTypeOverrides: sanitizeMachineTypeOverrides(appState.machineTypeOverrides),
     settings: {
       activePreset: appState.activePreset || 'suggested',
       cardioMode: appState.cardioMode || '4x4',
@@ -870,9 +893,10 @@ function parseAndValidateConfigBackup(rawText) {
     ? sanitizeUserProfile(parsed.userProfile)
     : null;
   const cleanAxisOverrides = sanitizeMachineAxisOverrides(parsed.machineAxisOverrides);
+  const cleanTypeOverrides = sanitizeMachineTypeOverrides(parsed.machineTypeOverrides);
   const cleanHistoryV3 = sanitizeBackupHistoryV3(parsed.historyV3);
 
-  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile && Object.keys(cleanAxisOverrides).length === 0 && !cleanHistoryV3) {
+  if (cleanCatalog.length === 0 && cleanBaseSets.length === 0 && !rawProfile && Object.keys(cleanAxisOverrides).length === 0 && Object.keys(cleanTypeOverrides).length === 0 && !cleanHistoryV3) {
     return { ok: false, error: 'Backup vazio: nenhum exercício, treino Base ou histórico v3 encontrado.' };
   }
 
@@ -891,6 +915,7 @@ function parseAndValidateConfigBackup(rawText) {
       customBaseSets: cleanBaseSets,
       userProfile: rawProfile,
       machineAxisOverrides: cleanAxisOverrides,
+      machineTypeOverrides: cleanTypeOverrides,
       historyV3: cleanHistoryV3,
       settings: {
         activePreset: validPresets.includes(rawSettings.activePreset) ? rawSettings.activePreset : null,
@@ -920,6 +945,10 @@ function applyConfigBackupObject(data) {
   if (data.machineAxisOverrides && typeof data.machineAxisOverrides === 'object') {
     appState.machineAxisOverrides = sanitizeMachineAxisOverrides(data.machineAxisOverrides);
     safeSetStorage(MACHINE_AXIS_STORAGE_KEY, JSON.stringify(appState.machineAxisOverrides));
+  }
+  if (data.machineTypeOverrides && typeof data.machineTypeOverrides === 'object') {
+    appState.machineTypeOverrides = sanitizeMachineTypeOverrides(data.machineTypeOverrides);
+    safeSetStorage(MACHINE_TYPE_STORAGE_KEY, JSON.stringify(appState.machineTypeOverrides));
   }
   if (data.historyV3 && typeof data.historyV3 === 'object') {
     const h = data.historyV3;

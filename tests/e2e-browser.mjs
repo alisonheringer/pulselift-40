@@ -857,17 +857,23 @@ async function run() {
       if (rirBtn2) rirBtn2.click();
       const rirAfterToggleOff = appState.sets[0]?.rir;
 
-      // Mark first set complete and open Session Finish Modal (sRPE 0-10 + duration)
+      // Mark first set complete and open Session Finish Modal (humanized 1-tap feeling + collapsible 0-10 + duration)
       appState.sets[0].completed = true;
       appState.sets[1].completed = true;
       openSessionFinishModal('hipertrofia');
       const finDlg = document.getElementById('sessionFinishModal');
       const finOpen = Boolean(finDlg && finDlg.open);
+      const durInp = document.getElementById('finishDurationInput');
+      if (durInp) { durInp.value = '45'; updateFinishModalLoadPreview(); }
+      const feel8 = document.getElementById('finishFeelBtn-8');
+      const feelRect = feel8 ? feel8.getBoundingClientRect() : { width: 0, height: 0 };
+      if (feel8) feel8.click();
+      const feelPreview = document.getElementById('finishSrpeLoadPreview')?.textContent || '';
+      const exactDetails = document.getElementById('finishSrpeExactDetails');
+      if (exactDetails) exactDetails.open = true;
       const srpe7 = document.getElementById('finishSrpeBtn-7');
       const srpeRect = srpe7 ? srpe7.getBoundingClientRect() : { width: 0, height: 0 };
       if (srpe7) srpe7.click();
-      const durInp = document.getElementById('finishDurationInput');
-      if (durInp) { durInp.value = '45'; updateFinishModalLoadPreview(); }
       const loadPreview = document.getElementById('finishSrpeLoadPreview')?.textContent || '';
       closeSessionFinishModal();
 
@@ -897,7 +903,7 @@ async function run() {
         rirDefaultEmpty: rir0Before === null || rir0Before === undefined,
         rirChip44: rirRect.width >= 43.9 && rirRect.height >= 43.9,
         rirToggleCycle: rirAfterSelect === 2 && rirPressedTrue && rirAfterToggleOff === null,
-        finishModalWorks: finOpen && srpeRect.width >= 43.9 && srpeRect.height >= 43.9 && loadPreview.includes('315'),
+        finishModalWorks: finOpen && feelRect.width >= 43.9 && feelRect.height >= 43.9 && feelPreview.includes('360') && srpeRect.width >= 43.9 && srpeRect.height >= 43.9 && loadPreview.includes('315'),
         dualReadOk: v2Res.isV3 === false && v3Res.isV3 === true,
         dashVolumeCardOk: volText.includes('Volume Semanal') && volText.includes('10–20'),
         dashSrpeCardOk: srpeText.includes('Carga sRPE') && srpeText.includes('315 UA'),

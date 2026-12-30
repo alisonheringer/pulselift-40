@@ -33,7 +33,7 @@ export function register(test) {
     assert.deepEqual(gasEntries, ['Code.gs', 'appsscript.json'], 'apps-script/ must stay strictly limited to Code.gs and appsscript.json');
   });
 
-  test('Wave 17.3: lexer-safe JS/HTML compaction preserves semantics and keeps dist/index.html <= 580 KB', () => {
+  test('Wave 17.3: lexer-safe JS/HTML compaction preserves semantics and keeps dist/index.html <= 640 KB', () => {
     const sampleJs = [
       '/** @param {number} a @param {number} b */',
       'function calc(a, b) {',
@@ -65,6 +65,7 @@ export function register(test) {
     assert.ok(compactedHtml.includes('<div><span>ok</span></div>'), 'Inter-tag indentation must be compacted');
 
     const distBytes = fs.statSync(path.join(ROOT, 'dist', 'index.html')).size;
-    assert.ok(distBytes <= 580 * 1024, `dist/index.html exceeded 580 KB compacted budget: ${(distBytes / 1024).toFixed(1)} KB`);
+    // Budget updated from 580 KB (Wave 17) to 640 KB after Garmin FIT binary parser + Longevity Ondas 1-3
+    assert.ok(distBytes <= 640 * 1024, `dist/index.html exceeded 640 KB compacted budget: ${(distBytes / 1024).toFixed(1)} KB`);
   });
 }

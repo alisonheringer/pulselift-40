@@ -10,10 +10,11 @@ function upsertHypertrophySessionInHistory(dateFullStr, setsArray) {
   let sum1RM = 0;
 
   setsArray.forEach(s => {
-    const w = Number(s.weight) || 0;
+    const w = Math.max(0, Number(s.weight) || 0);
     const r = Number(s.reps) || 0;
-    const rm = estimate1RM(w, r, s.rir);
-    tonnage += w * r;
+    const effW = typeof resolveEffectiveExerciseLoad === 'function' ? resolveEffectiveExerciseLoad(s.machine, w) : w;
+    const rm = typeof estimateExercise1RM === 'function' ? estimateExercise1RM(s.machine, w, r, s.rir) : estimate1RM(w, r, s.rir);
+    tonnage += Math.round(effW * r);
     reps += r;
     if (rm > peak1RM) peak1RM = rm;
     sum1RM += rm;

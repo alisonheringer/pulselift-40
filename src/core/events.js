@@ -302,6 +302,9 @@ function dispatchDeclarativeChange(el) {
     case 'changeCatalogMachineAxis':
       if (typeof changeCatalogMachineAxis === 'function') changeCatalogMachineAxis(parseInt(arg, 10), val);
       break;
+    case 'changeCatalogMachineType':
+      if (typeof changeCatalogMachineType === 'function') changeCatalogMachineType(parseInt(arg, 10), val);
+      break;
     case 'updateMorningReadinessPreview':
       if (typeof updateMorningReadinessPreview === 'function') updateMorningReadinessPreview();
       break;

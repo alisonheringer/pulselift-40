@@ -3,6 +3,8 @@ name: Verify, Deploy Pages & Apps Script
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -11,8 +13,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   verify-and-build:
@@ -39,12 +41,40 @@ jobs:
         run: npm run test:e2e
 
       - name: Upload GitHub Pages artifact
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist
 
+  auto_merge_pr:
+    name: Auto-Merge PR (Squash quando verify-and-build verde)
+    needs: verify-and-build
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - name: Verificar label auto-merge ao vivo e fazer squash merge automatico
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          HAS_LABEL="$(gh pr view "$PR_NUMBER" --json labels --jq '[.labels[].name] | index("auto-merge") != null')"
+          if [ "$HAS_LABEL" != "true" ]; then
+            echo "Auto-merge nao armado (label auto-merge ausente no PR #$PR_NUMBER)."
+            exit 0
+          fi
+          gh pr merge "$PR_NUMBER" --squash --delete-branch --match-head-commit "$PR_HEAD_SHA"
+          gh workflow run ci-deploy.yml --ref main
+
   deploy-pages:
     needs: verify-and-build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       page_url: ${{ steps.deployment.outputs.page_url }}
@@ -58,7 +88,7 @@ jobs:
 
   deploy-apps-script:
     needs: verify-and-build
-    if: vars.ENABLE_CLASP_DEPLOY == 'true'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.ENABLE_CLASP_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -111,6 +141,7 @@ jobs:
 
   deploy-cloudflare-workers:
     needs: verify-and-build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Check Cloudflare credentials

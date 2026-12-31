@@ -272,5 +272,12 @@ export function register(test) {
       () => checkAccessFailClosed('https://pulselift-40.alisonheringer.workers.dev', 5000, /** @type {any} */ (leakFetch)),
       /fail-closed violation/i
     );
+
+    const shellHtml = readSrc('src/ui/shell.html');
+    assert.match(
+      shellHtml,
+      /<link[^>]+rel="manifest"[^>]+href="\.\/manifest\.webmanifest"[^>]+crossorigin="use-credentials"/,
+      'Manifest link must include crossorigin="use-credentials" for Cloudflare Access PWA install'
+    );
   });
 }

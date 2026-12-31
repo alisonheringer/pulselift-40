@@ -96,7 +96,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/26-dashboard-evolution.mjs` | 606 | Suite unitaria ASCII puro (13 teste(s)) |
 | `tests/unit/27-security-hardening.mjs` | 372 | Suite unitaria ASCII puro (4 teste(s)) |
-| `tests/unit/28-cloudflare-edge.mjs` | 277 | Suite unitaria ASCII puro (4 teste(s)) |
+| `tests/unit/28-cloudflare-edge.mjs` | 284 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

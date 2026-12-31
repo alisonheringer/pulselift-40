@@ -194,13 +194,12 @@ function getHistoryRecordsForTable(tableKey, sourceData) {
           reps: Number(st.reps) || 0,
           rir: (st.rir !== null && st.rir !== undefined && st.rir !== '' && Number.isFinite(Number(st.rir))) ? Number(st.rir) : null
         };
-        const rirTxt = raw.rir !== null ? ` • RIR ${raw.rir}` : '';
         list.push({
           id,
           dateISO,
           tableKey,
           title: raw.machine,
-          subtitle: `${raw.weight} kg × ${raw.reps} reps${rirTxt}`,
+          subtitle: `${raw.weight} kg × ${raw.reps} reps`,
           raw,
           row: buildRowArrayForTableV3(tableKey, raw)
         });

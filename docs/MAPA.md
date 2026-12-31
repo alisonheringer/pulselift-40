@@ -30,15 +30,15 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/core/sync-config.js` | 535 | `syncPreferencesToCloud` (`L100`), `runRemoteSheetFormulaFix` (`L129`), `saveSheetsWebhookUrl` (`L413`), `renderDeadLetterQueueBox` (`L472`) |
 | `src/core/sync-payload.js` | 593 | `sanitizeSessionMeta` (`L41`), `openSessionFinishModal` (`L102`), `buildPayloadForTarget` (`L210`) |
 | `src/core/sync.js` | 790 | `applyNewLastWorkoutData` (`L46`), `applyHiitAutoSuggestion` (`L205`), `computeIncrementalSinceISO` (`L323`), `syncFromGoogleSheets` (`L434`), `submitToSheets` (`L527`) |
-| `src/core/history-crud.js` | 950 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L312`), `applyLocalHistoryUpdate` (`L623`), `applyLocalHistoryDelete` (`L575`), `sendCloudRowUpdate` (`L827`), `sendCloudRowDelete` (`L861`) |
-| `src/core/events.js` | 415 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L277`), `initEventDelegation` (`L366`) |
+| `src/core/history-crud.js` | 949 | `escapeCsvCell` (`L19`), `buildCsvForTableV3` (`L311`), `applyLocalHistoryUpdate` (`L622`), `applyLocalHistoryDelete` (`L574`), `sendCloudRowUpdate` (`L826`), `sendCloudRowDelete` (`L860`) |
+| `src/core/events.js` | 412 | `dispatchDeclarativeClick` (`L10`), `dispatchDeclarativeChange` (`L274`), `initEventDelegation` (`L363`) |
 | `src/core/bootstrap.js` | 576 | `switchTab` (`L6`), `registerServiceWorker`, `showToast` (`L187`), `initApp` |
-| `src/ui/hypertrophy.js` | 1134 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L127`), `renderBisets` (`L776`), `updateSummaryMetrics` (`L1039`) |
+| `src/ui/hypertrophy.js` | 1092 | `getMachineHistoricalPeak1RM` (`L3`), `loadSessionPreset` (`L127`), `renderBisets` (`L758`), `updateSummaryMetrics` (`L997`) |
 | `src/ui/cardio.js` | 385 | `switchCardioMode` (`L3`), `stepHiitField` (`L42`), `updateHiitAnalysis` (`L63`), `updateZ2Analysis` (`L211`) |
 | `src/ui/live-hr.js` | 590 | `connectBleHeartRate` (`L103`), `startAutoHrr60Capture` (`L134`), `finishLiveBleSessionAndAutoFill` (`L186`), `renderLiveHrPanel` (`L288`), `openMorningReadinessModal` (`L392`) |
 | `src/ui/bio.js` | 516 | `collectCurrentPhysioInputs` (`L76`), `renderReadinessBottomSheetContent` (`L142`), `updateMotorReadinessUI` (`L247`), `updateBioAnalysis` (`L385`) |
 | `src/ui/catalog.js` | 309 | `getMachineBestPR` (`L18`), `setMachineAxisTag` (`L54`), `renderCatalogList` (`L127`) |
-| `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
+| `src/ui/history.js` | 508 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L303`), `saveEditHistoryRecord` (`L383`), `requestDeleteHistoryRecord` (`L442`) |
 | `src/charts/bento.js` | 439 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L107`), `computeBiomechanicalRadarData` (`L281`), `buildBiomechanicalRadarSVG` (`L330`) |
 | `src/charts/svg-engine.js` | 1110 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
 | `src/charts/evolution-engine.js` | 693 | `resolveSmartPeriodBuckets` (`L17`), `detectEvolutionContextEvents` (`L81`), `buildStrengthEvolutionSeries` (`L187`), `buildCardioVo2EvolutionSeries` (`L364`), `buildBodyRecompEvolutionSeries` (`L489`), `buildHumanLongevitySummary` (`L633`) |
@@ -68,7 +68,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
 | `scripts/generate-mapa.mjs` | 489 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
-| `tests/e2e-browser.mjs` | 1288 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
+| `tests/e2e-browser.mjs` | 1277 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/03-pwa-and-ui.mjs` | 321 | Suite unitaria ASCII puro (5 teste(s)) |

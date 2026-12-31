@@ -225,7 +225,6 @@ function buildInlineEditFormHTML(tableKey, rec) {
     fieldsHTML += field('machine', 'Exercício', raw.machine || '', 'text');
     fieldsHTML += field('weight', 'Carga (kg)', raw.weight ?? '', 'number', 'inputmode="decimal" step="5" min="0"');
     fieldsHTML += field('reps', 'Reps', raw.reps ?? '', 'number', 'inputmode="numeric" step="1" min="1"');
-    fieldsHTML += field('rir', 'RIR (0-4)', raw.rir ?? '', 'number', 'inputmode="numeric" step="1" min="0" max="5"');
   } else if (tableKey === 'hiit4x4') {
     fieldsHTML += field('speedTiro', 'Vel. Tiro (km/h)', raw.speedTiro ?? '', 'number', 'inputmode="decimal" step="0.1"');
     fieldsHTML += field('speedDesc', 'Vel. Desc (km/h)', raw.speedDesc ?? '', 'number', 'inputmode="decimal" step="0.1"');

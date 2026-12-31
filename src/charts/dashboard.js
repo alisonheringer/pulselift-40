@@ -776,7 +776,7 @@ function renderDashboardHypertrophyCard(periodKey, hipCurr, hipPrev, labelComp, 
       tone: 'emerald',
       icon: 'zap',
       title: 'Progressão Contínua por e1RM (Placas de 5 kg)',
-      text: 'O salto de +5 kg dispara automaticamente quando o e1RM atual sustenta 8 reps com RIR 2 na nova placa; caso contrário, busque +1 rep limpa.'
+      text: 'O salto de +5 kg dispara automaticamente quando o e1RM atual sustenta 8 reps com folga na nova placa; caso contrário, busque +1 rep limpa.'
     });
   }
 

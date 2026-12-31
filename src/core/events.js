@@ -220,9 +220,6 @@ function dispatchDeclarativeClick(el) {
     case 'addExerciseToSet':
       if (typeof addExerciseToSet === 'function') addExerciseToSet(parseInt(arg, 10));
       break;
-    case 'toggleSetRir':
-      if (typeof toggleSetRir === 'function') toggleSetRir(parseInt(arg, 10), parseInt(arg2, 10));
-      break;
     case 'removeExerciseFromSet':
       if (typeof removeExerciseFromSet === 'function') removeExerciseFromSet(parseInt(arg, 10));
       break;

@@ -953,17 +953,10 @@ async function run() {
     assert.equal(dlgAfterEsc.activeId, 'sheetsStatusBtn', `7.4 Focus must return to trigger button on dialog close, got ${dlgAfterEsc.activeId}`);
     console.log('[PASS] E2E Onda 7 (7.1 44x44px all tabs, 7.2 6s Desfazer, 7.4 native <dialog> focus+Esc+return, 7.6 ARIA/SVG, 7.7 scroll memory)');
 
-    // 3C. Onda 8 E2E checks: RIR chips (0-4 empty default), sRPE finish modal (44px targets), Dual-Read v2/v3 fixtures, Weekly Volume & Foster sRPE cards
+    // 3C. Onda 8 E2E checks: no per-set RIR chips, sRPE finish modal (44px targets), Dual-Read v2/v3 fixtures, Weekly Volume & Foster sRPE cards
     const wave8Audit = await cdp.evalJS(`(() => {
       switchTab('hipertrofia', false);
-      const rir0Before = appState.sets[0]?.rir;
-      const rirBtn2 = document.getElementById('rirBtn-0-2');
-      const rirRect = rirBtn2 ? rirBtn2.getBoundingClientRect() : { width: 0, height: 0 };
-      if (rirBtn2) rirBtn2.click();
-      const rirAfterSelect = appState.sets[0]?.rir;
-      const rirPressedTrue = rirBtn2?.getAttribute('aria-pressed') === 'true';
-      if (rirBtn2) rirBtn2.click();
-      const rirAfterToggleOff = appState.sets[0]?.rir;
+      const rirChipCount = document.querySelectorAll('[data-rir-chip], [id^="rirBtn-"]').length;
 
       // Mark first set complete and open Session Finish Modal (humanized 1-tap feeling + collapsible 0-10 + duration)
       appState.sets[0].completed = true;
@@ -1008,9 +1001,7 @@ async function run() {
       const overflowDashV3 = document.documentElement.scrollWidth <= window.innerWidth;
 
       return {
-        rirDefaultEmpty: rir0Before === null || rir0Before === undefined,
-        rirChip44: rirRect.width >= 43.9 && rirRect.height >= 43.9,
-        rirToggleCycle: rirAfterSelect === 2 && rirPressedTrue && rirAfterToggleOff === null,
+        noPerSetRirChips: rirChipCount === 0,
         finishModalWorks: finOpen && feelRect.width >= 43.9 && feelRect.height >= 43.9 && feelPreview.includes('360') && srpeRect.width >= 43.9 && srpeRect.height >= 43.9 && loadPreview.includes('315'),
         dualReadOk: v2Res.isV3 === false && v3Res.isV3 === true,
         dashVolumeCardOk: volText.includes('Volume Semanal') && volText.includes('10–20'),
@@ -1018,15 +1009,13 @@ async function run() {
         overflowDashV3
       };
     })()`);
-    assert.equal(wave8Audit.rirDefaultEmpty, true, '8.5 RIR must default to empty');
-    assert.equal(wave8Audit.rirChip44, true, '8.5 RIR chips must be >= 44x44px');
-    assert.equal(wave8Audit.rirToggleCycle, true, '8.5 RIR chips must toggle on and off cleanly');
+    assert.equal(wave8Audit.noPerSetRirChips, true, '8.5 Per-set RIR chips must NOT be rendered in hypertrophy UI');
     assert.equal(wave8Audit.finishModalWorks, true, '8.5 Session Finish modal must open with >=44px sRPE chips and live load preview');
     assert.equal(wave8Audit.dualReadOk, true, '8.4 Client must parse both v2 and v3 sync fixtures');
     assert.equal(wave8Audit.dashVolumeCardOk, true, '8.6 Dashboard must render Weekly Muscle Volume card');
     assert.equal(wave8Audit.dashSrpeCardOk, true, '8.7 Dashboard must render Foster sRPE Load card');
     assert.equal(wave8Audit.overflowDashV3, true, '8.x Dashboard must have zero horizontal overflow on 390px');
-    console.log('[PASS] E2E Onda 8 (8.4 dual-read v2/v3, 8.5 RIR chips + sRPE modal >=44px, 8.6 volume, 8.7 Foster sRPE)');
+    console.log('[PASS] E2E Onda 8 (8.4 dual-read v2/v3, 8.5 no per-set RIR + sRPE modal >=44px, 8.6 volume, 8.7 Foster sRPE)');
 
     // 3F. Onda 9 E2E: Mocked Web Bluetooth 0x180D/0x2A37 live HR session, HRR60 ("Medindo..." no countdown/audio), auto-fill, Weekly Rings, FRIEND 2022 & Morning Readiness
     const wave9Audit = await cdp.evalJS(`(async () => {

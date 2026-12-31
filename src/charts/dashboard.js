@@ -109,7 +109,7 @@ function setDashboardMachineFilter(machineName) {
   const hipCurr = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.currStart, ctx.currEnd);
   const hipPrev = filterByDateWindow(dashboardData.hypertrophySessions, 'dateISO', ctx.prevStart, ctx.prevEnd);
   renderDashboardHypertrophyCard(ctx.periodKey, hipCurr, hipPrev, ctx.labelComp, ctx.setTxt);
-  const hipRoot = document.getElementById('dashChartHip')?.closest('section') || document.getElementById('tab-dashboard');
+  const hipRoot = document.getElementById('dashChartHipertrofia')?.closest('section') || document.getElementById('view-dashboard');
   if (typeof safeCreateIcons === 'function') safeCreateIcons(hipRoot);
 }
 

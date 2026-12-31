@@ -75,7 +75,7 @@ function sessionsPerWeek_(dates) {
 
 /**
  * Pure context-event detector for Evolution curves (pauses, pace shifts, vagal alerts, load spikes, bio hydration/visceral).
- * @param {Array<{ dateISO: string, label: string, gapFromPrevDays?: number, tonnage?: number, weight?: number | null, visceral?: number | null }>} points
+ * @param {Array<{ firstISO?: string, dateISO: string, label: string, gapFromPrevDays?: number, tonnage?: number, weight?: number | null, visceral?: number | null }>} points
  * @param {{ domain: 'strength' | 'cardio' | 'bio', hiitSessions?: Array<HiitSession>, pauseThresholdDays?: number }} opts
  */
 function detectEvolutionContextEvents(points, opts) {
@@ -140,9 +140,16 @@ function detectEvolutionContextEvents(points, opts) {
   } else if (cfg.domain === 'cardio' && Array.isArray(cfg.hiitSessions) && cfg.hiitSessions.length) {
     const hiit = cfg.hiitSessions.filter(s => s && s.dateISO).slice().sort((a, b) => String(a.dateISO).localeCompare(String(b.dateISO)));
     const matchPointIdx = (/** @type {string} */ iso) => {
+      for (let idx = 0; idx < pts.length; idx++) {
+        const p = pts[idx];
+        const lo = p.firstISO || p.dateISO;
+        if (iso >= lo && iso <= p.dateISO) return idx;
+      }
       let bestIdx = -1, bestDist = 4;
       pts.forEach((p, idx) => {
-        const dist = Math.abs(daysBetweenISO_(iso, p.dateISO));
+        const dEnd = Math.abs(daysBetweenISO_(iso, p.dateISO));
+        const dStart = p.firstISO ? Math.abs(daysBetweenISO_(iso, p.firstISO)) : dEnd;
+        const dist = Math.min(dEnd, dStart);
         if (dist <= bestDist) { bestDist = dist; bestIdx = idx; }
       });
       return bestIdx;
@@ -182,7 +189,7 @@ function buildStrengthEvolutionSeries(hipCurr, selectedMachine, periodKey) {
     .sort((a, b) => String(a.dateISO).localeCompare(String(b.dateISO)));
   const machine = String(selectedMachine || '').trim();
   const est = (/** @type {string} */ m, /** @type {number} */ w, /** @type {number} */ r, /** @type {number | null | undefined} */ rir) =>
-    (w > 0 && r > 0) ? (typeof estimateExercise1RM === 'function' ? Number(estimateExercise1RM(m, w, r, rir)) || 0 : Number(estimate1RM(w, r, rir)) || 0) : 0;
+    r > 0 ? (typeof estimateExercise1RM === 'function' ? Number(estimateExercise1RM(m, w, r, rir)) || 0 : (w > 0 ? Number(estimate1RM(w, r, rir)) || 0 : 0)) : 0;
 
   if (machine) {
     const low = machine.toLowerCase();

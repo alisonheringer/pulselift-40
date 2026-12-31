@@ -538,4 +538,68 @@ export function register(test) {
     assert.ok(mapa.includes('src/charts/evolution-engine.js'), 'docs/MAPA.md must index src/charts/evolution-engine.js');
     assert.ok(mapa.includes('src/charts/evolution-svg.js'), 'docs/MAPA.md must index src/charts/evolution-svg.js');
   });
+
+  test('EVO.13: Regression guards for Evolution SVG scrubber hooks, monthly cardio events, 12m cardio verdict fallback, and bodyweight strength', () => {
+    const { sb } = loadEvolutionSandbox();
+
+    // 1. Evolution SVGs must emit .chart-scrubber-line and .chart-active-dot with data-ratio-y (no dead data-chart-crosshair)
+    const singleSvg = sb.buildSingleLineEvolutionSVG([
+      { label: '01/11', rawValue: 100, ewmaValue: 100, isPR: false, isEstimated: false },
+      { label: '08/11', rawValue: 105, ewmaValue: 103.2, isPR: true, isEstimated: false }
+    ], { chartId: 'hip', lineColor: '#FF5C85' });
+    assert.ok(singleSvg.includes('class="chart-scrubber-line" data-idx="0"'), 'Single-line Evolution SVG must emit .chart-scrubber-line');
+    assert.ok(singleSvg.includes('class="chart-active-dot" data-idx="1" data-ratio-y="'), 'Single-line Evolution SVG must emit .chart-active-dot with data-ratio-y');
+    assert.ok(!singleSvg.includes('data-chart-crosshair'), 'Dead data-chart-crosshair line must not remain');
+
+    const dualSvg = sb.buildDualTrendLinesSVG([
+      { label: '01/11', ewmaMuscleKg: 35.2, ewmaFatKg: 14.8, muscleKg: 35.2, fatKg: 14.8 },
+      { label: '08/11', ewmaMuscleKg: 35.6, ewmaFatKg: 14.3, muscleKg: 35.6, fatKg: 14.3 }
+    ], { chartId: 'bio' });
+    assert.ok(dualSvg.includes('class="chart-scrubber-line" data-idx="1"'), 'Dual-line Evolution SVG must emit .chart-scrubber-line');
+    assert.ok(dualSvg.includes('class="chart-active-dot" data-idx="1" data-ratio-y="'), 'Dual-line Evolution SVG must emit .chart-active-dot with data-ratio-y');
+    assert.ok(!dualSvg.includes('data-chart-crosshair'), 'Dead data-chart-crosshair line must not remain in dual SVG');
+
+    // 2. Monthly (12m) bucketed Cardio VO2 must preserve HIIT vagal/pace events >4 days earlier in the same month
+    const hiit12m = [
+      { dateISO: '2026-01-03', speedTiro: 11.0, fcFinal: 170, hrr60: 140, dropBpm: 30, notes: '[GVO2:48.0]' },
+      { dateISO: '2026-02-02', speedTiro: 11.6, fcFinal: 172, hrr60: 161, dropBpm: 11, notes: '[GVO2:48.2]' },
+      { dateISO: '2026-03-05', speedTiro: 11.6, fcFinal: 168, hrr60: 138, dropBpm: 30, notes: '[GVO2:49.0]' }
+    ];
+    const z212m = [
+      { dateISO: '2026-01-25', avgHr: 138, speed: 9.0, notes: '[GVO2:48.1]' },
+      { dateISO: '2026-02-26', avgHr: 138, speed: 9.1, notes: '[GVO2:48.5]' },
+      { dateISO: '2026-03-27', avgHr: 137, speed: 9.2, notes: '[GVO2:49.4]' }
+    ];
+    const cardio12m = cloneRealm(sb.buildCardioVo2EvolutionSeries(hiit12m, z212m, '12m', { birthYear: 1986, sex: 'male', maxHr: 185, restingHr: 55 }));
+    assert.equal(cardio12m.points.length, 3, '3 monthly buckets expected in 12m view');
+    assert.ok(cardio12m.events.some(e => e.kind === 'vagal' && e.index === 1), 'Vagal event on Feb 02 must match Feb bucket even when latest record is Feb 26');
+
+    // 3. Cardio 12m fallback in renderDashboardCardioEvolutionLens & ExecutiveStrip must pass historical HIIT/Z2 to computeCardioVerdict
+    sb.dashboardData.hiitSessions = hiit12m;
+    sb.dashboardData.z2Sessions = z212m;
+    const texts = {};
+    const setTxt = (id, txt) => { texts[id] = txt; };
+    sb.renderDashboardCardioEvolutionLens('30d', [], [], { z2Min: 134, z2Max: 147 }, setTxt);
+    assert.ok(String(texts.dashCardioSubVal || '').includes('3x 4x4 / 3x Z2'), 'Fallback Cardio lens must reflect historical session counts instead of 0x');
+    const verdictHtml = sb.document.getElementById('dashCardioVerdictArea').innerHTML;
+    assert.ok(!verdictHtml.includes('Sem 4x4'), 'Fallback Cardio verdict must use historical HIIT sessions rather than empty 30d window');
+
+    // 4. Strength Evolution must include bodyweight exercises logged with weight === 0 via estimateExercise1RM + Bio EWMA
+    sb.dashboardData.bioHistory = [{ date: '2026-10-01', weight: 80, muscle: 42, fat: 18 }];
+    const bwSessions = [
+      { dateISO: '2026-10-01', sets: [{ machine: 'Barra fixa', weight: 0, reps: 8, rir: 1 }] },
+      { dateISO: '2026-10-08', sets: [{ machine: 'Barra fixa', weight: 0, reps: 10, rir: 1 }] },
+      { dateISO: '2026-10-15', sets: [{ machine: 'Barra fixa', weight: 0, reps: 12, rir: 1 }] }
+    ];
+    const bwGeneral = cloneRealm(sb.buildStrengthEvolutionSeries(bwSessions, '', '30d'));
+    assert.equal(bwGeneral.points.length, 3, 'General strength evolution must include bodyweight sessions with weight=0');
+    assert.ok(bwGeneral.latestValue > 100, 'Increasing bodyweight reps must raise Relative Strength Index above 100');
+    const bwMachine = cloneRealm(sb.buildStrengthEvolutionSeries(bwSessions, 'Barra fixa', '30d'));
+    assert.equal(bwMachine.points.length, 3, 'Per-machine strength evolution must include Barra fixa with weight=0');
+    assert.ok(bwMachine.totalPRs >= 2, 'Increasing bodyweight reps from 8 -> 10 -> 12 must record PRs');
+
+    // 5. setDashboardMachineFilter must reference real DOM IDs (dashChartHipertrofia / view-dashboard)
+    const dashSrc = readSrc('src/charts/dashboard.js');
+    assert.ok(!dashSrc.includes('dashChartHip\'') && !dashSrc.includes('tab-dashboard'), 'dashboard.js must not reference nonexistent dashChartHip or tab-dashboard IDs');
+  });
 }

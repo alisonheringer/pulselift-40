@@ -93,8 +93,12 @@ function buildSingleLineEvolutionSVG(points, config) {
 
   const spline = buildMonotonicSplinePath(ewC);
   const area = n >= 2 ? buildMonotonicAreaPath(ewC, padT + plotH) : '';
+  let scrub = '';
   points.forEach((pt, i) => {
     const cx = rawC[i].x, cyR = rawC[i].y, cyE = ewC[i].y;
+    const rY = Math.max(0, Math.min(1, cyE / Math.max(1, h))).toFixed(3);
+    scrub += `<line class="chart-scrubber-line" data-idx="${i}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="#FFFFFF" stroke-dasharray="2 2" stroke-width="1.2" opacity="0" />`;
+    dots += `<circle class="chart-active-dot" data-idx="${i}" data-ratio-y="${rY}" cx="${cx.toFixed(1)}" cy="${cyE.toFixed(1)}" r="8" fill="${color}" fill-opacity="0.25" opacity="0" />`;
     dots += `<circle cx="${cx.toFixed(1)}" cy="${cyR.toFixed(1)}" r="3.4" fill="${pt.isEstimated ? '#000' : color}" stroke="${color}" stroke-width="1.8" opacity="0.85" />`;
     if (pt.isPR) {
       const r = 5.2;
@@ -112,7 +116,7 @@ function buildSingleLineEvolutionSVG(points, config) {
     hits += `<rect class="chart-hit-target cursor-pointer" data-idx="${i}" x="${Math.max(padL, cx - stepX / 2).toFixed(1)}" y="${padT}" width="${Math.max(18, stepX).toFixed(1)}" height="${plotH}" fill="transparent" />`;
   });
 
-  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 's')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Gráfico de evolução em linha única"><defs><linearGradient id="${escapeHtml(gradId)}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="${escapeHtml(color)}" stop-opacity="0.28" /><stop offset="100%" stop-color="${escapeHtml(color)}" stop-opacity="0.01" /></linearGradient></defs>${grid}${refSvg}${evSvg}${area ? `<path d="${area}" fill="url(#${escapeHtml(gradId)})" />` : ''}${n >= 2 ? `<path d="${spline}" fill="none" stroke="${escapeHtml(color)}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}<line data-chart-crosshair x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.45)" stroke-dasharray="3 3" stroke-width="1" class="hidden" />${xLbl}${hits}</svg></div>`;
+  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 's')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Gráfico de evolução em linha única"><defs><linearGradient id="${escapeHtml(gradId)}" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="${escapeHtml(color)}" stop-opacity="0.28" /><stop offset="100%" stop-color="${escapeHtml(color)}" stop-opacity="0.01" /></linearGradient></defs>${grid}${refSvg}${evSvg}${scrub}${area ? `<path d="${area}" fill="url(#${escapeHtml(gradId)})" />` : ''}${n >= 2 ? `<path d="${spline}" fill="none" stroke="${escapeHtml(color)}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}${xLbl}${hits}</svg></div>`;
 }
 
 /**
@@ -139,7 +143,7 @@ function buildDualTrendLinesSVG(points, config) {
   const mC = points.map((p, i) => ({ x: n === 1 ? padL + plotW / 2 : padL + (i + 0.5) * stepX, y: yFor(Number(p.ewmaMuscleKg)) }));
   const fC = points.map((p, i) => ({ x: mC[i].x, y: yFor(Number(p.ewmaFatKg)) }));
 
-  let grid = '', evSvg = '', dots = '', xLbl = '', hits = '';
+  let grid = '', evSvg = '', scrub = '', dots = '', xLbl = '', hits = '';
   [minY, (minY + maxY) / 2, maxY].forEach(v => {
     const yy = yFor(v).toFixed(1);
     grid += `<line x1="${padL}" y1="${yy}" x2="${w - padR}" y2="${yy}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 3" stroke-width="1" /><text x="${padL - 5}" y="${(yFor(v) + 3).toFixed(1)}" fill="#A1A1AA" font-size="9.5" font-family="SF Mono, monospace" text-anchor="end">${v.toFixed(1).replace('.', ',')}</text>`;
@@ -159,6 +163,9 @@ function buildDualTrendLinesSVG(points, config) {
   });
   points.forEach((pt, i) => {
     const cx = mC[i].x, yM = mC[i].y, yF = fC[i].y;
+    const rY = Math.max(0, Math.min(1, Math.min(yM, yF) / Math.max(1, h))).toFixed(3);
+    scrub += `<line class="chart-scrubber-line" data-idx="${i}" x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${(padT + plotH).toFixed(1)}" stroke="#FFFFFF" stroke-dasharray="2 2" stroke-width="1.2" opacity="0" />`;
+    dots += `<circle class="chart-active-dot" data-idx="${i}" data-ratio-y="${rY}" cx="${cx.toFixed(1)}" cy="${yM.toFixed(1)}" r="7.5" fill="#30D158" fill-opacity="0.25" opacity="0" /><circle class="chart-active-dot" data-idx="${i}" data-ratio-y="${rY}" cx="${cx.toFixed(1)}" cy="${yF.toFixed(1)}" r="7.5" fill="#FF5C85" fill-opacity="0.25" opacity="0" />`;
     dots += `<circle cx="${cx.toFixed(1)}" cy="${yM.toFixed(1)}" r="3.2" fill="#30D158" stroke="#000" stroke-width="1.4" /><circle cx="${cx.toFixed(1)}" cy="${yF.toFixed(1)}" r="3.2" fill="#FF5C85" stroke="#000" stroke-width="1.4" />`;
     if (i === n - 1) {
       const mY = Math.max(11, Math.min(h - padB - 4, Math.abs(yM - yF) < 16 ? (yM <= yF ? yM - 10 : yM + 14) : yM - 8));
@@ -174,7 +181,7 @@ function buildDualTrendLinesSVG(points, config) {
     hits += `<rect class="chart-hit-target cursor-pointer" data-idx="${i}" x="${Math.max(padL, cx - stepX / 2).toFixed(1)}" y="${padT}" width="${Math.max(18, stepX).toFixed(1)}" height="${plotH}" fill="transparent" />`;
   });
 
-  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 'bio')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Tendência de músculo e gordura em kg">${grid}${evSvg}${n >= 2 ? `<path d="${buildMonotonicSplinePath(mC)}" fill="none" stroke="#30D158" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /><path d="${buildMonotonicSplinePath(fC)}" fill="none" stroke="#FF5C85" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}<line data-chart-crosshair x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.45)" stroke-dasharray="3 3" stroke-width="1" class="hidden" />${xLbl}${hits}</svg></div>`;
+  return `<div class="relative w-full h-full flex items-center justify-center" data-evo-chart="${escapeHtml(cfg.chartId || 'bio')}"><div data-chart-tooltip class="hidden pointer-events-none absolute top-2 left-2 z-20 bg-black/90 border border-white/15 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-200 shadow-lg max-w-[85%]"></div><svg viewBox="0 0 ${w} ${h}" class="w-full h-full overflow-visible" role="img" aria-label="Tendência de músculo e gordura em kg">${grid}${evSvg}${scrub}${n >= 2 ? `<path d="${buildMonotonicSplinePath(mC)}" fill="none" stroke="#30D158" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" /><path d="${buildMonotonicSplinePath(fC)}" fill="none" stroke="#FF5C85" stroke-width="2.4" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round" />` : ''}${dots}${xLbl}${hits}</svg></div>`;
 }
 
 /**
@@ -185,9 +192,14 @@ function renderDashboardExecutiveStrip(periodKey, hipCurr, hiitCurr, z2Curr, bio
   const p = getUserProfile();
   const hSrc = hipCurr.length ? hipCurr : (dashboardData.hypertrophySessions || []);
   const hV = computeStrengthVerdict(buildStrengthEvolutionSeries(hSrc, '', periodKey), hSrc, dashboardData.hypertrophySessions || [], '');
-  let cSer = buildCardioVo2EvolutionSeries(hiitCurr, z2Curr, periodKey, p);
-  if (!cSer.points.length) cSer = buildCardioVo2EvolutionSeries(dashboardData.hiitSessions || [], dashboardData.z2Sessions || [], '12m', p);
-  const cV = computeCardioVerdict(cSer, hiitCurr, z2Curr, p);
+  let cHiit = hiitCurr, cZ2 = z2Curr;
+  let cSer = buildCardioVo2EvolutionSeries(cHiit, cZ2, periodKey, p);
+  if (!cSer.points.length) {
+    cHiit = dashboardData.hiitSessions || [];
+    cZ2 = dashboardData.z2Sessions || [];
+    cSer = buildCardioVo2EvolutionSeries(cHiit, cZ2, '12m', p);
+  }
+  const cV = computeCardioVerdict(cSer, cHiit, cZ2, p);
   const bSrc = bioCurr.length ? bioCurr : (dashboardData.bioHistory || []);
   const bV = computeBodyRecompVerdict(buildBodyRecompEvolutionSeries(bSrc, periodKey), bSrc, p);
 
@@ -258,16 +270,22 @@ function renderDashboardHipEvolutionLens(periodKey, hipCurr, selectedMachine, se
  */
 function renderDashboardCardioEvolutionLens(periodKey, hiitCurr, z2Curr, zones, setTxt) {
   const p = getUserProfile();
-  let ser = buildCardioVo2EvolutionSeries(hiitCurr, z2Curr, periodKey, p), usedFull = false;
-  if (!ser.points.length) { ser = buildCardioVo2EvolutionSeries(dashboardData.hiitSessions || [], dashboardData.z2Sessions || [], '12m', p); usedFull = ser.points.length > 0; }
-  const ver = computeCardioVerdict(ser, hiitCurr, z2Curr, p);
+  let cHiit = hiitCurr, cZ2 = z2Curr;
+  let ser = buildCardioVo2EvolutionSeries(cHiit, cZ2, periodKey, p), usedFull = false;
+  if (!ser.points.length) {
+    cHiit = dashboardData.hiitSessions || [];
+    cZ2 = dashboardData.z2Sessions || [];
+    ser = buildCardioVo2EvolutionSeries(cHiit, cZ2, '12m', p);
+    usedFull = ser.points.length > 0;
+  }
+  const ver = computeCardioVerdict(ser, cHiit, cZ2, p);
   const pre = ser.source === 'estimated' ? '~' : '', pct = ser.friend?.available ? ser.friend.percentile : null;
   setTxt('dashCardioCardTitle', 'Cardio • Evolução do Fôlego (VO2)');
   setTxt('dashCardioMainVal', ser.latestVo2 !== null ? `${pre}${fmtBr_(ser.latestVo2)} ml/kg` : 'Sem VO2');
   const sub = [];
   if (ser.peakVo2 !== null) sub.push(`Pico: ${fmtBr_(ser.peakVo2)}`);
   if (pct !== null) sub.push(pct >= 55 ? `Top ${Math.max(1, 100 - pct)}%` : `P${pct} FRIEND`);
-  sub.push(`${hiitCurr.length}x 4x4 / ${z2Curr.length}x Z2`);
+  sub.push(`${cHiit.length}x 4x4 / ${cZ2.length}x Z2`);
   setTxt('dashCardioSubVal', sub.join(' • '));
   setTxt('dashCardioDeltaBadge', ser.deltaEwma !== null ? `${fmtSgn_(ser.deltaEwma)} ml/kg${usedFull ? ' (hist.)' : ' (EWMA)'}` : ver.badge);
   setTxt('dashCardioAxisLabel', ser.granularityLabel);
@@ -289,7 +307,7 @@ function renderDashboardCardioEvolutionLens(periodKey, hiitCurr, z2Curr, zones, 
     }), { readoutId: 'dashCardioLiveReadout' });
   }
   const al = document.getElementById('dashAlertsCardio');
-  const z2c = typeof summarizeZone2Compliance === 'function' ? summarizeZone2Compliance(z2Curr, p) : null;
+  const z2c = typeof summarizeZone2Compliance === 'function' ? summarizeZone2Compliance(cZ2, p) : null;
   if (al) al.innerHTML = renderAlertBoxesHTML(z2c?.validCount && z2c.thresholdCount > 0 ? [{ tone: 'amber', icon: 'wind', title: `${z2c.thresholdCount} corrida(s) passaram da Zona 2`, text: `Mantenha rodagens leves entre ${zones.z2Min} e ${zones.z2Max} bpm.` }] : []);
 }
 

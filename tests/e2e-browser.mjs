@@ -173,38 +173,68 @@ async function dispatchCdpEscape(cdp) {
   await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27, nativeVirtualKeyCode: 27 });
 }
 
+/**
+ * Spawn headless Chrome with CI-hardened flags and retry once on cold-start CDP timeout.
+ * @param {string} browserPath
+ * @param {string} baseUserDataDir
+ */
+async function launchChromeWithRetry(browserPath, baseUserDataDir) {
+  const timeoutMs = process.env.CI ? 25000 : 18000;
+  let lastErr = /** @type {Error | null} */ (null);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const cdpPort = await getFreePort();
+    const attemptDir = path.join(baseUserDataDir, `p${attempt}`);
+    fs.mkdirSync(attemptDir, { recursive: true });
+    const spawnEnv = { ...process.env };
+    if (spawnEnv.DBUS_SESSION_BUS_ADDRESS !== undefined) {
+      delete spawnEnv.DBUS_SESSION_BUS_ADDRESS;
+    }
+    let chromeStderr = '';
+    const chrome = spawn(browserPath, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-gpu',
+      '--disable-dev-shm-usage',
+      '--disable-extensions',
+      '--disable-background-networking',
+      '--disable-default-apps',
+      '--disable-sync',
+      '--disable-component-update',
+      '--metrics-recording-only',
+      '--mute-audio',
+      '--disable-features=Translate',
+      '--no-first-run',
+      '--no-default-browser-check',
+      '--remote-debugging-address=127.0.0.1',
+      `--remote-debugging-port=${cdpPort}`,
+      `--user-data-dir=${attemptDir}`,
+      'about:blank'
+    ], { stdio: ['ignore', 'ignore', 'pipe'], env: spawnEnv });
+    if (chrome.stderr) chrome.stderr.on('data', (chunk) => { chromeStderr += String(chunk); });
+
+    try {
+      const targets = await waitForJson(`http://127.0.0.1:${cdpPort}/json/list`, timeoutMs);
+      return { chrome, targets };
+    } catch (waitErr) {
+      const msg = waitErr instanceof Error ? waitErr.message : String(waitErr);
+      lastErr = new Error(`${msg} (attempt ${attempt}/2) | browser stderr: ${chromeStderr.slice(0, 400)}`);
+      try { chrome.kill('SIGKILL'); } catch (e) {}
+    }
+  }
+  throw lastErr || new Error('Failed to launch headless Chrome');
+}
+
 async function run() {
   const browserPath = findBrowserBinary();
   const httpPort = await getFreePort();
-  const cdpPort = await getFreePort();
   const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pl40-e2e-'));
 
   const server = await startStaticServer(httpPort);
-  let chromeStderr = '';
-  const chrome = spawn(browserPath, [
-    '--headless=new',
-    '--no-sandbox',
-    '--disable-gpu',
-    '--disable-dev-shm-usage',
-    '--disable-extensions',
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--remote-debugging-address=127.0.0.1',
-    `--remote-debugging-port=${cdpPort}`,
-    `--user-data-dir=${userDataDir}`,
-    'about:blank'
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
-  if (chrome.stderr) chrome.stderr.on('data', (chunk) => { chromeStderr += String(chunk); });
+  const { chrome, targets } = await launchChromeWithRetry(browserPath, userDataDir);
 
   /** @type {CDPClient | null} */
   let cdp = null;
   try {
-    let targets;
-    try {
-      targets = await waitForJson(`http://127.0.0.1:${cdpPort}/json/list`, 12000);
-    } catch (waitErr) {
-      throw new Error(`${waitErr.message} | browser stderr: ${chromeStderr.slice(0, 400)}`);
-    }
     const pageTarget = targets.find(t => t.type === 'page') || targets[0];
     assert.ok(pageTarget && pageTarget.webSocketDebuggerUrl, 'No CDP page target found');
 
@@ -526,6 +556,28 @@ async function run() {
       );
       results.dashEvoOverflow = document.documentElement.scrollWidth <= window.innerWidth;
 
+      // Verify Evolution default charts activate .chart-scrubber-line, .chart-active-dot and tooltip
+      const evoHipHit = document.querySelector('#dashChartHipertrofia .chart-hit-target[data-idx="1"]');
+      const evoBioHit = document.querySelector('#dashChartBio .chart-hit-target[data-idx="2"]');
+      if (evoHipHit) evoHipHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      if (evoBioHit) evoBioHit.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      const evoHipScrub = document.querySelector('#dashChartHipertrofia .chart-scrubber-line[data-idx="1"]');
+      const evoHipDot = document.querySelector('#dashChartHipertrofia .chart-active-dot[data-idx="1"]');
+      const evoHipTip = document.querySelector('#dashChartHipertrofia [data-chart-tooltip]');
+      const evoBioScrub = document.querySelector('#dashChartBio .chart-scrubber-line[data-idx="2"]');
+      const evoBioDots = [...document.querySelectorAll('#dashChartBio .chart-active-dot[data-idx="2"]')];
+      const evoBioTip = document.querySelector('#dashChartBio [data-chart-tooltip]');
+      results.evoScrubberActive = Boolean(
+        evoHipScrub?.getAttribute('opacity') === '0.9'
+        && evoHipDot?.getAttribute('opacity') === '1'
+        && Number.isFinite(Number(evoHipDot?.getAttribute('data-ratio-y')))
+        && evoHipTip && !evoHipTip.classList.contains('hidden')
+        && evoBioScrub?.getAttribute('opacity') === '0.9'
+        && evoBioDots.length === 2
+        && evoBioDots.every(d => d.getAttribute('opacity') === '1')
+        && evoBioTip && !evoBioTip.classList.contains('hidden')
+      );
+
       // Switch to Technical lenses and verify persistence in localStorage snapshot
       setDashboardHipLens('tech');
       setDashboardCardioLens('4x4');
@@ -720,6 +772,7 @@ async function run() {
     assert.equal(flowCheck.radarPolygonRendered, true, 'Bento 6-Axis Biomechanical Radar must render');
     assert.equal(flowCheck.execStripRendered, true, 'Top Executive 3-pill summary strip must render');
     assert.equal(flowCheck.evoDefaultLensesRendered, true, 'All 3 Dashboard cards must open on Evolution lens with verdicts, human rings line, load details accordion and humanized Longevity 40+ pills');
+    assert.equal(flowCheck.evoScrubberActive, true, 'Evolution default SVG charts must activate scrubber line, active dots with data-ratio-y, and tooltip on inspect');
     assert.equal(flowCheck.lensesPersistedInSnapshot, true, 'Selected Dashboard lenses must persist in localStorage snapshot');
     assert.equal(flowCheck.dashEvoOverflow, true, 'Zero horizontal overflow on Dashboard Evolution view');
     assert.equal(flowCheck.hipTooltipActive, true, 'Hipertrofia SVG tooltip must open with 11/11 and tonnage');
@@ -1222,6 +1275,7 @@ async function run() {
   } finally {
     if (cdp) cdp.close();
     try { chrome.kill(); } catch (e) {}
+    try { chrome.kill('SIGKILL'); } catch (e) {}
     server.close();
     try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (e) {}
   }

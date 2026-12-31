@@ -41,8 +41,8 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/ui/history.js` | 509 | `openCloudHistoryModal` (`L107`), `renderCloudHistoryModalList` (`L304`), `saveEditHistoryRecord` (`L384`), `requestDeleteHistoryRecord` (`L443`) |
 | `src/charts/bento.js` | 439 | `buildReadinessRingWidgetHTML` (`L12`), `computeConsistencyHeatmapData` (`L107`), `computeBiomechanicalRadarData` (`L281`), `buildBiomechanicalRadarSVG` (`L330`) |
 | `src/charts/svg-engine.js` | 1110 | `buildMonotonicSplinePath` (`L62`), `buildDualComboChartSVG` (`L447`), `buildZone2LensChartSVG` (`L593`), `buildBioKgEwmaChartSVG` (`L906`), `buildMachineDrilldownSeries` (`L1054`) |
-| `src/charts/evolution-engine.js` | 686 | `resolveSmartPeriodBuckets` (`L17`), `detectEvolutionContextEvents` (`L81`), `buildStrengthEvolutionSeries` (`L180`), `buildCardioVo2EvolutionSeries` (`L357`), `buildBodyRecompEvolutionSeries` (`L482`), `buildHumanLongevitySummary` (`L626`) |
-| `src/charts/evolution-svg.js` | 396 | `buildSingleLineEvolutionSVG` (`L43`), `buildDualTrendLinesSVG` (`L123`), `renderDashboardExecutiveStrip` (`L184`), `renderDashboardLoadHumanCard` (`L333`), `renderDashboardLongevityHumanCard` (`L356`) |
+| `src/charts/evolution-engine.js` | 693 | `resolveSmartPeriodBuckets` (`L17`), `detectEvolutionContextEvents` (`L81`), `buildStrengthEvolutionSeries` (`L187`), `buildCardioVo2EvolutionSeries` (`L364`), `buildBodyRecompEvolutionSeries` (`L489`), `buildHumanLongevitySummary` (`L633`) |
+| `src/charts/evolution-svg.js` | 414 | `buildSingleLineEvolutionSVG` (`L43`), `buildDualTrendLinesSVG` (`L127`), `renderDashboardExecutiveStrip` (`L191`), `renderDashboardLoadHumanCard` (`L351`), `renderDashboardLongevityHumanCard` (`L374`) |
 | `src/charts/dashboard.js` | 831 | `renderDashboardBentoCockpit` (`L260`), `renderDashboardHypertrophyCard` (`L436`), `renderDashboard` (`L786`) |
 | `src/charts/dashboard-cards.js` | 775 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
 | `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
@@ -66,7 +66,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
 | `scripts/generate-mapa.mjs` | 481 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
-| `tests/e2e-browser.mjs` | 1234 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
+| `tests/e2e-browser.mjs` | 1288 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
 | `tests/unit/03-pwa-and-ui.mjs` | 321 | Suite unitaria ASCII puro (5 teste(s)) |
@@ -92,7 +92,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/23-v2-wave1-foundation-fixes.mjs` | 122 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/24-v2-wave2-intelligence-digest.mjs` | 197 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
-| `tests/unit/26-dashboard-evolution.mjs` | 542 | Suite unitaria ASCII puro (12 teste(s)) |
+| `tests/unit/26-dashboard-evolution.mjs` | 606 | Suite unitaria ASCII puro (13 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

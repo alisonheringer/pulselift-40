@@ -32,7 +32,7 @@ Especificação viva do produto e contratos imutáveis. Para o histórico de ond
 5. **Exercícios (Catálogo Biomecânico):** CRUD completo com `"Desfazer"` de 6 s, mapa explícito por grupo muscular (incluindo `Braços` e `Panturrilha`), tags editáveis, badge de PR histórico e atalho em 1 toque para o Drill-Down no Dashboard.
 
 ## 4. Contrato Real do Google Sheets (`SCHEMA_PL40` v3.0.0)
-Planilha alvo: `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`)
+Planilha alvo: `Impedancia` (ID configurado exclusivamente em `ScriptProperties.SPREADSHEET_ID`)
 Fonte única: [src/data/schema.js](../src/data/schema.js) sincronizada automaticamente em [apps-script/Code.gs](../apps-script/Code.gs) por `scripts/sync-schema.mjs` durante `npm run build`. Modelo detalhado em [docs/TEMPLATE_SCHEMA_V3.md](TEMPLATE_SCHEMA_V3.md).
 
 Layout **v3.0.0** (1 aba por tabela, cabeçalho na linha 1, dados na linha 2, coluna `A` = `id` UUID com *upsert* por `id` e escrita em lote `{ rows: { tabela: [...] } }` sob `LockService`):

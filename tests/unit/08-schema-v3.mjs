@@ -226,7 +226,7 @@ export function register(test) {
   // 8.3 Reversible migration migrateToV3_ (dryRun default, backup + copy, 1:1 counts, legacy preserved)
   test('Onda 8 (8.3): migrateToV3_ dryRun makes zero mutations, full migration preserves 1:1 data and legacy tabs', () => {
     const gsCode = readSrc('apps-script/Code.gs');
-    const scriptProps = { API_TOKEN: 'tok-mig' };
+    const scriptProps = { API_TOKEN: 'tok-mig', SPREADSHEET_ID: 'sheet-mig-test', BACKUP_FOLDER_ID: 'backup-mig-test' };
     const madeCopies = [];
 
     const treinosRows = new Array(11).fill(null).map(() => new Array(24).fill(''));

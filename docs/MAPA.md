@@ -45,17 +45,17 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/charts/evolution-svg.js` | 414 | `buildSingleLineEvolutionSVG` (`L43`), `buildDualTrendLinesSVG` (`L127`), `renderDashboardExecutiveStrip` (`L191`), `renderDashboardLoadHumanCard` (`L351`), `renderDashboardLongevityHumanCard` (`L374`) |
 | `src/charts/dashboard.js` | 831 | `renderDashboardBentoCockpit` (`L260`), `renderDashboardHypertrophyCard` (`L436`), `renderDashboard` (`L786`) |
 | `src/charts/dashboard-cards.js` | 775 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
-| `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (93L), `icon.svg` + PNGs (`180/192/512`) |
+| `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (109L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
 
 | Arquivo | Linhas | Ancoras Principais |
 | :--- | :---: | :--- |
-| `apps-script/Code.gs` | 3167 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L357`), `coerceRowForTable_` (`L459`), `doGet` (`L1462`), `handleSyncRead_` (`L1191`), `doPost` (`L1479`) |
-| `gas-src/01-schema-config.gs` | 421 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
+| `apps-script/Code.gs` | 3247 | `SCHEMA_PL40` (`L5`), `isAuthorized_` (`L362`), `coerceRowForTable_` (`L524`), `doGet` (`L1527`), `handleSyncRead_` (`L1256`), `doPost` (`L1544`) |
+| `gas-src/01-schema-config.gs` | 486 | Fonte modular GAS: `SCHEMA_PL40`, auth fail-closed, prefs e helpers de data/formula |
 | `gas-src/02-storage-v3.gs` | 396 | Fonte modular GAS: storage v3 (`upsert`, `update`, `delete`, `batchDeleteRows` atomico) |
 | `gas-src/03-sync-and-migration.gs` | 638 | Fonte modular GAS: `handleSyncReadV3_`, leitura v2 legada e `migrateToV3_` |
-| `gas-src/04-handlers.gs` | 566 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
+| `gas-src/04-handlers.gs` | 581 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
 | `gas-src/05-dashboard-and-backup.gs` | 548 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce`, backup semanal e digest |
 | `gas-src/06-garmin-sync.gs` | 590 | Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h) |
 | `scripts/build.mjs` | 264 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L112`), `build` (`L114`) |
@@ -93,6 +93,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/24-v2-wave2-intelligence-digest.mjs` | 197 | Suite unitaria ASCII puro (3 teste(s)) |
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/26-dashboard-evolution.mjs` | 606 | Suite unitaria ASCII puro (13 teste(s)) |
+| `tests/unit/27-security-hardening.mjs` | 372 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

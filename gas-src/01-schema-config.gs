@@ -185,9 +185,14 @@ var SCHEMA_PL40 = {
 };
 // <SCHEMA_PL40:END>
 
-var FALLBACK_SPREADSHEET_ID = '1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg';
-var FALLBACK_BACKUP_FOLDER_ID = '1MHoPaV5hY2wtdUGPoc_MKgkXvGOfB44c';
-var FALLBACK_GARMIN_FOLDER_ID = '1D4UMHSS0GgH7uRB_gBZ4Ivt3HWXy2YVv';
+var FALLBACK_SPREADSHEET_ID = '';
+var FALLBACK_BACKUP_FOLDER_ID = '';
+var FALLBACK_GARMIN_FOLDER_ID = '';
+var API_ENABLED_PROP_KEY = 'PL40_API_ENABLED';
+var MAX_POST_PAYLOAD_BYTES = 131072;
+var AUTH_FAIL_WINDOW_SEC = 300;
+var AUTH_FAIL_MAX_ATTEMPTS = 15;
+var AUTH_FAIL_CACHE_KEY = 'pl40_auth_fail_count';
 var USER_PREFS_PROP_KEY = 'PL40_USER_PREFS_V1';
 var GARMIN_SYNC_WATERMARK_PROP_KEY = 'PL40_GARMIN_LAST_SYNC_MS';
 var SCHEMA_VERSION_PROP_KEY = 'SCHEMA_VERSION';
@@ -357,6 +362,66 @@ function isAuthorized_(providedToken) {
   var provided = String(providedToken || '').trim();
   if (!provided) return false;
   return constantTimeEqual_(provided, expected);
+}
+
+function isApiEnabled_() {
+  try {
+    var val = PropertiesService.getScriptProperties().getProperty(API_ENABLED_PROP_KEY);
+    if (val === null || val === undefined) return true;
+    var normalized = String(val).trim().toLowerCase();
+    if (normalized === '0' || normalized === 'false') return false;
+  } catch (e) {}
+  return true;
+}
+
+function getAuthFailureCount_() {
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+      return 0;
+    }
+    var cache = CacheService.getScriptCache();
+    if (!cache || typeof cache.get !== 'function') return 0;
+    var raw = cache.get(AUTH_FAIL_CACHE_KEY);
+    var count = parseInt(String(raw || '0'), 10);
+    return (isFinite(count) && count > 0) ? count : 0;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function isAuthRateLimited_() {
+  return getAuthFailureCount_() >= AUTH_FAIL_MAX_ATTEMPTS;
+}
+
+function recordAuthFailure_() {
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+      return 0;
+    }
+    var cache = CacheService.getScriptCache();
+    if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') return 0;
+    var current = parseInt(String(cache.get(AUTH_FAIL_CACHE_KEY) || '0'), 10);
+    var next = ((isFinite(current) && current > 0) ? current : 0) + 1;
+    cache.put(AUTH_FAIL_CACHE_KEY, String(next), AUTH_FAIL_WINDOW_SEC);
+    return next;
+  } catch (e) {
+    return 0;
+  }
+}
+
+function clearAuthFailures_() {
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+      return;
+    }
+    var cache = CacheService.getScriptCache();
+    if (!cache) return;
+    if (typeof cache.remove === 'function') {
+      cache.remove(AUTH_FAIL_CACHE_KEY);
+    } else if (typeof cache.put === 'function') {
+      cache.put(AUTH_FAIL_CACHE_KEY, '0', 1);
+    }
+  } catch (e) {}
 }
 
 function jsonOutput_(obj) {

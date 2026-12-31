@@ -19,14 +19,29 @@ function doPost(e) {
   var lock = LockService.getScriptLock();
   var lockAcquired = false;
   try {
+    if (!isApiEnabled_()) {
+      return jsonOutput_({ status: 'error', code: 'API_DISABLED', message: 'API temporariamente desabilitada.' });
+    }
+
     if (!e || !e.postData || !e.postData.contents) {
       return jsonOutput_({ status: 'error', code: 'EMPTY_BODY', message: 'Corpo da requisicao vazio.' });
     }
 
-    var data = JSON.parse(e.postData.contents);
-    if (!isAuthorized_(data.token)) {
+    var rawContents = String(e.postData.contents);
+    if (rawContents.length > MAX_POST_PAYLOAD_BYTES || getUtf8ByteLength_(rawContents) > MAX_POST_PAYLOAD_BYTES) {
+      return jsonOutput_({ status: 'error', code: 'PAYLOAD_TOO_LARGE', message: 'Payload excede limite seguro.' });
+    }
+
+    if (isAuthRateLimited_()) {
+      return jsonOutput_({ status: 'error', code: 'RATE_LIMITED', message: 'Muitas tentativas invalidas. Aguarde alguns minutos.' });
+    }
+
+    var data = JSON.parse(rawContents);
+    if (!data || typeof data !== 'object' || !isAuthorized_(data.token)) {
+      recordAuthFailure_();
       return jsonOutput_({ status: 'error', code: 'UNAUTHORIZED', message: 'Token invalido.' });
     }
+    clearAuthFailures_();
 
     if (data.action === 'sync') {
       return handleSyncRead_(data.since);

@@ -46,6 +46,19 @@ sw.addEventListener('activate', (event) => {
   );
 });
 
+/**
+ * Normaliza a chave de cache para evitar explosao do Cache Storage por query strings (?v=...).
+ * @param {Request} req
+ * @param {URL} url
+ * @returns {string}
+ */
+function getNormalizedCacheKey(req, url) {
+  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')) {
+    return './index.html';
+  }
+  return `${url.origin}${url.pathname}`;
+}
+
 sw.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -57,31 +70,34 @@ sw.addEventListener('fetch', (event) => {
   }
 
   const isSameOrigin = url.origin === sw.location.origin;
+  if (!isSameOrigin) return;
+
+  const cacheKey = getNormalizedCacheKey(req, url);
 
   // Network-first com timeout de 3s para navegacoes HTML da mesma origem (so cacheia se res.ok)
-  if (req.mode === 'navigate' || (isSameOrigin && (url.pathname.endsWith('/index.html') || url.pathname.endsWith('/')))) {
+  if (cacheKey === './index.html') {
     event.respondWith(
       fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')).then((fallback) => fallback || new Response('', { status: 503, statusText: 'Offline' })))
+        .catch(() => caches.match(cacheKey).then((fallback) => fallback || new Response('', { status: 503, statusText: 'Offline' })))
     );
     return;
   }
 
-  // Stale-while-revalidate para ativos locais do app offline-first (so cacheia se res.ok)
+  // Stale-while-revalidate para ativos locais do app offline-first com chave normalizada (sem query string)
   event.respondWith(
-    caches.match(req).then((cached) => {
+    caches.match(cacheKey).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }
           return res;
         })

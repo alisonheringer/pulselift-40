@@ -13,7 +13,7 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 | **A.3** | **Dashboard Bento Cockpit OLED** | Score Evolutivo `0–100` + Bottom Sheet dos 4 sistemas, Heatmap 12 semanas, Radar Biomecânico 6 eixos, splines monotônicas Fritsch–Carlson, *Touch Scrubbing* 1:1 com `setPointerCapture`, Lente Dupla (`4x4 / Zona 2` e `% / kg+Visceral`) e Drill-Down por máquina. |
 | **A.4** | **Governança & Arquivamento** | Histórico v0/v1 preservado em `docs/archive/` (fora da leitura padrão) e `AGENTS.md` + `docs/GOVERNANCE.md` consolidados na Onda 0. |
 | **B.1** | **Build Zero-CDN & Mobile-Native** | `dist/index.html` 100% autônomo (CSS compilado + SVGs Lucide usados inline, zero `cdn.tailwindcss.com` e `unpkg.com`) + `font-size: 16px` em `pointer: coarse`, `inputmode`, `:hover` gated em `(hover: hover) and (pointer: fine)` e `prefers-reduced-motion`. |
-| **B.2** | **Auditoria de Fonte Primária** | Auditar a planilha real `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`) via `gsheets readonly` antes da Onda 2 para calibrar pesos sobre séries reais (se bloqueada por permissão, calibrar auto-adaptativamente e reportar). |
+| **B.2** | **Auditoria de Fonte Primária** | Auditar a planilha real `Impedancia` (`ScriptProperties.SPREADSHEET_ID`) via `gsheets readonly` antes da Onda 2 para calibrar pesos sobre séries reais (se bloqueada por permissão, calibrar auto-adaptativamente e reportar). |
 | **B.3** | **Modularidade & Web Specs** | Módulos dedicados `src/core/physiology.js` e motor SVG 2.0 em `src/charts/`, precedidos de consulta ao `modern-web-guidance` antes da Onda 1. |
 | **B.4** | **Tripla Prova de Qualidade** | (1) `scripts/test.mjs` (ASCII puro, `<= 1.300` linhas/arquivo, `SCHEMA_PL40`, 7 proibições, 96 funções, matemática fisiológica); (2) `tests/e2e-browser.mjs` 100% offline (`390x844` e `1280x800`); (3) Lighthouse Performance/A11y via Chrome DevTools MCP. |
 | **B.5** | **Automação Cloud (`Code.gs`)** | Enriquecer `fixSheetFormulasOnce()` em `apps-script/Code.gs` na Onda 4 com os novos KPIs (`Massa Magra kg`, `EF Zona 2`, `PRs`) sem alterar nenhuma coluna de `SCHEMA_PL40`. Deploy somente via CI após `git push` aprovado. |
@@ -64,7 +64,7 @@ Roadmap arquitetural travado (100% Opção 1) para evoluir o **PulseLift 40** pa
 - [x] Aceite: `npm run verify` + `npm run test:e2e` 100% offline sem requisições externas, zero overflow em `390x844` e `1280x800`.
 
 ### Onda 2 — Synapse Physiology Engine & Perfil Local
-- [x] Pré-voo B.2: testar leitura `gsheets readonly` na planilha `Impedancia` (`1Zs3NdqMbK1bcUdnAdmyov8kLkPzQlblV0ISLWox8qQg`).
+- [x] Pré-voo B.2: testar leitura `gsheets readonly` na planilha `Impedancia` (`ScriptProperties.SPREADSHEET_ID`).
 - [x] Criar `src/core/physiology.js` (EWMA, FFMI, Razão M/F, Score 0–100 + Bottom Sheet, Dupla Progressão `<40 kg` vs `>=40 kg`, 3º Anel relativo, VO2 operacional ACSM 1%, EF Zona 2 + Cartão de Decisão).
 - [x] Adicionar Perfil Antropométrico/Cardíaco no modal de configuração e no Backup JSON (sem `API_TOKEN`).
 - [x] Aceite: novos testes unitários matemáticos em `scripts/test.mjs` (ASCII puro) + `npm run verify` 100% verde.

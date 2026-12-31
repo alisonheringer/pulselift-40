@@ -1,0 +1,33 @@
+{
+  // Cloudflare Workers + Static Assets — PulseLift 40 (Onda M1: hospedagem estatica + Access)
+  // Documentacao: https://developers.cloudflare.com/workers/wrangler/configuration/
+  "name": "pulselift-40",
+  "main": "./worker/index.js",
+  "compatibility_date": "2026-12-31",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/*",
+      "!/icon.svg",
+      "!/icon-180.png",
+      "!/icon-192.png",
+      "!/icon-512.png"
+    ]
+  },
+  // Workers Free impoe teto rigido de 10 ms de CPU e rejeita limits.cpu_ms customizado no deploy (Error 100328).
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.2
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

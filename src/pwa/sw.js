@@ -59,13 +59,44 @@ function getNormalizedCacheKey(req, url) {
   return `${url.origin}${url.pathname}`;
 }
 
+/**
+ * Garante que apenas respostas 200 da mesma origem (nunca redirects/HTML do Cloudflare Access) entrem no cache.
+ * @param {Response | null | undefined} res
+ * @param {string} cacheKey
+ * @returns {boolean}
+ */
+function isCacheableSameOriginResponse(res, cacheKey) {
+  if (!res || !res.ok || res.status !== 200) return false;
+  if (res.redirected) return false;
+  if (res.type && res.type !== 'basic' && res.type !== 'default') return false;
+  if (res.url) {
+    try {
+      const finalUrl = new URL(res.url);
+      if (finalUrl.origin !== sw.location.origin) return false;
+      if (finalUrl.pathname.startsWith('/cdn-cgi/')) return false;
+    } catch {
+      return false;
+    }
+  }
+  if (cacheKey === './index.html' && res.headers && typeof res.headers.get === 'function') {
+    const contentType = String(res.headers.get('content-type') || '').toLowerCase();
+    if (contentType && !contentType.includes('text/html')) return false;
+  }
+  return true;
+}
+
 sw.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  // Nunca faz cache de APIs do Google Apps Script ou Google Sheets
-  if (url.hostname.includes('script.google.com') || url.hostname.includes('script.googleusercontent.com') || url.hostname.includes('docs.google.com')) {
+  // Nunca faz cache de APIs do Google Apps Script, Google Sheets ou endpoints internos do Cloudflare Access
+  if (
+    url.hostname.includes('script.google.com')
+    || url.hostname.includes('script.googleusercontent.com')
+    || url.hostname.includes('docs.google.com')
+    || url.pathname.startsWith('/cdn-cgi/')
+  ) {
     return;
   }
 
@@ -74,12 +105,12 @@ sw.addEventListener('fetch', (event) => {
 
   const cacheKey = getNormalizedCacheKey(req, url);
 
-  // Network-first com timeout de 3s para navegacoes HTML da mesma origem (so cacheia se res.ok)
+  // Network-first com timeout de 3s para navegacoes HTML da mesma origem (so cacheia resposta 200 nao-redirecionada)
   if (cacheKey === './index.html') {
     event.respondWith(
       fetchWithTimeout(req, NETWORK_TIMEOUT_MS)
         .then((res) => {
-          if (res && res.ok) {
+          if (isCacheableSameOriginResponse(res, cacheKey)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }
@@ -95,7 +126,7 @@ sw.addEventListener('fetch', (event) => {
     caches.match(cacheKey).then((cached) => {
       const networkFetch = fetch(req)
         .then((res) => {
-          if (res && res.ok) {
+          if (isCacheableSameOriginResponse(res, cacheKey)) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy)).catch(() => {});
           }

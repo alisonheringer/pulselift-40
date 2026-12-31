@@ -45,7 +45,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `src/charts/evolution-svg.js` | 414 | `buildSingleLineEvolutionSVG` (`L43`), `buildDualTrendLinesSVG` (`L127`), `renderDashboardExecutiveStrip` (`L191`), `renderDashboardLoadHumanCard` (`L351`), `renderDashboardLongevityHumanCard` (`L374`) |
 | `src/charts/dashboard.js` | 831 | `renderDashboardBentoCockpit` (`L260`), `renderDashboardHypertrophyCard` (`L436`), `renderDashboard` (`L786`) |
 | `src/charts/dashboard-cards.js` | 775 | `renderDashboardCardioCard` (`L23`), `renderDashboardBioCard` (`L473`) |
-| `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (109L), `icon.svg` + PNGs (`180/192/512`) |
+| `src/pwa/` | — | `manifest.webmanifest` (33L), `sw.js` (140L), `icon.svg` + PNGs (`180/192/512`) |
 
 ## 3. Backend, Build, Testes e Documentacao
 
@@ -58,6 +58,8 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `gas-src/04-handlers.gs` | 581 | Fonte modular GAS: roteadores HTTP `doGet` e `doPost` com `LockService` e dedupe 6h |
 | `gas-src/05-dashboard-and-backup.gs` | 548 | Fonte modular GAS: dashboard nativo Sheets v3, `fixSheetFormulasOnce`, backup semanal e digest |
 | `gas-src/06-garmin-sync.gs` | 590 | Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h) |
+| `wrangler.jsonc` | 34 | Configuracao Cloudflare Workers + Static Assets (`dist/`, `preview_urls: false`, observability) |
+| `worker/index.js` | 129 | `isBlockedProbePath` (`L35`), `applySecurityHeaders` (`L49`), `handleRequest` (`L89`) |
 | `scripts/build.mjs` | 264 | `JS_MODULES` (`L18`), `CSP_POLICY` (`L112`), `build` (`L114`) |
 | `scripts/build-gas.mjs` | 81 | `GAS_MODULES` (`L14`), `buildGas` (`L48`) |
 | `scripts/minify-js.mjs` | 852 | `compactJavaScript` (`L659`), `compactHtmlMarkup` (`L835`) |
@@ -65,7 +67,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `scripts/test.mjs` | 44 | Runner modular de suites em `tests/unit/*.mjs` (ASCII puro) |
 | `scripts/verify_quiet.mjs` | 80 | Gate silencioso (`npm run verify:quiet` e `--e2e`) |
 | `scripts/find_symbol.mjs` | 78 | Localizador instantaneo (`npm run index:find -- <termo>`) |
-| `scripts/generate-mapa.mjs` | 481 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
+| `scripts/generate-mapa.mjs` | 489 | Gerador e validador automatico deste arquivo (`npm run mapa` / `--check`) |
 | `tests/e2e-browser.mjs` | 1288 | E2E offline em Chrome Headless (`390x844` e `1280x800`), CSP, Zero-CDN, CWV/A11y |
 | `tests/unit/01-governance.mjs` | 222 | Suite unitaria ASCII puro (6 teste(s)) |
 | `tests/unit/02-domain-and-gas.mjs` | 371 | Suite unitaria ASCII puro (2 teste(s)) |
@@ -94,6 +96,7 @@ Leia este arquivo primeiro (<5 KB). Depois use `npm run index:find -- <termo>` e
 | `tests/unit/25-v2-wave3-vo2-trend-and-auto-dash.mjs` | 282 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/26-dashboard-evolution.mjs` | 606 | Suite unitaria ASCII puro (13 teste(s)) |
 | `tests/unit/27-security-hardening.mjs` | 372 | Suite unitaria ASCII puro (4 teste(s)) |
+| `tests/unit/28-cloudflare-edge.mjs` | 277 | Suite unitaria ASCII puro (4 teste(s)) |
 | `tests/unit/_helpers.mjs` | 73 | Helpers compartilhados das suites unitarias (ASCII puro) |
 | `docs/SPEC.md` | 57 | Especificacao viva, 7 Proibicoes Estritas e contrato `SCHEMA_PL40` |
 | `docs/GOVERNANCE.md` | 26 | Travas tecnicas e modelo de execucao |

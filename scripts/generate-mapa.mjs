@@ -360,6 +360,14 @@ export function generateMapaMarkdown() {
       desc: () => 'Fonte modular GAS: decoder binario Garmin FIT e sync automatico Google Drive (6/6h)'
     },
     {
+      file: 'wrangler.jsonc',
+      desc: () => 'Configuracao Cloudflare Workers + Static Assets (`dist/`, `preview_urls: false`, observability)'
+    },
+    {
+      file: 'worker/index.js',
+      desc: (l) => `${anchor(l, '`isBlockedProbePath`', 'export function isBlockedProbePath(')}, ${anchor(l, '`applySecurityHeaders`', 'export function applySecurityHeaders(')}, ${anchor(l, '`handleRequest`', 'export async function handleRequest(')}`
+    },
+    {
       file: 'scripts/build.mjs',
       desc: (l) => `${anchor(l, '`JS_MODULES`', 'const JS_MODULES')}, ${anchor(l, '`CSP_POLICY`', 'const CSP_POLICY')}, ${anchor(l, '`build`', 'function build(')}`
     },

@@ -109,6 +109,57 @@ jobs:
             echo "CLASP_DEPLOYMENT_ID nao configurado: codigo enviado ao editor (HEAD), mas Web App /exec nao foi reimplantado."
           fi
 
+  deploy-cloudflare-workers:
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Cloudflare credentials
+        id: cf_check
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -n "$CF_TOKEN" ] && [ -n "$CF_ACCOUNT" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::CLOUDFLARE_API_TOKEN ou CLOUDFLARE_ACCOUNT_ID ausente nos GitHub Secrets — pulando deploy no Cloudflare Workers."
+          fi
+
+      - name: Checkout repository
+        if: steps.cf_check.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        if: steps.cf_check.outputs.ready == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: "npm"
+
+      - name: Build production bundle for Workers Static Assets
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CLASP_DEPLOYMENT_ID: ${{ secrets.CLASP_DEPLOYMENT_ID }}
+        run: |
+          npm ci
+          npm run build
+
+      - name: Deploy to Cloudflare Workers (Static Assets + Edge Headers)
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_HIDE_BANNER: "true"
+        run: npx --yes wrangler@4 deploy
+
+      - name: Run Cloudflare Workers + Access fail-closed smoke check
+        if: steps.cf_check.outputs.ready == 'true'
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
+        run: node scripts/smoke-check.mjs --url "https://pulselift-40.alisonheringer.workers.dev/" --require-access --skip-gas --retries 6 --delay-ms 5000
+
   smoke-check:
     needs: [deploy-pages, deploy-apps-script]
     if: always() && needs.deploy-pages.result == 'success' && (needs.deploy-apps-script.result == 'success' || needs.deploy-apps-script.result == 'skipped')
